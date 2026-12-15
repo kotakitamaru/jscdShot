@@ -1,12 +1,14 @@
-use iced::widget::canvas;
+use iced::widget::canvas::{self, LineCap, LineJoin, Path, Stroke};
 use iced::{Color, Event, Rectangle, Renderer, Theme, mouse};
 
+use crate::annotations::shapes;
+use crate::annotations::{Annotation, AnnotationStore, Style, ToolKind};
 use crate::app::AppEvent;
 use crate::geometry::{Point, ResizeHandle};
 use crate::platform::MonitorCapture;
 use crate::selection::{Selection, SelectionHit};
 
-const ACCENT: Color = Color::from_rgb(0.22, 0.74, 0.97); // #38BDF8
+const ACCENT: Color = Color::from_rgb(0.22, 0.74, 0.97);
 const SCRIM: Color = Color::from_rgba(0.0, 0.0, 0.0, 0.45);
 const HANDLE_RADIUS: f32 = 5.0;
 
@@ -14,6 +16,9 @@ pub struct OverlayCanvas<'a, Message> {
     pub monitor_idx: usize,
     pub monitor: &'a MonitorCapture,
     pub selection: &'a Selection,
+    pub annotations: &'a AnnotationStore,
+    pub active_tool: ToolKind,
+    pub pointer_active: bool,
     pub show_badge: bool,
     pub map_event: fn(AppEvent) -> Message,
 }
@@ -39,9 +44,7 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
                     .and_capture(),
                 )
             }
-            Event::Mouse(mouse::Event::CursorMoved { position })
-                if self.selection.is_dragging() =>
-            {
+            Event::Mouse(mouse::Event::CursorMoved { position }) if self.pointer_active => {
                 Some(canvas::Action::publish((self.map_event)(
                     AppEvent::PointerMoved {
                         monitor_idx: self.monitor_idx,
@@ -50,7 +53,7 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
                 )))
             }
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
-                if self.selection.is_dragging() =>
+                if self.pointer_active =>
             {
                 let local = cursor.position().map(|pos| Point::new(pos.x, pos.y));
                 Some(
@@ -60,6 +63,26 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
                     }))
                     .and_capture(),
                 )
+            }
+            Event::Mouse(mouse::Event::WheelScrolled { delta })
+                if self.active_tool.is_drawing()
+                    && (self.pointer_active || cursor.position().is_some()) =>
+            {
+                let dy = match delta {
+                    mouse::ScrollDelta::Lines { y, .. } => *y,
+                    mouse::ScrollDelta::Pixels { y, .. } => *y / 24.0,
+                };
+                if dy.abs() > 0.01 {
+                    let step = if dy > 0.0 { 1.0 } else { -1.0 };
+                    Some(
+                        canvas::Action::publish((self.map_event)(AppEvent::AdjustStrokeWidth(
+                            step,
+                        )))
+                        .and_capture(),
+                    )
+                } else {
+                    None
+                }
             }
             _ => None,
         }
@@ -77,7 +100,16 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
         let w = bounds.width;
         let h = bounds.height;
 
-        // 1. Dark scrim outside the selection intersection on this monitor.
+        frame.with_save(|frame| {
+            frame.translate(iced::Vector::new(
+                -self.monitor.logical_rect.x,
+                -self.monitor.logical_rect.y,
+            ));
+            for annotation in self.annotations.iter_visible() {
+                draw_annotation(frame, annotation);
+            }
+        });
+
         match self
             .selection
             .rect()
@@ -120,27 +152,20 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
             }
         }
 
-        // 2. Selection border, 8 resize handles, and size badge.
         if let Some(sel) = self.selection.rect() {
             let local = sel.to_local(&self.monitor.logical_rect);
-            let border = canvas::Path::rectangle(
+            let border = Path::rectangle(
                 iced::Point::new(local.x, local.y),
                 iced::Size::new(local.width, local.height),
             );
             frame.stroke(
                 &border,
-                canvas::Stroke::default()
+                Stroke::default()
                     .with_color(Color::from_rgba(0.0, 0.0, 0.0, 0.6))
                     .with_width(3.0),
             );
-            frame.stroke(
-                &border,
-                canvas::Stroke::default()
-                    .with_color(ACCENT)
-                    .with_width(1.5),
-            );
+            frame.stroke(&border, Stroke::default().with_color(ACCENT).with_width(1.5));
 
-            // Draw the 8 resize handles (circles) whenever they fall near/inside this monitor.
             for handle in ResizeHandle::ALL {
                 let p = self.monitor.global_to_local(sel.handle_position(handle));
                 if p.x >= -HANDLE_RADIUS
@@ -148,18 +173,12 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
                     && p.y >= -HANDLE_RADIUS
                     && p.y <= h + HANDLE_RADIUS
                 {
-                    let circle = canvas::Path::circle(iced::Point::new(p.x, p.y), HANDLE_RADIUS);
+                    let circle = Path::circle(iced::Point::new(p.x, p.y), HANDLE_RADIUS);
                     frame.fill(&circle, Color::WHITE);
-                    frame.stroke(
-                        &circle,
-                        canvas::Stroke::default()
-                            .with_color(ACCENT)
-                            .with_width(1.5),
-                    );
+                    frame.stroke(&circle, Stroke::default().with_color(ACCENT).with_width(1.5));
                 }
             }
 
-            // Compact W x H badge near top-left of selection on the chosen monitor.
             if self.show_badge && sel.width >= 1.0 && sel.height >= 1.0 {
                 let label = format!("{:.0} × {:.0}", sel.width, sel.height);
                 let badge_w = (label.len() as f32 * 7.8 + 16.0).max(74.0);
@@ -173,7 +192,7 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
                     (local.y + margin).clamp(margin, (h - badge_h - margin).max(margin))
                 };
 
-                let bg = canvas::Path::rounded_rectangle(
+                let bg = Path::rounded_rectangle(
                     iced::Point::new(bx, by),
                     iced::Size::new(badge_w, badge_h),
                     4.0.into(),
@@ -207,8 +226,87 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
         let global = self.monitor.local_to_global(Point::new(pos.x, pos.y));
         match self.selection.hit_test(global) {
             SelectionHit::Handle(h) => handle_cursor(h),
-            SelectionHit::Inside => mouse::Interaction::Grab,
-            SelectionHit::Outside => mouse::Interaction::Crosshair,
+            SelectionHit::Inside if !self.active_tool.is_drawing() => mouse::Interaction::Grab,
+            _ => mouse::Interaction::Crosshair,
+        }
+    }
+}
+
+fn to_iced_color(rgba: [u8; 4]) -> Color {
+    Color::from_rgba8(rgba[0], rgba[1], rgba[2], rgba[3] as f32 / 255.0)
+}
+
+fn to_iced_point(p: Point) -> iced::Point {
+    iced::Point::new(p.x, p.y)
+}
+
+fn stroke_for(style: Style) -> Stroke<'static> {
+    Stroke {
+        style: canvas::Style::Solid(to_iced_color(style.color)),
+        width: style.stroke_width,
+        line_cap: LineCap::Round,
+        line_join: LineJoin::Round,
+        line_dash: canvas::LineDash::default(),
+    }
+}
+
+fn draw_annotation(frame: &mut canvas::Frame, annotation: &Annotation) {
+    match annotation {
+        Annotation::Freehand { points, style } => {
+            if points.len() < 2 {
+                return;
+            }
+            let path = Path::new(|b| {
+                b.move_to(to_iced_point(points[0]));
+                for p in &points[1..] {
+                    b.line_to(to_iced_point(*p));
+                }
+            });
+            frame.stroke(&path, stroke_for(*style));
+        }
+        Annotation::Line { start, end, style } => {
+            let path = Path::line(to_iced_point(*start), to_iced_point(*end));
+            frame.stroke(&path, stroke_for(*style));
+        }
+        Annotation::Arrow { start, end, style } => {
+            let Some(geo) = shapes::arrow_geometry(*start, *end, style.stroke_width) else {
+                return;
+            };
+            let shaft = Path::line(to_iced_point(*start), to_iced_point(geo.shaft_end));
+            frame.stroke(&shaft, stroke_for(*style));
+
+            let head = Path::new(|b| {
+                b.move_to(to_iced_point(geo.head[0]));
+                b.line_to(to_iced_point(geo.head[1]));
+                b.line_to(to_iced_point(geo.head[2]));
+                b.close();
+            });
+            frame.fill(&head, to_iced_color(style.color));
+        }
+        Annotation::Rect { rect, style } => {
+            let path = Path::rectangle(
+                iced::Point::new(rect.x, rect.y),
+                iced::Size::new(rect.width, rect.height),
+            );
+            frame.stroke(&path, stroke_for(*style));
+        }
+        Annotation::Ellipse { rect, style } => {
+            if rect.width < 0.5 || rect.height < 0.5 {
+                return;
+            }
+            let (start, segs) = shapes::ellipse_beziers(*rect);
+            let path = Path::new(|b| {
+                b.move_to(to_iced_point(start));
+                for s in segs {
+                    b.bezier_curve_to(
+                        to_iced_point(s.c1),
+                        to_iced_point(s.c2),
+                        to_iced_point(s.to),
+                    );
+                }
+                b.close();
+            });
+            frame.stroke(&path, stroke_for(*style));
         }
     }
 }

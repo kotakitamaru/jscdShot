@@ -11,6 +11,7 @@ use iced_exwlshell::reexport::{
 use iced_exwlshell::settings::{ExWlSettings, LayerShellSettings, StartMode};
 use iced_exwlshell::to_exwlshell_message;
 
+use crate::annotations::ToolKind;
 use crate::app::{AppCommand, AppEvent, AppState};
 use crate::platform::MonitorCapture;
 use crate::ui;
@@ -131,6 +132,11 @@ fn subscription(state: &ShellState) -> Subscription<Message> {
         Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. }) => {
             Some(Message::KeyPressed { key, modifiers })
         }
+        Event::Keyboard(keyboard::Event::ModifiersChanged(mods)) => {
+            Some(Message::App(AppEvent::ModifiersChanged {
+                shift: mods.shift(),
+            }))
+        }
         Event::Window(window::Event::Closed) => Some(Message::WindowClosed(window_id)),
         _ => None,
     });
@@ -197,13 +203,7 @@ fn update(state: &mut ShellState, message: Message) -> Task<Message> {
             AppCommand::Exit => iced::exit(),
         },
         Message::KeyPressed { key, modifiers } => {
-            let app_event = match key.as_ref() {
-                Key::Named(keyboard::key::Named::Escape) => Some(AppEvent::Cancel),
-                Key::Character(c) if modifiers.control() && c.eq_ignore_ascii_case("c") => {
-                    Some(AppEvent::CopySelection)
-                }
-                _ => None,
-            };
+            let app_event = map_key_shortcut(&key, modifiers);
             if let Some(ev) = app_event
                 && state.app.handle_event(ev) == AppCommand::Exit
             {
@@ -220,6 +220,39 @@ fn update(state: &mut ShellState, message: Message) -> Task<Message> {
             }
         }
         _ => Task::none(),
+    }
+}
+
+fn map_key_shortcut(key: &Key, modifiers: Modifiers) -> Option<AppEvent> {
+    match key.as_ref() {
+        Key::Named(keyboard::key::Named::Escape) => Some(AppEvent::Cancel),
+        Key::Character(c) if modifiers.control() => {
+            if c.eq_ignore_ascii_case("c") {
+                Some(AppEvent::CopySelection)
+            } else if c.eq_ignore_ascii_case("z") {
+                if modifiers.shift() {
+                    Some(AppEvent::Redo)
+                } else {
+                    Some(AppEvent::Undo)
+                }
+            } else if c.eq_ignore_ascii_case("y") {
+                Some(AppEvent::Redo)
+            } else {
+                None
+            }
+        }
+        Key::Character(c) if !modifiers.control() && !modifiers.alt() => {
+            match c.to_ascii_lowercase().as_str() {
+                "v" => Some(AppEvent::SelectTool(ToolKind::Select)),
+                "p" => Some(AppEvent::SelectTool(ToolKind::Freehand)),
+                "a" => Some(AppEvent::SelectTool(ToolKind::Arrow)),
+                "l" => Some(AppEvent::SelectTool(ToolKind::Line)),
+                "r" => Some(AppEvent::SelectTool(ToolKind::Rect)),
+                "o" => Some(AppEvent::SelectTool(ToolKind::Ellipse)),
+                _ => None,
+            }
+        }
+        _ => None,
     }
 }
 

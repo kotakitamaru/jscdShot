@@ -31,27 +31,28 @@ Each milestone ends in a runnable, testable state on Hyprland. Keep each step fo
 
 ---
 
-## Milestone 2 — Annotation Engine & Floating Toolbar (v1 Complete)
+## Milestone 2 — Annotation Engine & Floating Toolbar (v1 Complete) (Completed)
 
 **Goal**: Full Flameshot-style annotation experience.
 
-- [ ] Implement `annotations/mod.rs` and `annotations/shapes.rs`:
+- [x] Implement `annotations/mod.rs` and `annotations/shapes.rs`:
   - `Freehand`, `Line`, `Arrow`, `Rect`, `Ellipse`
   - `Style { color, stroke_width }`
   - `Undo` / `Redo` stacks
-- [ ] Render live annotations in `ui/canvas.rs` (including live draft preview while dragging).
-- [ ] Rasterize committed annotations in `export.rs` with `tiny-skia` using the shared geometry helpers so preview and exported PNG match cleanly.
-- [ ] Build `ui/toolbar.rs`: tool buttons, color swatches, stroke size controls, undo/redo, copy/cancel buttons.
-- [ ] Implement multi-monitor-safe floating toolbar positioning and clamping (rendered only on the anchor monitor).
-- [ ] Wire all keyboard shortcuts (`Ctrl+Z`, `Ctrl+Shift+Z`/`Ctrl+Y`, tool hotkeys `V/P/A/L/R/O`).
+- [x] Render live annotations in `ui/canvas.rs` (including live draft preview while dragging).
+- [x] Rasterize committed annotations in `export.rs` with `tiny-skia` using the shared geometry helpers so preview and exported PNG match cleanly.
+- [x] Build `ui/toolbar.rs` & `ui/icons.rs`: vector icon buttons with hover tooltips, color swatches, stroke size controls, undo/redo, copy/cancel buttons.
+- [x] Implement multi-monitor-safe floating toolbar positioning and clamping (rendered only on the anchor monitor).
+- [x] Wire all keyboard shortcuts (`Ctrl+Z`, `Ctrl+Shift+Z`/`Ctrl+Y`, tool hotkeys `V/P/A/L/R/O`).
 
 ---
 
 ## Milestone 3 — Polish & Hyprland Ergonomics
 
-- [ ] Cursor shape feedback (crosshair while selecting/drawing, directional resize cursors on handles, grab cursor when moving selection).
-- [ ] `Shift` constraints (square/circle/45° line snap) and scroll-wheel stroke-width adjustment.
-- [ ] Update `.gitignore` (ignore `.idea/` alongside `/target`) and add Hyprland config snippet (`bind` + `layerrule`) to `README.md`.
+- [x] Cursor shape feedback (crosshair while selecting/drawing, directional resize cursors on handles, grab cursor when moving selection).
+- [x] `Shift` constraints (square/circle/45° line snap) and live scroll-wheel stroke-width adjustment (including while actively drawing).
+- [x] Separate test suite under `tests/` and workspace rules in `AGENTS.md`.
+- [ ] Add Hyprland config snippet (`bind` + `layerrule`) to `README.md`.
 
 ---
 

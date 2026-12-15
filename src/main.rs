@@ -1,9 +1,4 @@
-mod app;
-mod export;
-mod geometry;
-mod platform;
-mod selection;
-mod ui;
+use jscd_shot::platform;
 
 fn main() {
     if std::env::args().any(|a| a == platform::clipboard_wl::SERVE_CLIPBOARD_FLAG) {

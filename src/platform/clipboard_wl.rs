@@ -5,8 +5,6 @@ use wl_clipboard_rs::copy::{MimeType, Options, Source};
 
 pub const SERVE_CLIPBOARD_FLAG: &str = "--serve-clipboard";
 
-/// Spawns a detached helper process (`jscdShot --serve-clipboard`) that serves
-/// `image/png` on the Wayland clipboard until another app replaces it.
 pub fn copy_png(png_bytes: &[u8]) -> Result<(), String> {
     let exe = std::env::current_exe()
         .map_err(|e| format!("Failed to resolve current executable: {e}"))?;
@@ -28,8 +26,6 @@ pub fn copy_png(png_bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-/// Reads PNG bytes from stdin and blocks serving them on the Wayland clipboard
-/// until another client takes ownership.
 pub fn serve_clipboard_from_stdin() -> Result<(), String> {
     let mut png_bytes = Vec::new();
     std::io::stdin()

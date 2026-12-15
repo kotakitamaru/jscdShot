@@ -4,18 +4,12 @@ pub mod shell_wl;
 
 use crate::geometry::{Point, Rect};
 
-/// Snapshot of a single physical monitor taken right before freezing the screen.
 #[derive(Clone)]
 pub struct MonitorCapture {
-    /// Wayland output name (e.g. "DP-1", "HDMI-A-1").
     pub name: String,
-    /// Position and size in global compositor logical coordinates.
     pub logical_rect: Rect,
-    /// Upright captured pixel dimensions (post-transform).
     pub physical_size: (u32, u32),
-    /// Effective scale factor (`physical_width / logical_width`).
     pub scale: f32,
-    /// Raw RGBA8 pixel data (upright, matching `physical_size`).
     pub rgba: image::RgbaImage,
 }
 

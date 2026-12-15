@@ -3,7 +3,6 @@ use libwayshot::WayshotConnection;
 use crate::geometry::Rect;
 use crate::platform::MonitorCapture;
 
-/// Captures every connected Wayland output in parallel via `zwlr_screencopy_manager_v1` / `ext-image-copy`.
 pub fn capture_all_monitors() -> Result<Vec<MonitorCapture>, String> {
     let conn = WayshotConnection::new()
         .map_err(|e| format!("Failed to connect to Wayland compositor for capture: {e}"))?;
@@ -13,7 +12,6 @@ pub fn capture_all_monitors() -> Result<Vec<MonitorCapture>, String> {
         return Err("No Wayland outputs found".to_string());
     }
 
-    // Clone lightweight per-thread connections sharing the Wayland socket so monitors capture concurrently.
     let worker_conns: Vec<WayshotConnection> = (0..outputs.len())
         .map(|_| conn.try_clone())
         .collect::<Result<Vec<_>, _>>()

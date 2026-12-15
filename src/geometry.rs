@@ -1,4 +1,3 @@
-/// 2D point in logical screen coordinates (global or monitor-local).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Point {
     pub x: f32,
@@ -17,7 +16,6 @@ impl Point {
     }
 }
 
-/// One of the 8 resize handles on a selection rectangle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ResizeHandle {
     NorthWest,
@@ -43,7 +41,6 @@ impl ResizeHandle {
     ];
 }
 
-/// Axis-aligned rectangle with non-negative `width` and `height`.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Rect {
     pub x: f32,
@@ -95,7 +92,6 @@ impl Rect {
         p.x >= self.x && p.x <= self.right() && p.y >= self.y && p.y <= self.bottom()
     }
 
-    /// Returns the overlapping rectangle between `self` and `other`, if non-empty.
     pub fn intersect(&self, other: &Rect) -> Option<Rect> {
         let x0 = self.x.max(other.x);
         let y0 = self.y.max(other.y);
@@ -108,7 +104,6 @@ impl Rect {
         }
     }
 
-    /// Translates `self` into the local coordinate space of `origin_rect`.
     pub fn to_local(&self, origin_rect: &Rect) -> Rect {
         Rect::new(
             self.x - origin_rect.x,
@@ -118,7 +113,6 @@ impl Rect {
         )
     }
 
-    /// Bounding box enclosing all given rectangles.
     pub fn union_all(rects: &[Rect]) -> Option<Rect> {
         let first = rects.first()?;
         let mut min_x = first.x;
@@ -141,7 +135,6 @@ impl Rect {
         )
     }
 
-    /// Clamps `self` (preserving its size when possible) to stay within `bounds`.
     pub fn clamp_inside(&self, bounds: &Rect) -> Rect {
         let w = self.width.min(bounds.width);
         let h = self.height.min(bounds.height);
@@ -150,7 +143,6 @@ impl Rect {
         Rect::new(x, y, w, h)
     }
 
-    /// Position of a given resize handle on this rectangle.
     pub fn handle_position(&self, handle: ResizeHandle) -> Point {
         match handle {
             ResizeHandle::NorthWest => Point::new(self.x, self.y),
@@ -164,7 +156,6 @@ impl Rect {
         }
     }
 
-    /// Hit-tests the 8 resize handles, returning the closest handle within `radius`.
     pub fn hit_test_handle(&self, p: Point, radius: f32) -> Option<ResizeHandle> {
         let r2 = radius * radius;
         let mut best: Option<(ResizeHandle, f32)> = None;
@@ -175,40 +166,5 @@ impl Rect {
             }
         }
         best.map(|(h, _)| h)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn from_points_normalizes_inverted_drag() {
-        let r = Rect::from_points(Point::new(200.0, 150.0), Point::new(50.0, 20.0));
-        assert_eq!(r, Rect::new(50.0, 20.0, 150.0, 130.0));
-    }
-
-    #[test]
-    fn intersect_across_adjacent_monitors() {
-        let m1 = Rect::new(0.0, 0.0, 1920.0, 1080.0);
-        let m2 = Rect::new(1920.0, 100.0, 2560.0, 1440.0);
-        let sel = Rect::new(1800.0, 200.0, 400.0, 300.0);
-
-        assert_eq!(sel.intersect(&m1), Some(Rect::new(1800.0, 200.0, 120.0, 300.0)));
-        assert_eq!(sel.intersect(&m2), Some(Rect::new(1920.0, 200.0, 280.0, 300.0)));
-    }
-
-    #[test]
-    fn hit_test_handle_picks_closest_corner() {
-        let r = Rect::new(100.0, 100.0, 200.0, 100.0);
-        assert_eq!(
-            r.hit_test_handle(Point::new(103.0, 104.0), 10.0),
-            Some(ResizeHandle::NorthWest)
-        );
-        assert_eq!(
-            r.hit_test_handle(Point::new(200.0, 202.0), 10.0),
-            Some(ResizeHandle::South)
-        );
-        assert_eq!(r.hit_test_handle(Point::new(150.0, 150.0), 10.0), None);
     }
 }

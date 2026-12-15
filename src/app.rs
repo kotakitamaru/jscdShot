@@ -1,30 +1,41 @@
+use crate::annotations::{
+    AnnotationStore, MAX_STROKE_WIDTH, MIN_STROKE_WIDTH, Style, ToolKind,
+};
 use crate::export;
 use crate::geometry::{Point, Rect};
 use crate::platform::{self, MonitorCapture};
-use crate::selection::Selection;
+use crate::selection::{Selection, SelectionHit};
 
-/// Platform-agnostic UI events produced by the overlay canvas / keyboard.
 #[derive(Debug, Clone)]
 pub enum AppEvent {
     PointerDown { monitor_idx: usize, local: Point },
     PointerMoved { monitor_idx: usize, local: Point },
     PointerUp { monitor_idx: usize, local: Option<Point> },
+    SelectTool(ToolKind),
+    SetColor([u8; 4]),
+    SetStrokeWidth(f32),
+    AdjustStrokeWidth(f32),
+    Undo,
+    Redo,
+    ModifiersChanged { shift: bool },
     CopySelection,
     Cancel,
 }
 
-/// Commands requested by `AppState` for the windowing shell to execute.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppCommand {
     None,
     Exit,
 }
 
-/// Core platform-agnostic application state.
 pub struct AppState {
     pub monitors: Vec<MonitorCapture>,
     pub desktop_bounds: Rect,
     pub selection: Selection,
+    pub active_tool: ToolKind,
+    pub style: Style,
+    pub annotations: AnnotationStore,
+    pub shift_held: bool,
 }
 
 impl AppState {
@@ -35,39 +46,122 @@ impl AppState {
             monitors,
             desktop_bounds,
             selection: Selection::default(),
+            active_tool: ToolKind::Select,
+            style: Style::default(),
+            annotations: AnnotationStore::default(),
+            shift_held: false,
         }
+    }
+
+    pub fn is_pointer_active(&self) -> bool {
+        self.selection.is_dragging() || self.annotations.is_drawing()
     }
 
     pub fn handle_event(&mut self, event: AppEvent) -> AppCommand {
         match event {
             AppEvent::PointerDown { monitor_idx, local } => {
-                if let Some(mon) = self.monitors.get(monitor_idx) {
-                    let global = mon.local_to_global(local);
+                let Some(mon) = self.monitors.get(monitor_idx) else {
+                    return AppCommand::None;
+                };
+                let global = self
+                    .desktop_bounds
+                    .clamp_point(mon.local_to_global(local));
+
+                if self.selection.rect().is_none() {
                     self.selection
                         .begin_drag(global, true, &self.desktop_bounds);
+                    return AppCommand::None;
+                }
+
+                match self.selection.hit_test(global) {
+                    SelectionHit::Handle(_) => {
+                        self.selection
+                            .begin_drag(global, false, &self.desktop_bounds);
+                    }
+                    SelectionHit::Inside => {
+                        if self.active_tool.is_drawing() {
+                            self.annotations
+                                .begin_draw(self.active_tool, global, self.style);
+                        } else {
+                            self.selection
+                                .begin_drag(global, true, &self.desktop_bounds);
+                        }
+                    }
+                    SelectionHit::Outside => {}
                 }
                 AppCommand::None
             }
             AppEvent::PointerMoved { monitor_idx, local } => {
-                if let Some(mon) = self.monitors.get(monitor_idx) {
-                    let global = mon.local_to_global(local);
+                let Some(mon) = self.monitors.get(monitor_idx) else {
+                    return AppCommand::None;
+                };
+                let global = self
+                    .desktop_bounds
+                    .clamp_point(mon.local_to_global(local));
+
+                if self.selection.is_dragging() {
                     self.selection.update_drag(global, &self.desktop_bounds);
+                } else if self.annotations.is_drawing() {
+                    self.annotations.update_draw(global, self.shift_held);
                 }
                 AppCommand::None
             }
             AppEvent::PointerUp { monitor_idx, local } => {
                 let global = local.and_then(|p| {
-                    self.monitors
-                        .get(monitor_idx)
-                        .map(|mon| mon.local_to_global(p))
+                    self.monitors.get(monitor_idx).map(|mon| {
+                        self.desktop_bounds
+                            .clamp_point(mon.local_to_global(p))
+                    })
                 });
-                self.selection.finish_drag(global, &self.desktop_bounds);
+
+                if self.selection.is_dragging() {
+                    self.selection.finish_drag(global, &self.desktop_bounds);
+                } else if self.annotations.is_drawing() {
+                    self.annotations.finish_draw(global, self.shift_held);
+                }
+                AppCommand::None
+            }
+            AppEvent::SelectTool(tool) => {
+                self.active_tool = tool;
+                AppCommand::None
+            }
+            AppEvent::SetColor(color) => {
+                self.style.color = color;
+                AppCommand::None
+            }
+            AppEvent::SetStrokeWidth(width) => {
+                self.style.stroke_width = width.clamp(MIN_STROKE_WIDTH, MAX_STROKE_WIDTH);
+                self.annotations
+                    .set_active_stroke_width(self.style.stroke_width);
+                AppCommand::None
+            }
+            AppEvent::AdjustStrokeWidth(delta) => {
+                self.style.stroke_width =
+                    (self.style.stroke_width + delta).clamp(MIN_STROKE_WIDTH, MAX_STROKE_WIDTH);
+                self.annotations
+                    .set_active_stroke_width(self.style.stroke_width);
+                AppCommand::None
+            }
+            AppEvent::Undo => {
+                self.annotations.undo();
+                AppCommand::None
+            }
+            AppEvent::Redo => {
+                self.annotations.redo();
+                AppCommand::None
+            }
+            AppEvent::ModifiersChanged { shift } => {
+                self.shift_held = shift;
                 AppCommand::None
             }
             AppEvent::CopySelection => {
                 if let Some(sel) = self.selection.rect() {
-                    match export::export_selection_png(&self.monitors, sel)
-                        .and_then(|png| platform::copy_png(&png))
+                    match export::export_selection_png(
+                        &self.monitors,
+                        sel,
+                        self.annotations.committed(),
+                    )
+                    .and_then(|png| platform::copy_png(&png))
                     {
                         Ok(()) => return AppCommand::Exit,
                         Err(err) => eprintln!("jscdShot copy error: {err}"),
@@ -79,8 +173,6 @@ impl AppState {
         }
     }
 
-    /// Returns the monitor index that should display the selection size badge
-    /// (the monitor containing the selection's top-left corner, or the largest overlap).
     pub fn badge_monitor_index(&self) -> Option<usize> {
         let sel = self.selection.rect()?;
         let top_left = Point::new(sel.x, sel.y);
@@ -91,6 +183,47 @@ impl AppState {
         {
             return Some(idx);
         }
+        self.largest_overlap_monitor(sel)
+    }
+
+    pub fn toolbar_placement(&self, toolbar_w: f32, toolbar_h: f32) -> Option<(usize, Point)> {
+        if self.selection.is_dragging() {
+            return None;
+        }
+        let sel = self.selection.rect()?;
+
+        let br = Point::new(sel.right() - 1.0, sel.bottom() - 1.0);
+        let mon_idx = self
+            .monitors
+            .iter()
+            .position(|m| m.logical_rect.contains(br))
+            .or_else(|| self.largest_overlap_monitor(sel))?;
+
+        let mon_rect = self.monitors[mon_idx].logical_rect;
+        let visible = sel.intersect(&mon_rect)?.to_local(&mon_rect);
+
+        let gap = 10.0;
+        let margin = 10.0;
+
+        let desired_x = visible.center_x() - toolbar_w * 0.5;
+        let max_x = (mon_rect.width - toolbar_w - margin).max(margin);
+        let x = desired_x.clamp(margin, max_x);
+
+        let below_y = visible.bottom() + gap;
+        let above_y = visible.y - toolbar_h - gap;
+        let y = if below_y + toolbar_h + margin <= mon_rect.height {
+            below_y
+        } else if above_y >= margin {
+            above_y
+        } else {
+            (visible.bottom() - toolbar_h - margin)
+                .clamp(margin, (mon_rect.height - toolbar_h - margin).max(margin))
+        };
+
+        Some((mon_idx, Point::new(x, y)))
+    }
+
+    fn largest_overlap_monitor(&self, sel: Rect) -> Option<usize> {
         self.monitors
             .iter()
             .enumerate()

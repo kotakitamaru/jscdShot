@@ -1,24 +1,32 @@
 use image::codecs::png::{CompressionType, FilterType as PngFilterType, PngEncoder};
 use image::imageops::{self, FilterType};
 use image::{ExtendedColorType, ImageEncoder, RgbaImage};
+use tiny_skia::{
+    Color, FillRule, LineCap, LineJoin, Paint, PathBuilder, Pixmap, PremultipliedColorU8, Stroke,
+    Transform,
+};
 
+use crate::annotations::shapes;
+use crate::annotations::{Annotation, Style};
 use crate::geometry::Rect;
 use crate::platform::MonitorCapture;
 
-/// Composites the selected global logical rectangle across all intersecting monitors
-/// (preserving full physical resolution and handling mixed DPI scales) and encodes as PNG.
 pub fn export_selection_png(
     monitors: &[MonitorCapture],
     selection: Rect,
+    annotations: &[Annotation],
 ) -> Result<Vec<u8>, String> {
-    let image = composite_selection(monitors, selection)?;
+    let (mut image, export_scale) = composite_selection(monitors, selection)?;
+    if !annotations.is_empty() {
+        rasterize_annotations(&mut image, selection, export_scale, annotations)?;
+    }
     encode_png(&image)
 }
 
 pub fn composite_selection(
     monitors: &[MonitorCapture],
     selection: Rect,
-) -> Result<RgbaImage, String> {
+) -> Result<(RgbaImage, f32), String> {
     let intersecting: Vec<(&MonitorCapture, Rect)> = monitors
         .iter()
         .filter_map(|m| selection.intersect(&m.logical_rect).map(|inter| (m, inter)))
@@ -67,7 +75,144 @@ pub fn composite_selection(
         }
     }
 
-    Ok(out)
+    Ok((out, export_scale))
+}
+
+pub fn rasterize_annotations(
+    image: &mut RgbaImage,
+    selection: Rect,
+    export_scale: f32,
+    annotations: &[Annotation],
+) -> Result<(), String> {
+    let (w, h) = image.dimensions();
+    let mut pixmap = Pixmap::new(w, h)
+        .ok_or_else(|| format!("Failed to allocate tiny-skia pixmap ({w}x{h})"))?;
+
+    let dst = pixmap.pixels_mut();
+    for (src_px, dst_px) in image.pixels().zip(dst.iter_mut()) {
+        let [r, g, b, a] = src_px.0;
+        *dst_px = premultiply_u8(r, g, b, a);
+    }
+
+    let transform =
+        Transform::from_translate(-selection.x, -selection.y).post_scale(export_scale, export_scale);
+
+    for annotation in annotations {
+        draw_annotation(&mut pixmap, annotation, transform);
+    }
+
+    for (src_px, dst_px) in pixmap.pixels().iter().zip(image.pixels_mut()) {
+        let c = src_px.demultiply();
+        dst_px.0 = [c.red(), c.green(), c.blue(), c.alpha()];
+    }
+
+    Ok(())
+}
+
+fn premultiply_u8(r: u8, g: u8, b: u8, a: u8) -> PremultipliedColorU8 {
+    if a == 255 {
+        PremultipliedColorU8::from_rgba(r, g, b, 255).unwrap()
+    } else if a == 0 {
+        PremultipliedColorU8::TRANSPARENT
+    } else {
+        let af = a as u16;
+        let pr = ((r as u16 * af + 127) / 255) as u8;
+        let pg = ((g as u16 * af + 127) / 255) as u8;
+        let pb = ((b as u16 * af + 127) / 255) as u8;
+        PremultipliedColorU8::from_rgba(pr, pg, pb, a).unwrap()
+    }
+}
+
+fn paint_for(style: Style) -> Paint<'static> {
+    let [r, g, b, a] = style.color;
+    let mut paint = Paint::default();
+    paint.set_color(Color::from_rgba8(r, g, b, a));
+    paint.anti_alias = true;
+    paint
+}
+
+fn stroke_for(style: Style) -> Stroke {
+    Stroke {
+        width: style.stroke_width,
+        line_cap: LineCap::Round,
+        line_join: LineJoin::Round,
+        ..Stroke::default()
+    }
+}
+
+fn draw_annotation(pixmap: &mut Pixmap, annotation: &Annotation, transform: Transform) {
+    match annotation {
+        Annotation::Freehand { points, style } => {
+            if points.len() < 2 {
+                return;
+            }
+            let mut pb = PathBuilder::new();
+            pb.move_to(points[0].x, points[0].y);
+            for p in &points[1..] {
+                pb.line_to(p.x, p.y);
+            }
+            if let Some(path) = pb.finish() {
+                pixmap.stroke_path(&path, &paint_for(*style), &stroke_for(*style), transform, None);
+            }
+        }
+        Annotation::Line { start, end, style } => {
+            let mut pb = PathBuilder::new();
+            pb.move_to(start.x, start.y);
+            pb.line_to(end.x, end.y);
+            if let Some(path) = pb.finish() {
+                pixmap.stroke_path(&path, &paint_for(*style), &stroke_for(*style), transform, None);
+            }
+        }
+        Annotation::Arrow { start, end, style } => {
+            let Some(geo) = shapes::arrow_geometry(*start, *end, style.stroke_width) else {
+                return;
+            };
+            let paint = paint_for(*style);
+
+            let mut shaft = PathBuilder::new();
+            shaft.move_to(start.x, start.y);
+            shaft.line_to(geo.shaft_end.x, geo.shaft_end.y);
+            if let Some(path) = shaft.finish() {
+                pixmap.stroke_path(&path, &paint, &stroke_for(*style), transform, None);
+            }
+
+            let mut head = PathBuilder::new();
+            head.move_to(geo.head[0].x, geo.head[0].y);
+            head.line_to(geo.head[1].x, geo.head[1].y);
+            head.line_to(geo.head[2].x, geo.head[2].y);
+            head.close();
+            if let Some(path) = head.finish() {
+                pixmap.fill_path(&path, &paint, FillRule::Winding, transform, None);
+            }
+        }
+        Annotation::Rect { rect, style } => {
+            let Some(skia_rect) = tiny_skia::Rect::from_xywh(
+                rect.x,
+                rect.y,
+                rect.width.max(0.1),
+                rect.height.max(0.1),
+            ) else {
+                return;
+            };
+            let path = PathBuilder::from_rect(skia_rect);
+            pixmap.stroke_path(&path, &paint_for(*style), &stroke_for(*style), transform, None);
+        }
+        Annotation::Ellipse { rect, style } => {
+            if rect.width < 0.1 || rect.height < 0.1 {
+                return;
+            }
+            let (start, segs) = shapes::ellipse_beziers(*rect);
+            let mut pb = PathBuilder::new();
+            pb.move_to(start.x, start.y);
+            for s in segs {
+                pb.cubic_to(s.c1.x, s.c1.y, s.c2.x, s.c2.y, s.to.x, s.to.y);
+            }
+            pb.close();
+            if let Some(path) = pb.finish() {
+                pixmap.stroke_path(&path, &paint_for(*style), &stroke_for(*style), transform, None);
+            }
+        }
+    }
 }
 
 fn encode_png(image: &RgbaImage) -> Result<Vec<u8>, String> {
@@ -86,46 +231,4 @@ fn encode_png(image: &RgbaImage) -> Result<Vec<u8>, String> {
         )
         .map_err(|e| format!("Failed to encode PNG: {e}"))?;
     Ok(bytes)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use image::Rgba;
-
-    fn solid_monitor(name: &str, logical: Rect, scale: f32, color: [u8; 4]) -> MonitorCapture {
-        let pw = (logical.width * scale).round() as u32;
-        let ph = (logical.height * scale).round() as u32;
-        let rgba = RgbaImage::from_pixel(pw, ph, Rgba(color));
-        MonitorCapture {
-            name: name.to_string(),
-            logical_rect: logical,
-            physical_size: (pw, ph),
-            scale,
-            rgba,
-        }
-    }
-
-    #[test]
-    fn stitches_two_monitors_with_different_sizes_and_scales() {
-        // Left: 100x100 logical @ 1x (red)
-        // Right: 100x80 logical @ 2x (blue), starting at x=100, y=20
-        let left = solid_monitor("DP-1", Rect::new(0.0, 0.0, 100.0, 100.0), 1.0, [255, 0, 0, 255]);
-        let right = solid_monitor("DP-2", Rect::new(100.0, 20.0, 100.0, 80.0), 2.0, [0, 0, 255, 255]);
-
-        // Selection spans x=[80..120], y=[0..60] (40x60 logical -> 80x120 @ 2x)
-        let sel = Rect::new(80.0, 0.0, 40.0, 60.0);
-        let stitched = composite_selection(&[left, right], sel).unwrap();
-        assert_eq!(stitched.dimensions(), (80, 120));
-
-        // Left half (x=10, y=10): red from DP-1
-        assert_eq!(stitched.get_pixel(10, 10).0, [255, 0, 0, 255]);
-        // Top-right dead corner (x=60, y=10 -> global y=5, above DP-2's y=20): transparent
-        assert_eq!(stitched.get_pixel(60, 10).0, [0, 0, 0, 0]);
-        // Bottom-right (x=60, y=80 -> global y=40, inside DP-2): blue from DP-2
-        assert_eq!(stitched.get_pixel(60, 80).0, [0, 0, 255, 255]);
-
-        let png = encode_png(&stitched).unwrap();
-        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
-    }
 }

@@ -3,6 +3,14 @@ name = "jscdShot"
 version = "0.1.0"
 edition = "2024"
 
+[lib]
+name = "jscd_shot"
+path = "src/lib.rs"
+
+[[bin]]
+name = "jscdShot"
+path = "src/main.rs"
+
 [dependencies]
 iced = { version = "0.14", default-features = false, features = ["wgpu", "canvas", "image", "smol", "wayland", "advanced"] }
 iced_exwlshell = { version = "0.21", default-features = false, features = ["macros"] }
@@ -11,6 +19,5 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 tiny-skia = "0.11"
 wl-clipboard-rs = "0.9"
 
-# Keep dependencies fast even during `cargo run` (critical for image capture & software rendering)
 [profile.dev.package."*"]
 opt-level = 3
