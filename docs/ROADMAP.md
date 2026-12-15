@@ -18,16 +18,16 @@ Each milestone ends in a runnable, testable state on Hyprland. Keep each step fo
 
 ---
 
-## Milestone 1 — Cross-Monitor Selection & Clipboard Export (`Ctrl+C`)
+## Milestone 1 — Cross-Monitor Selection & Clipboard Export (`Ctrl+C`) (Completed)
 
 **Goal**: Usable end-to-end screenshot tool without annotations yet.
 
-- [ ] Add `geometry.rs` (global/local coordinate transforms, rect normalization, clamping, handle hit-testing).
-- [ ] Add `selection.rs` (initial drag creation, 8-handle resize with flip handling, move-by-drag).
-- [ ] Render dark scrim outside selection, bright selection interior, crisp border, resize handles, and live `W × H` badge across all monitors.
-- [ ] Implement `export.rs` multi-monitor pixel stitching (respecting mixed DPI scales).
-- [ ] Implement `platform::clipboard_wl` + `--serve-clipboard` child mode using `wl-clipboard-rs`.
-- [ ] Wire `Ctrl+C` -> stitch & encode PNG -> copy to clipboard -> exit cleanly (verify image pastes into another app after `jscdShot` exits!).
+- [x] Add `geometry.rs` (global/local coordinate transforms, rect normalization, clamping, handle hit-testing).
+- [x] Add `selection.rs` (initial drag creation, 8-handle resize with flip handling, move-by-drag).
+- [x] Render dark scrim outside selection, bright selection interior, crisp border, resize handles, and live `W × H` badge across all monitors.
+- [x] Implement `export.rs` multi-monitor pixel stitching (respecting mixed DPI scales).
+- [x] Implement `platform::clipboard_wl` + `--serve-clipboard` child mode using `wl-clipboard-rs`.
+- [x] Wire `Ctrl+C` -> stitch & encode PNG -> copy to clipboard -> exit cleanly (verified on Hyprland).
 
 ---
 
