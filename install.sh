@@ -9,47 +9,35 @@ OS="$(uname -s)"
 ARCH="$(uname -m)"
 
 if [ "$OS" != "Linux" ]; then
-    echo "Unsupported OS: $OS (currently Linux/Wayland only)" >&2
+    echo "No prebuilt ${BIN_NAME} binary for ${OS} (${ARCH})." >&2
+    echo "See https://github.com/${REPO}#build-from-source to build from source." >&2
     exit 1
 fi
+
+case "$ARCH" in
+    x86_64|amd64) ASSET="${BIN_NAME}-linux-x86_64.tar.gz" ;;
+    *)
+        echo "No prebuilt ${BIN_NAME} binary for Linux (${ARCH})." >&2
+        echo "See https://github.com/${REPO}#build-from-source to build from source." >&2
+        exit 1
+        ;;
+esac
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
-mkdir -p "$INSTALL_DIR"
-
-install_prebuilt() {
-    case "$ARCH" in
-        x86_64|amd64) ASSET="${BIN_NAME}-linux-x86_64.tar.gz" ;;
-        *) return 1 ;;
-    esac
-
-    URL="https://github.com/${REPO}/releases/latest/download/${ASSET}"
-    echo "Downloading ${BIN_NAME} (${ARCH})..."
-    if ! curl -fsSL "$URL" -o "${TMP_DIR}/${ASSET}"; then
-        return 1
-    fi
-
-    tar -xzf "${TMP_DIR}/${ASSET}" -C "$TMP_DIR"
-    install -m 755 "${TMP_DIR}/${BIN_NAME}" "${INSTALL_DIR}/${BIN_NAME}"
-}
-
-install_from_source() {
-    if ! command -v cargo >/dev/null 2>&1 || ! command -v git >/dev/null 2>&1; then
-        echo "No prebuilt release found for ${ARCH}, and 'git'/'cargo' are not installed." >&2
-        exit 1
-    fi
-
-    echo "Building ${BIN_NAME} from source..."
-    git clone --depth 1 "https://github.com/${REPO}.git" "${TMP_DIR}/src"
-    (cd "${TMP_DIR}/src" && cargo build --release --locked)
-    install -m 755 "${TMP_DIR}/src/target/release/${BIN_NAME}" "${INSTALL_DIR}/${BIN_NAME}"
-}
-
-if ! install_prebuilt; then
-    echo "Prebuilt binary unavailable; falling back to source build..."
-    install_from_source
+URL="https://github.com/${REPO}/releases/latest/download/${ASSET}"
+echo "Downloading ${BIN_NAME} (${ARCH})..."
+if ! curl -fsSL "$URL" -o "${TMP_DIR}/${ASSET}"; then
+    echo "Failed to download prebuilt release (${URL})." >&2
+    echo "Check https://github.com/${REPO}/releases or build from source:" >&2
+    echo "  https://github.com/${REPO}#build-from-source" >&2
+    exit 1
 fi
+
+mkdir -p "$INSTALL_DIR"
+tar -xzf "${TMP_DIR}/${ASSET}" -C "$TMP_DIR"
+install -m 755 "${TMP_DIR}/${BIN_NAME}" "${INSTALL_DIR}/${BIN_NAME}"
 
 echo "Installed ${BIN_NAME} to ${INSTALL_DIR}/${BIN_NAME}"
 

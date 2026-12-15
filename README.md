@@ -28,7 +28,7 @@ A lightweight, Flameshot-inspired screenshot and quick-annotation tool written i
 - **Clipboard-only output**: `Ctrl+C` copies to clipboard; saving directly to a file (`Ctrl+S`), CLI flags, and config files are not implemented yet.
 - **Basic toolset**: Text, blur/pixelate redaction, highlighter, and post-draw shape editing are not implemented yet.
 - **GPU renderer**: Uses `wgpu` for smooth multi-monitor overlays, so a working Vulkan or OpenGL driver is required.
-- **Prebuilt binaries**: GitHub Releases currently publish Linux `x86_64` binaries; other Linux architectures fall back to building from source.
+- **Prebuilt binaries**: GitHub Releases currently publish Linux `x86_64` binaries only; other Linux architectures need to build from source.
 
 ## Dependencies
 
@@ -51,7 +51,7 @@ A lightweight, Flameshot-inspired screenshot and quick-annotation tool written i
 curl -fsSL https://raw.githubusercontent.com/kotakitamaru/jscdShot/main/install.sh | sh
 ```
 
-Downloads the latest prebuilt `x86_64` Linux binary into `~/.local/bin/jscdShot`, or automatically falls back to building from source with `cargo` if no prebuilt binary matches your architecture. Set `INSTALL_DIR=/path/to/bin` to customize the destination.
+Downloads the latest prebuilt `x86_64` Linux binary into `~/.local/bin/jscdShot` (no Rust toolchain required). On unsupported architectures it exits cleanly and points you to the source build steps below. Set `INSTALL_DIR=/path/to/bin` to customize the destination.
 
 ### Build from Source
 
