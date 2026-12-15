@@ -16,6 +16,7 @@ pub enum AppEvent {
     SetStrokeWidth(f32),
     AdjustStrokeWidth(f32),
     CycleStrokeWidth,
+    ToggleSketchy,
     Undo,
     Redo,
     ModifiersChanged { shift: bool },
@@ -145,6 +146,11 @@ impl AppState {
             }
             AppEvent::CycleStrokeWidth => {
                 self.cycle_stroke_preset();
+                AppCommand::None
+            }
+            AppEvent::ToggleSketchy => {
+                self.style.sketchy = !self.style.sketchy;
+                self.annotations.set_active_sketchy(self.style.sketchy);
                 AppCommand::None
             }
             AppEvent::Undo => {

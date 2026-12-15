@@ -1,3 +1,4 @@
+use jscd_shot::annotations::rough;
 use jscd_shot::annotations::shapes;
 use jscd_shot::annotations::{AnnotationStore, Style, ToolKind};
 use jscd_shot::geometry::{Point, Rect};
@@ -77,4 +78,35 @@ fn adjusting_stroke_width_updates_active_draft() {
         }
         other => panic!("expected Rect, got {other:?}"),
     }
+}
+
+#[test]
+fn rough_shapes_are_deterministic_per_seed_and_vary_across_seeds() {
+    let rect = Rect::new(20.0, 20.0, 160.0, 100.0);
+    let r1 = rough::rough_rect(rect, 4.0, 7);
+    let r2 = rough::rough_rect(rect, 4.0, 7);
+    let r3 = rough::rough_rect(rect, 4.0, 8);
+
+    assert_eq!(r1.len(), 8);
+    assert_eq!(r1, r2);
+    assert_ne!(r1, r3);
+
+    let arrow = rough::rough_arrow(Point::new(0.0, 0.0), Point::new(120.0, 40.0), 4.0, 11);
+    assert_eq!(arrow.len(), 6);
+
+    let ellipse = rough::rough_ellipse(rect, 4.0, 13);
+    assert_eq!(ellipse.len(), 2);
+    assert!(ellipse[0].segments.len() >= 10);
+
+    let outline = rough::freehand_outline(
+        &[
+            Point::new(0.0, 0.0),
+            Point::new(20.0, 0.0),
+            Point::new(40.0, 0.0),
+            Point::new(60.0, 0.0),
+        ],
+        8.0,
+    )
+    .unwrap();
+    assert!(outline.segments.len() >= 10);
 }

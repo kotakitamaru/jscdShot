@@ -1,6 +1,7 @@
 use iced::widget::canvas::{self, LineCap, LineJoin, Path, Stroke};
 use iced::{Color, Event, Rectangle, Renderer, Theme, mouse};
 
+use crate::annotations::rough::{self, RoughStroke};
 use crate::annotations::shapes;
 use crate::annotations::{Annotation, AnnotationStore, Style, ToolKind};
 use crate::app::AppEvent;
@@ -250,10 +251,48 @@ fn stroke_for(style: Style) -> Stroke<'static> {
     }
 }
 
+fn draw_rough_strokes(frame: &mut canvas::Frame, strokes: &[RoughStroke], mut style: Style) {
+    style.stroke_width = (style.stroke_width * 0.85).max(1.0);
+    let stroke = stroke_for(style);
+    for rs in strokes {
+        if rs.segments.is_empty() {
+            continue;
+        }
+        let path = Path::new(|b| {
+            b.move_to(to_iced_point(rs.start));
+            for seg in &rs.segments {
+                b.bezier_curve_to(
+                    to_iced_point(seg.c1),
+                    to_iced_point(seg.c2),
+                    to_iced_point(seg.to),
+                );
+            }
+        });
+        frame.stroke(&path, stroke);
+    }
+}
+
 fn draw_annotation(frame: &mut canvas::Frame, annotation: &Annotation) {
     match annotation {
         Annotation::Freehand { points, style } => {
             if points.len() < 2 {
+                return;
+            }
+            if style.sketchy {
+                if let Some(outline) = rough::freehand_outline(points, style.stroke_width) {
+                    let path = Path::new(|b| {
+                        b.move_to(to_iced_point(outline.start));
+                        for seg in &outline.segments {
+                            b.bezier_curve_to(
+                                to_iced_point(seg.c1),
+                                to_iced_point(seg.c2),
+                                to_iced_point(seg.to),
+                            );
+                        }
+                        b.close();
+                    });
+                    frame.fill(&path, to_iced_color(style.color));
+                }
                 return;
             }
             let path = Path::new(|b| {
@@ -265,10 +304,20 @@ fn draw_annotation(frame: &mut canvas::Frame, annotation: &Annotation) {
             frame.stroke(&path, stroke_for(*style));
         }
         Annotation::Line { start, end, style } => {
+            if style.sketchy {
+                let strokes = rough::rough_line(*start, *end, style.stroke_width, style.seed);
+                draw_rough_strokes(frame, &strokes, *style);
+                return;
+            }
             let path = Path::line(to_iced_point(*start), to_iced_point(*end));
             frame.stroke(&path, stroke_for(*style));
         }
         Annotation::Arrow { start, end, style } => {
+            if style.sketchy {
+                let strokes = rough::rough_arrow(*start, *end, style.stroke_width, style.seed);
+                draw_rough_strokes(frame, &strokes, *style);
+                return;
+            }
             let Some(geo) = shapes::arrow_geometry(*start, *end, style.stroke_width) else {
                 return;
             };
@@ -284,6 +333,11 @@ fn draw_annotation(frame: &mut canvas::Frame, annotation: &Annotation) {
             frame.fill(&head, to_iced_color(style.color));
         }
         Annotation::Rect { rect, style } => {
+            if style.sketchy {
+                let strokes = rough::rough_rect(*rect, style.stroke_width, style.seed);
+                draw_rough_strokes(frame, &strokes, *style);
+                return;
+            }
             let path = Path::rectangle(
                 iced::Point::new(rect.x, rect.y),
                 iced::Size::new(rect.width, rect.height),
@@ -292,6 +346,11 @@ fn draw_annotation(frame: &mut canvas::Frame, annotation: &Annotation) {
         }
         Annotation::Ellipse { rect, style } => {
             if rect.width < 0.5 || rect.height < 0.5 {
+                return;
+            }
+            if style.sketchy {
+                let strokes = rough::rough_ellipse(*rect, style.stroke_width, style.seed);
+                draw_rough_strokes(frame, &strokes, *style);
                 return;
             }
             let (start, segs) = shapes::ellipse_beziers(*rect);

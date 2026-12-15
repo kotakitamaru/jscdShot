@@ -10,6 +10,7 @@ pub enum IconKind {
     Redo,
     Copy,
     Close,
+    Sketch,
     Dot(f32),
 }
 
@@ -156,6 +157,22 @@ impl<Message> canvas::Program<Message> for IconCanvas {
             IconKind::Close => {
                 frame.stroke(&Path::line(Point::new(4.2, 4.2), Point::new(15.8, 15.8)), stroke);
                 frame.stroke(&Path::line(Point::new(15.8, 4.2), Point::new(4.2, 15.8)), stroke);
+            }
+            IconKind::Sketch => {
+                let wave = Path::new(|b| {
+                    b.move_to(Point::new(2.5, 11.5));
+                    b.bezier_curve_to(
+                        Point::new(5.5, 4.5),
+                        Point::new(8.0, 4.5),
+                        Point::new(10.0, 10.0),
+                    );
+                    b.bezier_curve_to(
+                        Point::new(12.0, 15.5),
+                        Point::new(14.5, 15.5),
+                        Point::new(17.5, 8.5),
+                    );
+                });
+                frame.stroke(&wave, stroke);
             }
             IconKind::Dot(radius) => {
                 frame.fill(&Path::circle(Point::new(10.0, 10.0), radius), self.color);

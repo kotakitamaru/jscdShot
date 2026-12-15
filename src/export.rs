@@ -6,6 +6,7 @@ use tiny_skia::{
     Transform,
 };
 
+use crate::annotations::rough::{self, RoughStroke};
 use crate::annotations::shapes;
 use crate::annotations::{Annotation, Style};
 use crate::geometry::Rect;
@@ -140,10 +141,54 @@ fn stroke_for(style: Style) -> Stroke {
     }
 }
 
+fn draw_rough_strokes(
+    pixmap: &mut Pixmap,
+    strokes: &[RoughStroke],
+    mut style: Style,
+    transform: Transform,
+) {
+    style.stroke_width = (style.stroke_width * 0.85).max(1.0);
+    let paint = paint_for(style);
+    let stroke = stroke_for(style);
+    for rs in strokes {
+        if rs.segments.is_empty() {
+            continue;
+        }
+        let mut pb = PathBuilder::new();
+        pb.move_to(rs.start.x, rs.start.y);
+        for seg in &rs.segments {
+            pb.cubic_to(seg.c1.x, seg.c1.y, seg.c2.x, seg.c2.y, seg.to.x, seg.to.y);
+        }
+        if let Some(path) = pb.finish() {
+            pixmap.stroke_path(&path, &paint, &stroke, transform, None);
+        }
+    }
+}
+
 fn draw_annotation(pixmap: &mut Pixmap, annotation: &Annotation, transform: Transform) {
     match annotation {
         Annotation::Freehand { points, style } => {
             if points.len() < 2 {
+                return;
+            }
+            if style.sketchy {
+                if let Some(outline) = rough::freehand_outline(points, style.stroke_width) {
+                    let mut pb = PathBuilder::new();
+                    pb.move_to(outline.start.x, outline.start.y);
+                    for seg in &outline.segments {
+                        pb.cubic_to(seg.c1.x, seg.c1.y, seg.c2.x, seg.c2.y, seg.to.x, seg.to.y);
+                    }
+                    pb.close();
+                    if let Some(path) = pb.finish() {
+                        pixmap.fill_path(
+                            &path,
+                            &paint_for(*style),
+                            FillRule::Winding,
+                            transform,
+                            None,
+                        );
+                    }
+                }
                 return;
             }
             let mut pb = PathBuilder::new();
@@ -156,6 +201,11 @@ fn draw_annotation(pixmap: &mut Pixmap, annotation: &Annotation, transform: Tran
             }
         }
         Annotation::Line { start, end, style } => {
+            if style.sketchy {
+                let strokes = rough::rough_line(*start, *end, style.stroke_width, style.seed);
+                draw_rough_strokes(pixmap, &strokes, *style, transform);
+                return;
+            }
             let mut pb = PathBuilder::new();
             pb.move_to(start.x, start.y);
             pb.line_to(end.x, end.y);
@@ -164,6 +214,11 @@ fn draw_annotation(pixmap: &mut Pixmap, annotation: &Annotation, transform: Tran
             }
         }
         Annotation::Arrow { start, end, style } => {
+            if style.sketchy {
+                let strokes = rough::rough_arrow(*start, *end, style.stroke_width, style.seed);
+                draw_rough_strokes(pixmap, &strokes, *style, transform);
+                return;
+            }
             let Some(geo) = shapes::arrow_geometry(*start, *end, style.stroke_width) else {
                 return;
             };
@@ -186,6 +241,11 @@ fn draw_annotation(pixmap: &mut Pixmap, annotation: &Annotation, transform: Tran
             }
         }
         Annotation::Rect { rect, style } => {
+            if style.sketchy {
+                let strokes = rough::rough_rect(*rect, style.stroke_width, style.seed);
+                draw_rough_strokes(pixmap, &strokes, *style, transform);
+                return;
+            }
             let Some(skia_rect) = tiny_skia::Rect::from_xywh(
                 rect.x,
                 rect.y,
@@ -199,6 +259,11 @@ fn draw_annotation(pixmap: &mut Pixmap, annotation: &Annotation, transform: Tran
         }
         Annotation::Ellipse { rect, style } => {
             if rect.width < 0.1 || rect.height < 0.1 {
+                return;
+            }
+            if style.sketchy {
+                let strokes = rough::rough_ellipse(*rect, style.stroke_width, style.seed);
+                draw_rough_strokes(pixmap, &strokes, *style, transform);
                 return;
             }
             let (start, segs) = shapes::ellipse_beziers(*rect);

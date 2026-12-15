@@ -41,6 +41,7 @@ fn rasterizes_line_annotation_onto_exported_image() {
         style: Style {
             color: [255, 0, 0, 255],
             stroke_width: 6.0,
+            ..Style::default()
         },
     };
 
@@ -52,4 +53,42 @@ fn rasterizes_line_annotation_onto_exported_image() {
 
     let png = export_selection_png(&[mon], sel, &[line]).unwrap();
     assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+}
+
+#[test]
+fn rasterizes_sketchy_rect_and_arrow_without_error() {
+    let mon = solid_monitor("DP-1", Rect::new(0.0, 0.0, 200.0, 200.0), 1.0, [0, 0, 0, 255]);
+    let sel = Rect::new(0.0, 0.0, 200.0, 200.0);
+    let style = Style {
+        color: [0, 255, 0, 255],
+        stroke_width: 4.0,
+        sketchy: true,
+        seed: 42,
+    };
+    let annotations = vec![
+        Annotation::Rect {
+            rect: Rect::new(30.0, 30.0, 100.0, 80.0),
+            style,
+        },
+        Annotation::Arrow {
+            start: Point::new(20.0, 150.0),
+            end: Point::new(160.0, 150.0),
+            style: Style { seed: 43, ..style },
+        },
+        Annotation::Freehand {
+            points: vec![
+                Point::new(20.0, 170.0),
+                Point::new(60.0, 172.0),
+                Point::new(100.0, 168.0),
+                Point::new(150.0, 175.0),
+            ],
+            style: Style { seed: 44, ..style },
+        },
+    ];
+
+    let (mut img, scale) = composite_selection(&[mon], sel).unwrap();
+    rasterize_annotations(&mut img, sel, scale, &annotations).unwrap();
+
+    let painted_green = img.pixels().any(|p| p.0[1] > 180 && p.0[0] < 50);
+    assert!(painted_green);
 }

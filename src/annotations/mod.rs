@@ -1,8 +1,9 @@
+pub mod rough;
 pub mod shapes;
 
 use crate::geometry::{Point, Rect};
 
-const FREEHAND_MIN_SPACING_SQ: f32 = 2.0 * 2.0;
+const FREEHAND_MIN_SPACING_SQ: f32 = 0.5 * 0.5;
 
 pub const MIN_STROKE_WIDTH: f32 = 1.0;
 pub const MAX_STROKE_WIDTH: f32 = 32.0;
@@ -71,6 +72,8 @@ impl ToolKind {
 pub struct Style {
     pub color: [u8; 4],
     pub stroke_width: f32,
+    pub sketchy: bool,
+    pub seed: u32,
 }
 
 impl Default for Style {
@@ -78,6 +81,8 @@ impl Default for Style {
         Self {
             color: COLOR_PALETTE[0],
             stroke_width: 4.0,
+            sketchy: false,
+            seed: 1,
         }
     }
 }
@@ -138,11 +143,23 @@ struct Draft {
     annotation: Annotation,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct AnnotationStore {
     committed: Vec<Annotation>,
     redo_stack: Vec<Annotation>,
     draft: Option<Draft>,
+    next_seed: u32,
+}
+
+impl Default for AnnotationStore {
+    fn default() -> Self {
+        Self {
+            committed: Vec::new(),
+            redo_stack: Vec::new(),
+            draft: None,
+            next_seed: 1,
+        }
+    }
 }
 
 impl AnnotationStore {
@@ -170,7 +187,10 @@ impl AnnotationStore {
         self.committed.iter().chain(self.active())
     }
 
-    pub fn begin_draw(&mut self, tool: ToolKind, start: Point, style: Style) -> bool {
+    pub fn begin_draw(&mut self, tool: ToolKind, start: Point, mut style: Style) -> bool {
+        style.seed = self.next_seed;
+        self.next_seed = self.next_seed.wrapping_add(1).max(1);
+
         let annotation = match tool {
             ToolKind::Select => return false,
             ToolKind::Freehand => Annotation::Freehand {
@@ -251,6 +271,12 @@ impl AnnotationStore {
     pub fn set_active_stroke_width(&mut self, width: f32) {
         if let Some(draft) = self.draft.as_mut() {
             draft.annotation.style_mut().stroke_width = width;
+        }
+    }
+
+    pub fn set_active_sketchy(&mut self, sketchy: bool) {
+        if let Some(draft) = self.draft.as_mut() {
+            draft.annotation.style_mut().sketchy = sketchy;
         }
     }
 

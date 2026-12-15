@@ -250,6 +250,7 @@ fn map_key_shortcut(key: &Key, modifiers: Modifiers) -> Option<AppEvent> {
                 "l" => Some(AppEvent::SelectTool(ToolKind::Line)),
                 "r" => Some(AppEvent::SelectTool(ToolKind::Rect)),
                 "o" => Some(AppEvent::SelectTool(ToolKind::Ellipse)),
+                "s" => Some(AppEvent::ToggleSketchy),
                 _ => None,
             }
         }

@@ -5,7 +5,7 @@ use crate::annotations::{COLOR_PALETTE, ToolKind};
 use crate::app::{AppEvent, AppState};
 use crate::ui::icons::{IconKind, icon};
 
-pub const TOOLS_BAR_WIDTH: f32 = 416.0;
+pub const TOOLS_BAR_WIDTH: f32 = 468.0;
 pub const TOOLS_BAR_HEIGHT: f32 = 46.0;
 pub const STYLE_BAR_WIDTH: f32 = 40.0;
 pub const STYLE_BAR_HEIGHT: f32 = 296.0;
@@ -102,8 +102,25 @@ pub fn view_tools_bar<'a, Message: Clone + 'a>(
     .spacing(5)
     .align_y(Alignment::Center);
 
+    let sketch_btn = icon_button(
+        IconKind::Sketch,
+        if state.style.sketchy {
+            "Hand-drawn style: On (S)".to_string()
+        } else {
+            "Hand-drawn style: Off (S)".to_string()
+        },
+        if state.style.sketchy {
+            ButtonTone::ActiveTool
+        } else {
+            ButtonTone::Normal
+        },
+        Some(map_event(AppEvent::ToggleSketchy)),
+    );
+
     let bar = row![
         tools_row,
+        v_divider(),
+        sketch_btn,
         v_divider(),
         history_row,
         v_divider(),
