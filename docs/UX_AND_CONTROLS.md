@@ -39,9 +39,8 @@ The user must be able to keep adjusting the capture rectangle at any time until 
 - **Move Selection**:
   - When **Select / Move mode** is active (default right after creating the rectangle, OR whenever dragging on the selection border outside handles), dragging inside the selection translates the rectangle across monitors.
   - When a **drawing tool** is active:
-    - Dragging **inside** the selection draws with the active tool.
+    - Dragging **anywhere** (inside or outside the selection) draws with the active tool (useful when starting arrows/boxes from outside the crop or expanding the selection later).
     - Dragging any of the **8 resize handles** still resizes the selection immediately (just like Flameshot — no need to switch tools just to tweak an edge!).
-    - Dragging **outside** the selection does nothing (or optionally re-selects only if explicitly desired later — keep v1 safe so stray clicks don't wipe annotations).
 - **Annotations stay anchored to global screen coordinates**: Resizing the selection reveals/clips more or less of the frozen screen and any annotations already drawn, without shifting or distorting existing strokes.
 
 ---

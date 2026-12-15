@@ -61,3 +61,27 @@ fn tools_bar_flips_above_when_selection_touches_bottom_edge() {
     assert_eq!(t_mon, 0);
     assert!(t_pos.y + 46.0 < 600.0);
 }
+
+#[test]
+fn drawing_tool_can_start_outside_selection_box() {
+    let mut state = AppState::new(vec![monitor("DP-1", Rect::new(0.0, 0.0, 1920.0, 1080.0))]);
+    select(&mut state, Point::new(400.0, 200.0), Point::new(800.0, 600.0));
+
+    state.handle_event(AppEvent::SelectTool(
+        jscd_shot::annotations::ToolKind::Arrow,
+    ));
+    state.handle_event(AppEvent::PointerDown {
+        monitor_idx: 0,
+        local: Point::new(100.0, 100.0),
+    });
+    state.handle_event(AppEvent::PointerMoved {
+        monitor_idx: 0,
+        local: Point::new(500.0, 300.0),
+    });
+    state.handle_event(AppEvent::PointerUp {
+        monitor_idx: 0,
+        local: Some(Point::new(500.0, 300.0)),
+    });
+
+    assert_eq!(state.annotations.committed().len(), 1);
+}

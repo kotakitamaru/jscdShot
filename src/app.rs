@@ -80,14 +80,15 @@ impl AppState {
                         self.selection
                             .begin_drag(global, false, &self.desktop_bounds);
                     }
+                    SelectionHit::Inside | SelectionHit::Outside
+                        if self.active_tool.is_drawing() =>
+                    {
+                        self.annotations
+                            .begin_draw(self.active_tool, global, self.style);
+                    }
                     SelectionHit::Inside => {
-                        if self.active_tool.is_drawing() {
-                            self.annotations
-                                .begin_draw(self.active_tool, global, self.style);
-                        } else {
-                            self.selection
-                                .begin_drag(global, true, &self.desktop_bounds);
-                        }
+                        self.selection
+                            .begin_drag(global, true, &self.desktop_bounds);
                     }
                     SelectionHit::Outside => {}
                 }
