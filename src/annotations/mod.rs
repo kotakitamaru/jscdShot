@@ -1,6 +1,8 @@
 pub mod rough;
 pub mod shapes;
 
+use std::time::Instant;
+
 use crate::geometry::{Point, Rect};
 
 const FREEHAND_MIN_SPACING_SQ: f32 = 0.5 * 0.5;
@@ -91,6 +93,7 @@ impl Default for Style {
 pub enum Annotation {
     Freehand {
         points: Vec<Point>,
+        times_ms: Vec<f32>,
         style: Style,
     },
     Line {
@@ -140,6 +143,7 @@ impl Annotation {
 #[derive(Debug, Clone)]
 struct Draft {
     anchor: Point,
+    started_at: Instant,
     annotation: Annotation,
 }
 
@@ -195,6 +199,7 @@ impl AnnotationStore {
             ToolKind::Select => return false,
             ToolKind::Freehand => Annotation::Freehand {
                 points: vec![start],
+                times_ms: vec![0.0],
                 style,
             },
             ToolKind::Line => Annotation::Line {
@@ -219,6 +224,7 @@ impl AnnotationStore {
 
         self.draft = Some(Draft {
             anchor: start,
+            started_at: Instant::now(),
             annotation,
         });
         true
@@ -230,12 +236,15 @@ impl AnnotationStore {
         };
 
         match &mut draft.annotation {
-            Annotation::Freehand { points, .. } => {
+            Annotation::Freehand {
+                points, times_ms, ..
+            } => {
                 if points
                     .last()
                     .is_none_or(|prev| prev.dist_sq(current) >= FREEHAND_MIN_SPACING_SQ)
                 {
                     points.push(current);
+                    times_ms.push(draft.started_at.elapsed().as_secs_f32() * 1000.0);
                 }
             }
             Annotation::Line { start, end, .. } | Annotation::Arrow { start, end, .. } => {

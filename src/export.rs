@@ -167,12 +167,18 @@ fn draw_rough_strokes(
 
 fn draw_annotation(pixmap: &mut Pixmap, annotation: &Annotation, transform: Transform) {
     match annotation {
-        Annotation::Freehand { points, style } => {
+        Annotation::Freehand {
+            points,
+            times_ms,
+            style,
+        } => {
             if points.len() < 2 {
                 return;
             }
             if style.sketchy {
-                if let Some(outline) = rough::freehand_outline(points, style.stroke_width) {
+                if let Some(outline) =
+                    rough::freehand_outline(points, times_ms, style.stroke_width)
+                {
                     let mut pb = PathBuilder::new();
                     pb.move_to(outline.start.x, outline.start.y);
                     for seg in &outline.segments {

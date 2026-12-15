@@ -82,6 +82,7 @@ fn rasterizes_sketchy_rect_and_arrow_without_error() {
                 Point::new(100.0, 168.0),
                 Point::new(150.0, 175.0),
             ],
+            times_ms: vec![0.0, 40.0, 80.0, 120.0],
             style: Style { seed: 44, ..style },
         },
     ];

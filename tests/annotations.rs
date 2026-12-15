@@ -105,8 +105,39 @@ fn rough_shapes_are_deterministic_per_seed_and_vary_across_seeds() {
             Point::new(40.0, 0.0),
             Point::new(60.0, 0.0),
         ],
+        &[0.0, 40.0, 80.0, 120.0],
         8.0,
     )
     .unwrap();
     assert!(outline.segments.len() >= 10);
+}
+
+#[test]
+fn slow_medium_and_fast_freehand_strokes_have_distinct_widths() {
+    // 125Hz mouse (8ms per sample): slow=60px/s (0.48px/8ms), medium=375px/s (3px/8ms), fast=1500px/s (12px/8ms)
+    let make = |px_per_step: f32, n: usize| {
+        let pts: Vec<Point> = (0..n).map(|i| Point::new(i as f32 * px_per_step, 50.0)).collect();
+        let ts: Vec<f32> = (0..n).map(|i| i as f32 * 8.0).collect();
+        (pts, ts)
+    };
+
+    let (slow_p, slow_t) = make(0.6, 50);
+    let (med_p, med_t) = make(3.0, 50);
+    let (fast_p, fast_t) = make(12.0, 30);
+
+    let span_y = |s: &rough::RoughStroke| {
+        let min_y = s.segments.iter().map(|g| g.to.y).fold(f32::INFINITY, f32::min);
+        let max_y = s.segments.iter().map(|g| g.to.y).fold(f32::NEG_INFINITY, f32::max);
+        max_y - min_y
+    };
+
+    let slow_h = span_y(&rough::freehand_outline(&slow_p, &slow_t, 10.0).unwrap());
+    let med_h = span_y(&rough::freehand_outline(&med_p, &med_t, 10.0).unwrap());
+    let fast_h = span_y(&rough::freehand_outline(&fast_p, &fast_t, 10.0).unwrap());
+
+    assert!(slow_h > 13.5, "slow={slow_h}");
+    assert!(med_h > 7.5 && med_h < 11.5, "med={med_h}");
+    assert!(fast_h < 6.0, "fast={fast_h}");
+    assert!(slow_h > med_h + 2.5, "slow={slow_h} med={med_h}");
+    assert!(med_h > fast_h + 2.0, "med={med_h} fast={fast_h}");
 }

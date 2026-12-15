@@ -274,12 +274,18 @@ fn draw_rough_strokes(frame: &mut canvas::Frame, strokes: &[RoughStroke], mut st
 
 fn draw_annotation(frame: &mut canvas::Frame, annotation: &Annotation) {
     match annotation {
-        Annotation::Freehand { points, style } => {
+        Annotation::Freehand {
+            points,
+            times_ms,
+            style,
+        } => {
             if points.len() < 2 {
                 return;
             }
             if style.sketchy {
-                if let Some(outline) = rough::freehand_outline(points, style.stroke_width) {
+                if let Some(outline) =
+                    rough::freehand_outline(points, times_ms, style.stroke_width)
+                {
                     let path = Path::new(|b| {
                         b.move_to(to_iced_point(outline.start));
                         for seg in &outline.segments {

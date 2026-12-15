@@ -138,31 +138,35 @@ pub fn rough_ellipse(rect: Rect, stroke_width: f32, seed: u32) -> Vec<RoughStrok
 struct StrokePoint {
     point: Point,
     vector: Point,
-    distance: f32,
+    cum_len: f32,
+    time_ms: f32,
     pressure: f32,
 }
 
-pub fn freehand_outline(points: &[Point], stroke_width: f32) -> Option<RoughStroke> {
+pub fn freehand_outline(
+    points: &[Point],
+    times_ms: &[f32],
+    stroke_width: f32,
+) -> Option<RoughStroke> {
     if points.len() < 2 {
         return None;
     }
 
-    let size = (stroke_width * 1.25).max(2.0);
-    let thinning = 0.6_f32;
-    let smoothing = 0.5_f32;
-    let streamline = 0.5_f32;
+    let smoothing = 0.55_f32;
+    let streamline = 0.55_f32;
     let t = 0.15 + (1.0 - streamline) * 0.85;
 
     let mut pts: Vec<StrokePoint> = Vec::with_capacity(points.len());
     pts.push(StrokePoint {
         point: points[0],
         vector: Point::new(1.0, 0.0),
-        distance: 0.0,
+        cum_len: 0.0,
+        time_ms: times_ms.first().copied().unwrap_or(0.0),
         pressure: 0.5,
     });
 
     let mut running_length = 0.0_f32;
-    for &raw in &points[1..] {
+    for (idx, &raw) in points.iter().enumerate().skip(1) {
         let prev = pts.last().unwrap().point;
         let next = lerp(prev, raw, t);
         let dx = prev.x - next.x;
@@ -172,10 +176,12 @@ pub fn freehand_outline(points: &[Point], stroke_width: f32) -> Option<RoughStro
             continue;
         }
         running_length += dist;
+        let time_ms = times_ms.get(idx).copied().unwrap_or(idx as f32 * 8.0);
         pts.push(StrokePoint {
             point: next,
             vector: Point::new(dx / dist, dy / dist),
-            distance: dist,
+            cum_len: running_length,
+            time_ms,
             pressure: 0.5,
         });
     }
@@ -185,20 +191,39 @@ pub fn freehand_outline(points: &[Point], stroke_width: f32) -> Option<RoughStro
     }
     pts[0].vector = pts[1].vector;
 
-    let mut prev_pressure = 0.5_f32;
-    for pt in pts.iter().take(10) {
-        let sp = (pt.distance / size).min(1.0);
-        let rp = (1.0 - sp).min(1.0);
-        prev_pressure = (prev_pressure + (rp - prev_pressure) * (sp.max(0.25) * 0.35)).min(1.0);
+    let min_speed = 60.0_f32;
+    let max_speed = 1400.0_f32;
+    let log_span = (max_speed / min_speed).ln();
+    let window_ms = 70.0_f32;
+
+    let mut pressures = Vec::with_capacity(pts.len());
+    let mut win_start = 0usize;
+    for i in 0..pts.len() {
+        let t_now = pts[i].time_ms;
+        while win_start + 1 < i && t_now - pts[win_start + 1].time_ms >= window_ms {
+            win_start += 1;
+        }
+        let dt_ms = (t_now - pts[win_start].time_ms).max(1.0);
+        let d_len = (pts[i].cum_len - pts[win_start].cum_len).max(0.0);
+        let speed = d_len / (dt_ms * 0.001);
+        let log_norm = ((speed / min_speed).max(1.0).ln() / log_span).clamp(0.0, 1.0);
+        pressures.push(1.0 - log_norm);
     }
-    for pt in &mut pts {
-        let sp = (pt.distance / size).min(1.0);
-        let rp = (1.0 - sp).min(1.0);
-        prev_pressure = (prev_pressure + (rp - prev_pressure) * (sp.max(0.25) * 0.35)).min(1.0);
-        pt.pressure = prev_pressure;
+    if pressures.len() >= 2 {
+        pressures[0] = pressures[1];
     }
 
-    let min_distance = (size * smoothing).powi(2);
+    for i in 1..pressures.len() {
+        pressures[i] = pressures[i - 1] * 0.84 + pressures[i] * 0.16;
+    }
+    for i in (0..pressures.len().saturating_sub(1)).rev() {
+        pressures[i] = pressures[i + 1] * 0.84 + pressures[i] * 0.16;
+    }
+    for (pt, p) in pts.iter_mut().zip(pressures) {
+        pt.pressure = p;
+    }
+
+    let min_distance = (stroke_width * smoothing).powi(2);
 
     let mut left: Vec<Point> = Vec::with_capacity(pts.len());
     let mut right: Vec<Point> = Vec::with_capacity(pts.len());
@@ -206,13 +231,13 @@ pub fn freehand_outline(points: &[Point], stroke_width: f32) -> Option<RoughStro
     let mut pl = pts[0].point;
     let mut pr = pts[0].point;
 
-    let mut first_radius = size * 0.5;
-    let mut last_radius = size * 0.5;
+    let mut first_radius = stroke_width * 0.5;
+    let mut last_radius = stroke_width * 0.5;
 
     for i in 0..pts.len() {
         let pt = &pts[i];
-        let p = (pt.pressure * std::f32::consts::FRAC_PI_2).sin();
-        let r = (size * (0.5 - thinning * (0.5 - p))).max(0.45);
+        let diameter = stroke_width * (0.38 + 1.27 * pt.pressure);
+        let r = (diameter * 0.5).max(0.45);
 
         if i == 0 {
             first_radius = r;
