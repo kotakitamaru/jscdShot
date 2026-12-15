@@ -34,14 +34,14 @@ A lightweight, Flameshot-inspired screenshot and quick-annotation tool written i
 
 ### Runtime (prebuilt binary)
 - Linux Wayland session (Hyprland / wlroots compositor)
-- Standard system libraries: `mesa` (`libgbm`), `libdrm`, `wayland`, `libxkbcommon`, and Vulkan/OpenGL drivers
+- Standard system libraries: `wayland`, `libxkbcommon`, and Vulkan/OpenGL drivers
 - No external screenshot or clipboard CLI tools (`grim`, `slurp`, `wl-copy`) are required
 
 ### Building from source
 - Rust toolchain (`cargo`, Rust 2024 edition) and `git`
 - System dev libraries:
-  - **Arch Linux**: `base-devel mesa libdrm wayland libxkbcommon pkgconf`
-  - **Debian / Ubuntu**: `build-essential libgbm-dev libdrm-dev libwayland-dev libxkbcommon-dev pkg-config`
+  - **Arch Linux**: `base-devel wayland libxkbcommon pkgconf`
+  - **Debian / Ubuntu**: `build-essential libwayland-dev libxkbcommon-dev pkg-config`
 
 ## Installation
 

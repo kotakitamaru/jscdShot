@@ -17,7 +17,7 @@ path = "src/main.rs"
 [dependencies]
 iced = { version = "0.14", default-features = false, features = ["wgpu", "canvas", "image", "smol", "wayland", "advanced"] }
 iced_exwlshell = { version = "0.21", default-features = false, features = ["macros"] }
-libwayshot = "0.10"
+libwayshot = { version = "0.10", default-features = false }
 image = { version = "0.25", default-features = false, features = ["png"] }
 tiny-skia = "0.11"
 wl-clipboard-rs = "0.9"
