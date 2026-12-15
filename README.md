@@ -1,31 +1,65 @@
 # jscdShot
 
-A lightweight, Flameshot-inspired screenshot and quick-annotation tool written in Rust, designed first for **Hyprland** multi-monitor setups (including mixed resolutions, orientations, and DPI scales) with clean seams for broader Wayland, X11, and Windows support later.
+A lightweight, Flameshot-inspired screenshot and quick-annotation tool written in Rust, built first for **Hyprland** multi-monitor setups (including mixed resolutions, orientations, and DPI scales).
 
-## Core Workflow
+## What It Does
 
-1. Trigger `jscdShot` (e.g., via a Hyprland keybind).
-2. **All monitors freeze immediately**, displaying a full-screen overlay across every output.
-3. Click and drag to select a capture rectangle — including **across multiple monitors**.
-4. Once a rectangle is selected, a compact **Split Dual-Pill** floating toolbar appears around the selection.
-5. Adjust the selection (move or resize handles) and draw annotations (freehand, arrow, line, rectangle, circle, colors, stroke size, undo/redo, clean or Excalidraw-style hand-drawn mode via `S`).
-6. Press **`Ctrl+C`** to composite the cropped, annotated image and copy it to the clipboard, then exit immediately (while keeping the clipboard content alive).
-7. Press **`Esc`** at any time to cancel and exit.
+1. Launch `jscdShot` (e.g., via a Hyprland keybind) — **all monitors freeze immediately**.
+2. Click and drag to select a capture region, including **across multiple monitors**.
+3. Adjust the selection freely (move or resize via 8 handles) while annotating with a compact **Split Dual-Pill** toolbar:
+   - **Tools**: Move, Freehand Pen, Arrow, Line, Rectangle, Circle/Ellipse
+   - **Styles**: 8 preset colors, adjustable stroke width (`1–32px`), Undo/Redo
+   - **Excalidraw-style Hand-Drawn Mode (`S`)**: Toggle between clean vectors and sketchy double-pass shapes + velocity-sensitive calligraphic freehand ink
+4. Press **`Ctrl+C`** to composite the cropped, annotated PNG into the Wayland clipboard and exit immediately (a tiny background helper keeps the image pasteable until another app overwrites the clipboard).
+5. Press **`Esc`** at any time to cancel and exit.
 
-## Install
+## Where It Works (and Where It Doesn't)
+
+### Supported
+- **Hyprland** *(primary tested target — including multi-monitor setups with different sizes/scales)*
+- Other wlroots-compatible Wayland compositors implementing `zwlr_layer_shell_v1`, `zwlr_screencopy_manager_v1` (or `ext-image-copy-capture`), and `zwlr_data_control_v1` / `ext-data-control` (such as Sway, River, Niri, Wayfire)
+
+### Not Currently Supported
+- **GNOME / KDE Plasma on Wayland** (do not expose `wlr-layer-shell` / `wlr-screencopy`)
+- **X11**, **Windows**, and **macOS** *(platform-specific code is isolated in `src/platform/` for future ports)*
+
+## Current Limitations
+
+- **Clipboard-only output**: `Ctrl+C` copies to clipboard; saving directly to a file (`Ctrl+S`), CLI flags, and config files are not implemented yet.
+- **Basic toolset**: Text, blur/pixelate redaction, highlighter, and post-draw shape editing are not implemented yet.
+- **GPU renderer**: Uses `wgpu` for smooth multi-monitor overlays, so a working Vulkan or OpenGL driver is required.
+- **Prebuilt binaries**: GitHub Releases currently publish Linux `x86_64` binaries; other Linux architectures fall back to building from source.
+
+## Dependencies
+
+### Runtime (prebuilt binary)
+- Linux Wayland session (Hyprland / wlroots compositor)
+- Standard system libraries: `mesa` (`libgbm`), `libdrm`, `wayland`, `libxkbcommon`, and Vulkan/OpenGL drivers
+- No external screenshot or clipboard CLI tools (`grim`, `slurp`, `wl-copy`) are required
+
+### Building from source
+- Rust toolchain (`cargo`, Rust 2024 edition) and `git`
+- System dev libraries:
+  - **Arch Linux**: `base-devel mesa libdrm wayland libxkbcommon pkgconf`
+  - **Debian / Ubuntu**: `build-essential libgbm-dev libdrm-dev libwayland-dev libxkbcommon-dev pkg-config`
+
+## Installation
+
+### One-Liner (`curl`)
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/kotakitamaru/jscdShot/main/install.sh | sh
 ```
 
-Installs the latest prebuilt `x86_64` Linux binary to `~/.local/bin/jscdShot` (or falls back to building from source with `cargo` if needed). Override the destination with `INSTALL_DIR=/custom/bin`.
+Downloads the latest prebuilt `x86_64` Linux binary into `~/.local/bin/jscdShot`, or automatically falls back to building from source with `cargo` if no prebuilt binary matches your architecture. Set `INSTALL_DIR=/path/to/bin` to customize the destination.
 
 ### Build from Source
 
 ```sh
 git clone https://github.com/kotakitamaru/jscdShot.git
 cd jscdShot
-cargo build --release
+cargo build --release --locked
+install -Dm755 target/release/jscdShot ~/.local/bin/jscdShot
 ```
 
 ## Hyprland Setup
@@ -33,7 +67,7 @@ cargo build --release
 Add to `hyprland.conf`:
 
 ```ini
-# Disable layer animation so screen freeze appears instantaneously (Hyprland >= 0.53)
+# Disable layer animation so the screen freeze appears instantaneously (Hyprland >= 0.53)
 layerrule = no_anim on, match:namespace ^jscdShot$
 
 # Example keybind
@@ -42,18 +76,21 @@ bind = , Print, exec, ~/.local/bin/jscdShot
 
 ## Shortcuts
 
+All shortcuts match physical key positions, so they work identically on non-Latin keyboard layouts (e.g. Ukrainian).
+
 | Shortcut | Action |
 | :--- | :--- |
 | `Ctrl+C` | Copy annotated selection to clipboard & exit |
 | `Esc` | Cancel & exit |
-| `Ctrl+Z` / `Ctrl+Y` | Undo / Redo |
+| `Ctrl+Z` / `Ctrl+Shift+Z` or `Ctrl+Y` | Undo / Redo |
 | `V` `P` `A` `L` `R` `O` | Move, Pen, Arrow, Line, Rectangle, Circle |
 | `S` | Toggle Excalidraw hand-drawn style |
 | `Shift` *(hold)* | Snap Line/Arrow to 45°, Rect/Circle to square/circle |
 | `Scroll Wheel` | Adjust stroke width (including while actively drawing) |
 
-## Documentation
+## Documentation & License
 
 - [Architecture & Wayland Design](docs/ARCHITECTURE.md)
 - [UX & Controls Specification](docs/UX_AND_CONTROLS.md)
 - [Implementation Roadmap](docs/ROADMAP.md)
+- Licensed under the [MIT License](LICENSE).
