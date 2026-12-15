@@ -1,0 +1,65 @@
+# Implementation Roadmap
+
+Each milestone ends in a runnable, testable state on Hyprland. Keep each step focused and avoid adding abstractions before they are needed.
+
+---
+
+## Milestone 0 — Hyprland / Wayland Multi-Monitor Spike (Completed)
+
+**Goal**: Verify every Wayland-specific assumption early before writing editor logic.
+
+- [x] Replace `Cargo.toml` dependencies with `iced` (`wgpu`, `canvas`, `image`, `smol`, `wayland`, `advanced`), `iced_exwlshell` (`macros` only), `libwayshot`, `tiny-skia`, `image`, `wl-clipboard-rs`, plus `[profile.dev.package."*"] opt-level = 3`.
+- [x] Implement `platform::capture_wlr` to capture all connected monitors in parallel via `libwayshot` with logical rects, physical sizes, and scales.
+- [x] Implement `platform::shell_wl` using `iced_exwlshell` daemon mode to spawn **one** fullscreen `Layer::Overlay` surface per monitor displaying its frozen screenshot.
+- [x] **Verified on Hyprland multi-monitor setup**:
+  - Instant freeze across all monitors (solved `iced_wgpu` >2MB async texture upload redraw gap).
+  - Smooth GPU-accelerated cross-monitor dragging (`wgpu`) with accurate cross-monitor mouse release.
+  - Clean exit on `Esc`.
+
+---
+
+## Milestone 1 — Cross-Monitor Selection & Clipboard Export (`Ctrl+C`)
+
+**Goal**: Usable end-to-end screenshot tool without annotations yet.
+
+- [ ] Add `geometry.rs` (global/local coordinate transforms, rect normalization, clamping, handle hit-testing).
+- [ ] Add `selection.rs` (initial drag creation, 8-handle resize with flip handling, move-by-drag).
+- [ ] Render dark scrim outside selection, bright selection interior, crisp border, resize handles, and live `W × H` badge across all monitors.
+- [ ] Implement `export.rs` multi-monitor pixel stitching (respecting mixed DPI scales).
+- [ ] Implement `platform::clipboard_wl` + `--serve-clipboard` child mode using `wl-clipboard-rs`.
+- [ ] Wire `Ctrl+C` -> stitch & encode PNG -> copy to clipboard -> exit cleanly (verify image pastes into another app after `jscdShot` exits!).
+
+---
+
+## Milestone 2 — Annotation Engine & Floating Toolbar (v1 Complete)
+
+**Goal**: Full Flameshot-style annotation experience.
+
+- [ ] Implement `annotations/mod.rs` and `annotations/shapes.rs`:
+  - `Freehand`, `Line`, `Arrow`, `Rect`, `Ellipse`
+  - `Style { color, stroke_width }`
+  - `Undo` / `Redo` stacks
+- [ ] Render live annotations in `ui/canvas.rs` (including live draft preview while dragging).
+- [ ] Rasterize committed annotations in `export.rs` with `tiny-skia` using the shared geometry helpers so preview and exported PNG match cleanly.
+- [ ] Build `ui/toolbar.rs`: tool buttons, color swatches, stroke size controls, undo/redo, copy/cancel buttons.
+- [ ] Implement multi-monitor-safe floating toolbar positioning and clamping (rendered only on the anchor monitor).
+- [ ] Wire all keyboard shortcuts (`Ctrl+Z`, `Ctrl+Shift+Z`/`Ctrl+Y`, tool hotkeys `V/P/A/L/R/O`).
+
+---
+
+## Milestone 3 — Polish & Hyprland Ergonomics
+
+- [ ] Cursor shape feedback (crosshair while selecting/drawing, directional resize cursors on handles, grab cursor when moving selection).
+- [ ] `Shift` constraints (square/circle/45° line snap) and scroll-wheel stroke-width adjustment.
+- [ ] Update `.gitignore` (ignore `.idea/` alongside `/target`) and add Hyprland config snippet (`bind` + `layerrule`) to `README.md`.
+
+---
+
+## Future Extensions (Post-v1)
+
+Because annotations and platform seams stay decoupled, these can be added incrementally without rewrites:
+
+- **More tools**: Text annotations, Blur / Pixelate redaction, Highlighter (translucent stroke), Numbered step badges, Fill toggle.
+- **More outputs**: Save to file (`Ctrl+S`), configurable output directory/filename template, CLI flags (`--output`, `--delay`).
+- **Broader Wayland**: Add `ext-image-copy-capture` / `xdg-desktop-portal` capture fallback in `platform/` for GNOME & KDE Plasma.
+- **X11 / Windows**: Add `xcap` capture + `arboard` clipboard + standard `iced::daemon` fullscreen overlay backend in `platform/`.
