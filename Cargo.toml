@@ -2,6 +2,9 @@
 name = "jscdShot"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
+repository = "https://github.com/kotakitamaru/jscdShot"
+description = "Lightweight Flameshot-inspired screenshot and annotation tool for Wayland/Hyprland"
 
 [lib]
 name = "jscd_shot"
