@@ -15,6 +15,7 @@ pub enum AppEvent {
     SetColor([u8; 4]),
     SetStrokeWidth(f32),
     AdjustStrokeWidth(f32),
+    CycleStrokeWidth,
     Undo,
     Redo,
     ModifiersChanged { shift: bool },
@@ -142,6 +143,10 @@ impl AppState {
                     .set_active_stroke_width(self.style.stroke_width);
                 AppCommand::None
             }
+            AppEvent::CycleStrokeWidth => {
+                self.cycle_stroke_preset();
+                AppCommand::None
+            }
             AppEvent::Undo => {
                 self.annotations.undo();
                 AppCommand::None
@@ -186,39 +191,88 @@ impl AppState {
         self.largest_overlap_monitor(sel)
     }
 
-    pub fn toolbar_placement(&self, toolbar_w: f32, toolbar_h: f32) -> Option<(usize, Point)> {
+    pub fn cycle_stroke_preset(&mut self) {
+        let presets = crate::annotations::STROKE_PRESETS;
+        let next = presets
+            .iter()
+            .copied()
+            .find(|&p| p > self.style.stroke_width + 0.5)
+            .unwrap_or(presets[0]);
+        self.style.stroke_width = next;
+        self.annotations
+            .set_active_stroke_width(self.style.stroke_width);
+    }
+
+    pub fn tools_bar_placement(&self, bar_w: f32, bar_h: f32) -> Option<(usize, Point)> {
         if self.selection.is_dragging() {
             return None;
         }
         let sel = self.selection.rect()?;
 
-        let br = Point::new(sel.right() - 1.0, sel.bottom() - 1.0);
+        let bottom_center = Point::new(sel.center_x(), sel.bottom() - 1.0);
         let mon_idx = self
             .monitors
             .iter()
-            .position(|m| m.logical_rect.contains(br))
+            .position(|m| m.logical_rect.contains(bottom_center))
             .or_else(|| self.largest_overlap_monitor(sel))?;
 
         let mon_rect = self.monitors[mon_idx].logical_rect;
         let visible = sel.intersect(&mon_rect)?.to_local(&mon_rect);
 
-        let gap = 10.0;
+        let gap = 12.0;
         let margin = 10.0;
 
-        let desired_x = visible.center_x() - toolbar_w * 0.5;
-        let max_x = (mon_rect.width - toolbar_w - margin).max(margin);
+        let desired_x = visible.center_x() - bar_w * 0.5;
+        let max_x = (mon_rect.width - bar_w - margin).max(margin);
         let x = desired_x.clamp(margin, max_x);
 
         let below_y = visible.bottom() + gap;
-        let above_y = visible.y - toolbar_h - gap;
-        let y = if below_y + toolbar_h + margin <= mon_rect.height {
+        let above_y = visible.y - bar_h - gap;
+        let y = if below_y + bar_h + margin <= mon_rect.height {
             below_y
         } else if above_y >= margin {
             above_y
         } else {
-            (visible.bottom() - toolbar_h - margin)
-                .clamp(margin, (mon_rect.height - toolbar_h - margin).max(margin))
+            (visible.bottom() - bar_h - margin)
+                .clamp(margin, (mon_rect.height - bar_h - margin).max(margin))
         };
+
+        Some((mon_idx, Point::new(x, y)))
+    }
+
+    pub fn style_bar_placement(&self, bar_w: f32, bar_h: f32) -> Option<(usize, Point)> {
+        if self.selection.is_dragging() {
+            return None;
+        }
+        let sel = self.selection.rect()?;
+
+        let right_mid = Point::new(sel.right() - 1.0, sel.center_y());
+        let mon_idx = self
+            .monitors
+            .iter()
+            .position(|m| m.logical_rect.contains(right_mid))
+            .or_else(|| self.largest_overlap_monitor(sel))?;
+
+        let mon_rect = self.monitors[mon_idx].logical_rect;
+        let visible = sel.intersect(&mon_rect)?.to_local(&mon_rect);
+
+        let gap = 12.0;
+        let margin = 10.0;
+
+        let right_x = visible.right() + gap;
+        let left_x = visible.x - bar_w - gap;
+        let x = if right_x + bar_w + margin <= mon_rect.width {
+            right_x
+        } else if left_x >= margin {
+            left_x
+        } else {
+            (visible.right() - bar_w - margin)
+                .clamp(margin, (mon_rect.width - bar_w - margin).max(margin))
+        };
+
+        let desired_y = visible.center_y() - bar_h * 0.5;
+        let max_y = (mon_rect.height - bar_h - margin).max(margin);
+        let y = desired_y.clamp(margin, max_y);
 
         Some((mon_idx, Point::new(x, y)))
     }

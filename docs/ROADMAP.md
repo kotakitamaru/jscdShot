@@ -47,12 +47,12 @@ Each milestone ends in a runnable, testable state on Hyprland. Keep each step fo
 
 ---
 
-## Milestone 3 — Polish & Hyprland Ergonomics
+## Milestone 3 — Polish & Hyprland Ergonomics (Completed)
 
 - [x] Cursor shape feedback (crosshair while selecting/drawing, directional resize cursors on handles, grab cursor when moving selection).
 - [x] `Shift` constraints (square/circle/45° line snap) and live scroll-wheel stroke-width adjustment (including while actively drawing).
 - [x] Separate test suite under `tests/` and workspace rules in `AGENTS.md`.
-- [ ] Add Hyprland config snippet (`bind` + `layerrule`) to `README.md`.
+- [x] Add Hyprland config snippet (`bind` + `layerrule`) to `README.md`.
 
 ---
 

@@ -12,6 +12,18 @@ A lightweight, Flameshot-inspired screenshot and quick-annotation tool written i
 6. Press **`Ctrl+C`** to composite the cropped, annotated image and copy it to the clipboard, then exit immediately (while keeping the clipboard content alive).
 7. Press **`Esc`** at any time to cancel and exit.
 
+## Hyprland Setup
+
+Build a release binary (`cargo build --release`) and optionally add to `hyprland.conf`:
+
+```ini
+# Disable layer animation so screen freeze appears instantaneously (Hyprland >= 0.53)
+layerrule = no_anim on, match:namespace ^jscdShot$
+
+# Example keybind
+bind = , Print, exec, /path/to/jscdShot/target/release/jscdShot
+```
+
 ## Documentation
 
 - [Architecture & Wayland Design](docs/ARCHITECTURE.md) — module layout, crate choices, multi-monitor coordinate math, screen freeze & clipboard mechanics, and extensibility design.

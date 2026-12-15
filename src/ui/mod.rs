@@ -7,7 +7,10 @@ use iced::{ContentFit, Element, Length};
 
 use crate::app::{AppEvent, AppState};
 use crate::ui::canvas::OverlayCanvas;
-use crate::ui::toolbar::{TOOLBAR_EST_HEIGHT, TOOLBAR_EST_WIDTH, view_toolbar};
+use crate::ui::toolbar::{
+    STYLE_BAR_HEIGHT, STYLE_BAR_WIDTH, TOOLS_BAR_HEIGHT, TOOLS_BAR_WIDTH, view_style_bar,
+    view_tools_bar,
+};
 
 pub fn view_monitor<'a, Message: Clone + 'a>(
     state: &'a AppState,
@@ -36,19 +39,33 @@ pub fn view_monitor<'a, Message: Clone + 'a>(
     .width(Length::Fill)
     .height(Length::Fill);
 
-    if let Some((tb_mon, pos)) = state.toolbar_placement(TOOLBAR_EST_WIDTH, TOOLBAR_EST_HEIGHT)
+    let mut layers: Vec<Element<'a, Message>> = vec![background.into(), overlay.into()];
+
+    if let Some((tb_mon, pos)) = state.tools_bar_placement(TOOLS_BAR_WIDTH, TOOLS_BAR_HEIGHT)
         && tb_mon == monitor_idx
     {
-        let bar = view_toolbar(state, map_event);
+        let bar = view_tools_bar(state, map_event);
         let positioned = column![
             space().height(Length::Fixed(pos.y)),
             row![space().width(Length::Fixed(pos.x)), bar],
         ]
         .width(Length::Fill)
         .height(Length::Fill);
-
-        stack![background, overlay, positioned].into()
-    } else {
-        stack![background, overlay].into()
+        layers.push(positioned.into());
     }
+
+    if let Some((sb_mon, pos)) = state.style_bar_placement(STYLE_BAR_WIDTH, STYLE_BAR_HEIGHT)
+        && sb_mon == monitor_idx
+    {
+        let bar = view_style_bar(state, map_event);
+        let positioned = column![
+            space().height(Length::Fixed(pos.y)),
+            row![space().width(Length::Fixed(pos.x)), bar],
+        ]
+        .width(Length::Fill)
+        .height(Length::Fill);
+        layers.push(positioned.into());
+    }
+
+    stack(layers).into()
 }

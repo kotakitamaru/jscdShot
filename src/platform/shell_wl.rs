@@ -78,6 +78,7 @@ pub fn run_overlay(monitors: Vec<MonitorCapture>) -> Result<(), String> {
         view,
     )
     .wl_settings(wl_settings)
+    .antialiasing(true)
     .subscription(subscription)
     .style(|_state, _theme| iced::theme::Style {
         background_color: Color::TRANSPARENT,

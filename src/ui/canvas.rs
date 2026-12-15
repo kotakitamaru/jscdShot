@@ -158,13 +158,7 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
                 iced::Point::new(local.x, local.y),
                 iced::Size::new(local.width, local.height),
             );
-            frame.stroke(
-                &border,
-                Stroke::default()
-                    .with_color(Color::from_rgba(0.0, 0.0, 0.0, 0.6))
-                    .with_width(3.0),
-            );
-            frame.stroke(&border, Stroke::default().with_color(ACCENT).with_width(1.5));
+            frame.stroke(&border, Stroke::default().with_color(ACCENT).with_width(1.8));
 
             for handle in ResizeHandle::ALL {
                 let p = self.monitor.global_to_local(sel.handle_position(handle));
@@ -175,13 +169,13 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
                 {
                     let circle = Path::circle(iced::Point::new(p.x, p.y), HANDLE_RADIUS);
                     frame.fill(&circle, Color::WHITE);
-                    frame.stroke(&circle, Stroke::default().with_color(ACCENT).with_width(1.5));
+                    frame.stroke(&circle, Stroke::default().with_color(ACCENT).with_width(1.4));
                 }
             }
 
             if self.show_badge && sel.width >= 1.0 && sel.height >= 1.0 {
                 let label = format!("{:.0} × {:.0}", sel.width, sel.height);
-                let badge_w = (label.len() as f32 * 7.8 + 16.0).max(74.0);
+                let badge_w = (label.len() as f32 * 7.2 + 16.0).max(74.0);
                 let badge_h = 24.0;
                 let margin = 8.0;
 
@@ -195,14 +189,20 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
                 let bg = Path::rounded_rectangle(
                     iced::Point::new(bx, by),
                     iced::Size::new(badge_w, badge_h),
-                    4.0.into(),
+                    6.0.into(),
                 );
-                frame.fill(&bg, Color::from_rgba(0.07, 0.09, 0.12, 0.85));
+                frame.fill(&bg, Color::from_rgba(0.13, 0.145, 0.175, 0.88));
+                frame.stroke(
+                    &bg,
+                    Stroke::default()
+                        .with_color(Color::from_rgba(1.0, 1.0, 1.0, 0.14))
+                        .with_width(1.0),
+                );
                 frame.fill_text(canvas::Text {
                     content: label,
-                    position: iced::Point::new(bx + 8.0, by + 5.0),
-                    color: Color::WHITE,
-                    size: iced::Pixels(13.0),
+                    position: iced::Point::new(bx + 9.0, by + 5.0),
+                    color: Color::from_rgba(0.92, 0.94, 0.97, 0.95),
+                    size: iced::Pixels(12.0),
                     ..Default::default()
                 });
             }
