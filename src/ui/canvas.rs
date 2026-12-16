@@ -1,5 +1,6 @@
-use iced::widget::canvas::{self, LineCap, LineJoin, Path, Stroke};
+use iced::widget::canvas::{self, Image, LineCap, LineJoin, Path, Stroke};
 use iced::keyboard::Modifiers;
+use iced::widget::image::FilterMethod;
 use iced::{Color, Event, Rectangle, Renderer, Theme, mouse};
 
 use crate::annotations::rough::{self, RoughStroke};
@@ -13,6 +14,49 @@ use crate::selection::{Selection, SelectionHit};
 const ACCENT: Color = Color::from_rgb(0.22, 0.74, 0.97);
 const SCRIM: Color = Color::from_rgba(0.0, 0.0, 0.0, 0.45);
 const HANDLE_RADIUS: f32 = 5.0;
+
+/// Separate from `OverlayCanvas` because images render above strokes within one canvas.
+pub struct BlurCanvas<'a> {
+    pub monitor: &'a MonitorCapture,
+    pub annotations: &'a AnnotationStore,
+}
+
+impl<Message> canvas::Program<Message> for BlurCanvas<'_> {
+    type State = ();
+
+    fn draw(
+        &self,
+        _state: &Self::State,
+        renderer: &Renderer,
+        _theme: &Theme,
+        bounds: Rectangle,
+        _cursor: mouse::Cursor,
+    ) -> Vec<canvas::Geometry> {
+        let mut frame = canvas::Frame::new(renderer, bounds.size());
+        for annotation in self.annotations.iter_visible() {
+            let Annotation::Blur {
+                rect,
+                preview: Some(preview),
+                ..
+            } = annotation
+            else {
+                continue;
+            };
+            let local = to_iced_rect(rect.to_local(&self.monitor.logical_rect));
+            frame.draw_image(
+                local,
+                Image::new(preview.blocks.clone()).filter_method(FilterMethod::Nearest),
+            );
+            frame.draw_image(
+                local,
+                Image::new(preview.smooth.clone())
+                    .filter_method(FilterMethod::Linear)
+                    .opacity(preview.smoothness),
+            );
+        }
+        vec![frame.into_geometry()]
+    }
+}
 
 pub struct OverlayCanvas<'a, Message> {
     pub monitor_idx: usize,
@@ -115,6 +159,13 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
             ));
             for annotation in self.annotations.iter_visible() {
                 draw_annotation(frame, annotation);
+            }
+            if let Some(Annotation::Blur { rect, .. }) = self.annotations.active() {
+                let rect = to_iced_rect(*rect);
+                frame.stroke(
+                    &Path::rectangle(rect.position(), rect.size()),
+                    Stroke::default().with_color(ACCENT).with_width(1.0),
+                );
             }
         });
 
@@ -250,6 +301,13 @@ fn to_iced_color(rgba: [u8; 4]) -> Color {
     Color::from_rgba8(rgba[0], rgba[1], rgba[2], rgba[3] as f32 / 255.0)
 }
 
+fn to_iced_rect(r: crate::geometry::Rect) -> Rectangle {
+    Rectangle::new(
+        iced::Point::new(r.x, r.y),
+        iced::Size::new(r.width, r.height),
+    )
+}
+
 fn to_iced_point(p: Point) -> iced::Point {
     iced::Point::new(p.x, p.y)
 }
@@ -287,6 +345,7 @@ fn draw_rough_strokes(frame: &mut canvas::Frame, strokes: &[RoughStroke], mut st
 
 fn draw_annotation(frame: &mut canvas::Frame, annotation: &Annotation) {
     match annotation {
+        Annotation::Blur { .. } => {}
         Annotation::Freehand {
             points,
             times_ms,

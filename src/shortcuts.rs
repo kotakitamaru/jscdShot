@@ -51,6 +51,7 @@ pub fn map_key_shortcut(
                 Code::KeyL => Some(AppEvent::SelectTool(ToolKind::Line)),
                 Code::KeyR => Some(AppEvent::SelectTool(ToolKind::Rect)),
                 Code::KeyO => Some(AppEvent::SelectTool(ToolKind::Ellipse)),
+                Code::KeyB => Some(AppEvent::SelectTool(ToolKind::Blur)),
                 Code::KeyS => Some(AppEvent::ToggleSketchy),
                 _ => None,
             };
@@ -84,6 +85,7 @@ pub fn map_key_shortcut(
                 "l" => Some(AppEvent::SelectTool(ToolKind::Line)),
                 "r" => Some(AppEvent::SelectTool(ToolKind::Rect)),
                 "o" => Some(AppEvent::SelectTool(ToolKind::Ellipse)),
+                "b" => Some(AppEvent::SelectTool(ToolKind::Blur)),
                 "s" => Some(AppEvent::ToggleSketchy),
                 _ => None,
             }

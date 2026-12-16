@@ -3,6 +3,7 @@ pub mod shapes;
 
 use std::time::Instant;
 
+use crate::blur::BlurPreview;
 use crate::geometry::{Point, Rect};
 
 const FREEHAND_MIN_SPACING_SQ: f32 = 0.5 * 0.5;
@@ -31,16 +32,18 @@ pub enum ToolKind {
     Line,
     Rect,
     Ellipse,
+    Blur,
 }
 
 impl ToolKind {
-    pub const ALL: [ToolKind; 6] = [
+    pub const ALL: [ToolKind; 7] = [
         ToolKind::Select,
         ToolKind::Freehand,
         ToolKind::Arrow,
         ToolKind::Line,
         ToolKind::Rect,
         ToolKind::Ellipse,
+        ToolKind::Blur,
     ];
 
     pub const fn label(self) -> &'static str {
@@ -51,6 +54,7 @@ impl ToolKind {
             ToolKind::Line => "Line",
             ToolKind::Rect => "Rect",
             ToolKind::Ellipse => "Circle",
+            ToolKind::Blur => "Blur",
         }
     }
 
@@ -62,6 +66,7 @@ impl ToolKind {
             ToolKind::Line => "L",
             ToolKind::Rect => "R",
             ToolKind::Ellipse => "O",
+            ToolKind::Blur => "B",
         }
     }
 
@@ -114,6 +119,11 @@ pub enum Annotation {
         rect: Rect,
         style: Style,
     },
+    Blur {
+        rect: Rect,
+        style: Style,
+        preview: Option<BlurPreview>,
+    },
 }
 
 impl Annotation {
@@ -123,7 +133,8 @@ impl Annotation {
             | Annotation::Line { style, .. }
             | Annotation::Arrow { style, .. }
             | Annotation::Rect { style, .. }
-            | Annotation::Ellipse { style, .. } => style,
+            | Annotation::Ellipse { style, .. }
+            | Annotation::Blur { style, .. } => style,
         }
     }
 
@@ -133,6 +144,7 @@ impl Annotation {
             Annotation::Line { start, end, .. } | Annotation::Arrow { start, end, .. } => {
                 start.dist_sq(*end) >= 4.0
             }
+            Annotation::Blur { rect, .. } => rect.width >= 2.0 && rect.height >= 2.0,
             Annotation::Rect { rect, .. } | Annotation::Ellipse { rect, .. } => {
                 rect.width >= 2.0 || rect.height >= 2.0
             }
@@ -173,6 +185,10 @@ impl AnnotationStore {
 
     pub fn active(&self) -> Option<&Annotation> {
         self.draft.as_ref().map(|d| &d.annotation)
+    }
+
+    pub fn active_mut(&mut self) -> Option<&mut Annotation> {
+        self.draft.as_mut().map(|d| &mut d.annotation)
     }
 
     pub fn is_drawing(&self) -> bool {
@@ -220,6 +236,11 @@ impl AnnotationStore {
                 rect: Rect::from_points(start, start),
                 style,
             },
+            ToolKind::Blur => Annotation::Blur {
+                rect: Rect::from_points(start, start),
+                style,
+                preview: None,
+            },
         };
 
         self.draft = Some(Draft {
@@ -254,7 +275,9 @@ impl AnnotationStore {
                     current
                 };
             }
-            Annotation::Rect { rect, .. } | Annotation::Ellipse { rect, .. } => {
+            Annotation::Rect { rect, .. }
+            | Annotation::Ellipse { rect, .. }
+            | Annotation::Blur { rect, .. } => {
                 *rect = if constrain {
                     shapes::constrain_square(draft.anchor, current)
                 } else {

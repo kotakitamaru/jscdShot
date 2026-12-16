@@ -9,6 +9,7 @@ use tiny_skia::{
 use crate::annotations::rough::{self, RoughStroke};
 use crate::annotations::shapes;
 use crate::annotations::{Annotation, Style};
+use crate::blur::Mosaic;
 use crate::geometry::Rect;
 use crate::platform::MonitorCapture;
 
@@ -18,10 +19,34 @@ pub fn export_selection_png(
     annotations: &[Annotation],
 ) -> Result<Vec<u8>, String> {
     let (mut image, export_scale) = composite_selection(monitors, selection)?;
+    paint_blurs(&mut image, monitors, selection, export_scale, annotations);
     if !annotations.is_empty() {
         rasterize_annotations(&mut image, selection, export_scale, annotations)?;
     }
     encode_png(&image)
+}
+
+fn paint_blurs(
+    image: &mut RgbaImage,
+    monitors: &[MonitorCapture],
+    selection: Rect,
+    export_scale: f32,
+    annotations: &[Annotation],
+) {
+    for annotation in annotations {
+        let Annotation::Blur { rect, style, .. } = annotation else {
+            continue;
+        };
+        if let Some(mosaic) = Mosaic::new(monitors, *rect, style.stroke_width) {
+            let target = Rect::new(
+                (rect.x - selection.x) * export_scale,
+                (rect.y - selection.y) * export_scale,
+                rect.width * export_scale,
+                rect.height * export_scale,
+            );
+            mosaic.paint(image, target);
+        }
+    }
 }
 
 pub fn composite_selection(
@@ -167,6 +192,7 @@ fn draw_rough_strokes(
 
 fn draw_annotation(pixmap: &mut Pixmap, annotation: &Annotation, transform: Transform) {
     match annotation {
+        Annotation::Blur { .. } => {}
         Annotation::Freehand {
             points,
             times_ms,

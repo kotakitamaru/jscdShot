@@ -1,15 +1,20 @@
+use std::time::{Duration, Instant};
+
 use iced::keyboard::Modifiers;
 use iced::mouse;
 
 use crate::annotations::{
-    AnnotationStore, MAX_STROKE_WIDTH, MIN_STROKE_WIDTH, Style, ToolKind,
+    Annotation, AnnotationStore, MAX_STROKE_WIDTH, MIN_STROKE_WIDTH, Style, ToolKind,
 };
+use crate::blur::{BlurPreview, Mosaic};
 use crate::export;
 use crate::geometry::{Point, Rect};
 use crate::platform::{self, MonitorCapture};
 use crate::save;
 use crate::selection::{Selection, SelectionHit};
 use crate::shortcuts::{PointerAction, map_pointer_shortcut};
+
+const BLUR_PREVIEW_INTERVAL: Duration = Duration::from_millis(16);
 
 #[derive(Debug, Clone)]
 pub enum AppEvent {
@@ -53,6 +58,7 @@ pub struct AppState {
     pub annotations: AnnotationStore,
     pub modifiers: Modifiers,
     drag_button: Option<mouse::Button>,
+    blur_preview_at: Option<Instant>,
 }
 
 impl AppState {
@@ -68,6 +74,7 @@ impl AppState {
             annotations: AnnotationStore::default(),
             modifiers: Modifiers::default(),
             drag_button: None,
+            blur_preview_at: None,
         }
     }
 
@@ -142,6 +149,12 @@ impl AppState {
                     self.selection.update_drag(global, &self.desktop_bounds);
                 } else if self.annotations.is_drawing() {
                     self.annotations.update_draw(global, self.modifiers.shift());
+                    if self
+                        .blur_preview_at
+                        .is_none_or(|at| at.elapsed() >= BLUR_PREVIEW_INTERVAL)
+                    {
+                        self.refresh_blur_preview();
+                    }
                 }
                 AppCommand::None
             }
@@ -164,7 +177,11 @@ impl AppState {
                 if self.selection.is_dragging() {
                     self.selection.finish_drag(global, &self.desktop_bounds);
                 } else if self.annotations.is_drawing() {
-                    self.annotations.finish_draw(global, self.modifiers.shift());
+                    if let Some(end) = global {
+                        self.annotations.update_draw(end, self.modifiers.shift());
+                    }
+                    self.refresh_blur_preview();
+                    self.annotations.finish_draw(None, self.modifiers.shift());
                 }
                 AppCommand::None
             }
@@ -180,6 +197,7 @@ impl AppState {
                 self.style.stroke_width = width.clamp(MIN_STROKE_WIDTH, MAX_STROKE_WIDTH);
                 self.annotations
                     .set_active_stroke_width(self.style.stroke_width);
+                self.refresh_blur_preview();
                 AppCommand::None
             }
             AppEvent::AdjustStrokeWidth(delta) => {
@@ -187,6 +205,7 @@ impl AppState {
                     (self.style.stroke_width + delta).clamp(MIN_STROKE_WIDTH, MAX_STROKE_WIDTH);
                 self.annotations
                     .set_active_stroke_width(self.style.stroke_width);
+                self.refresh_blur_preview();
                 AppCommand::None
             }
             AppEvent::CycleStrokeWidth => {
@@ -220,6 +239,19 @@ impl AppState {
                 Ok(())
             }),
             AppEvent::Cancel => AppCommand::Exit,
+        }
+    }
+
+    fn refresh_blur_preview(&mut self) {
+        if let Some(Annotation::Blur {
+            rect,
+            style,
+            preview,
+        }) = self.annotations.active_mut()
+        {
+            *preview =
+                Mosaic::new(&self.monitors, *rect, style.stroke_width).map(BlurPreview::from);
+            self.blur_preview_at = Some(Instant::now());
         }
     }
 

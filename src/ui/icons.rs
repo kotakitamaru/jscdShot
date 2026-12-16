@@ -105,6 +105,19 @@ impl<Message> canvas::Program<Message> for IconCanvas {
             IconKind::Tool(ToolKind::Ellipse) => {
                 frame.stroke(&Path::circle(Point::new(10.0, 10.0), 7.4), stroke);
             }
+            IconKind::Tool(ToolKind::Blur) => {
+                for row in 0..4 {
+                    for col in 0..4 {
+                        if (row + col) % 2 == 0 {
+                            frame.fill_rectangle(
+                                Point::new(3.0 + col as f32 * 3.5, 3.0 + row as f32 * 3.5),
+                                Size::new(3.5, 3.5),
+                                self.color,
+                            );
+                        }
+                    }
+                }
+            }
             IconKind::Undo => {
                 let path = Path::new(|b| {
                     b.move_to(Point::new(6.8, 4.2));

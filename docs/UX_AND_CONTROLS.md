@@ -60,6 +60,7 @@ All tools draw inside the global logical coordinate space using the current `Sty
 | **Line** | Click start point, drag to end point. | Straight segment with round caps. Holding `Shift` snaps to 45° increments (nice-to-have). |
 | **Rectangle** | Click corner, drag opposite corner. | Crisp stroked outline (non-filled in v1). Holding `Shift` constrains to square. |
 | **Circle / Ellipse** | Click bounding-box corner, drag opposite corner. | Stroked ellipse inscribed in the dragged box. Holding `Shift` constrains to circle. |
+| **Blur** | Click corner, drag opposite corner. `Shift` constrains to square. | Stroke width goes from hard pixels (thin) to smooth blur (thick). Always applied to the screenshot beneath all other annotations. |
 
 ### Shared Controls
 - **Color Palette**: Compact row of 6–8 high-contrast preset swatches (e.g., Red `#FF3B30`, Orange `#FF9500`, Yellow `#FFCC00`, Green `#34C759`, Cyan `#00C7BE`, Blue `#007AFF`, White `#FFFFFF`, Black `#1C1C1E`), with active swatch highlighted.
@@ -98,6 +99,7 @@ Because monitors can have different sizes and offsets (creating non-rectangular 
 | `L` | Line tool |
 | `R` | Rectangle tool |
 | `O` | Circle / Ellipse tool |
+| `B` | Blur tool |
 | `Alt` + left-drag | Move the selection with any tool active |
 | `Alt` + right-drag | Resize the selection from the nearest side or corner |
 | `Scroll Wheel` *(optional)* | Adjust stroke width when a drawing tool is active |

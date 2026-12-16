@@ -31,6 +31,7 @@ src/
 ├── annotations/
 │   ├── mod.rs           # Annotation enum, ToolKind, Style, History (undo/redo)
 │   └── shapes.rs        # Pure geometry helpers (freehand smoothing, arrow head, bounds)
+├── blur.rs              # Blur/pixelate mosaic shared by live preview and export
 ├── export.rs            # Multi-monitor bitmap stitching + tiny-skia annotation rasterizer -> PNG
 ├── app.rs               # Central AppState & Message update loop (platform-agnostic)
 ├── ui/

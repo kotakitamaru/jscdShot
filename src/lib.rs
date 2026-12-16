@@ -1,5 +1,6 @@
 pub mod annotations;
 pub mod app;
+pub mod blur;
 pub mod export;
 pub mod geometry;
 pub mod platform;

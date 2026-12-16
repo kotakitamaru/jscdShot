@@ -6,7 +6,7 @@ use iced::widget::{canvas as iced_canvas, column, image as iced_image, row, spac
 use iced::{ContentFit, Element, Length};
 
 use crate::app::{AppEvent, AppState};
-use crate::ui::canvas::OverlayCanvas;
+use crate::ui::canvas::{BlurCanvas, OverlayCanvas};
 use crate::ui::toolbar::{
     STYLE_BAR_HEIGHT, STYLE_BAR_WIDTH, TOOLS_BAR_HEIGHT, TOOLS_BAR_WIDTH, view_style_bar,
     view_tools_bar,
@@ -26,6 +26,13 @@ pub fn view_monitor<'a, Message: Clone + 'a>(
         .height(Length::Fill)
         .content_fit(ContentFit::Fill);
 
+    let blur = iced_canvas(BlurCanvas {
+        monitor,
+        annotations: &state.annotations,
+    })
+    .width(Length::Fill)
+    .height(Length::Fill);
+
     let overlay = iced_canvas(OverlayCanvas {
         monitor_idx,
         monitor,
@@ -40,7 +47,7 @@ pub fn view_monitor<'a, Message: Clone + 'a>(
     .width(Length::Fill)
     .height(Length::Fill);
 
-    let mut layers: Vec<Element<'a, Message>> = vec![background.into(), overlay.into()];
+    let mut layers: Vec<Element<'a, Message>> = vec![background.into(), blur.into(), overlay.into()];
 
     if let Some((tb_mon, pos)) = state.tools_bar_placement(TOOLS_BAR_WIDTH, TOOLS_BAR_HEIGHT)
         && tb_mon == monitor_idx

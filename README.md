@@ -7,7 +7,7 @@ A lightweight, Flameshot-inspired screenshot and quick-annotation tool written i
 1. Launch `jscdShot` (e.g., via a compositor keybind) — **all monitors freeze immediately**.
 2. Click and drag to select a capture region, including **across multiple monitors**.
 3. Adjust the selection freely (move or resize via 8 handles) while annotating with a compact **Split Dual-Pill** toolbar:
-   - **Tools**: Move, Freehand Pen, Arrow, Line, Rectangle, Circle/Ellipse
+   - **Tools**: Move, Freehand Pen, Arrow, Line, Rectangle, Circle/Ellipse, Blur (stroke width goes from pixelated to smooth)
    - **Styles**: 8 preset colors, adjustable stroke width (`1–32px`), Undo/Redo
    - **Excalidraw-style Hand-Drawn Mode (`S`, on by default)**: Toggle between clean vectors and sketchy double-pass shapes + velocity-sensitive calligraphic freehand ink
 4. Press **`Ctrl+C`** to composite the cropped, annotated PNG into the Wayland clipboard and exit immediately (a tiny background helper keeps the image pasteable until another app overwrites the clipboard).
@@ -28,7 +28,7 @@ A lightweight, Flameshot-inspired screenshot and quick-annotation tool written i
 ## Current Limitations
 
 - **No configuration yet**: the save folder and file name are fixed, and there are no CLI flags or config file.
-- **Basic toolset**: Text, blur/pixelate redaction, highlighter, and post-draw shape editing are not implemented yet.
+- **Basic toolset**: Text, highlighter, and post-draw shape editing are not implemented yet.
 - **GPU renderer**: Uses `wgpu` for smooth multi-monitor overlays, so a working Vulkan or OpenGL driver is required.
 - **Prebuilt binaries**: GitHub Releases currently publish Linux `x86_64` binaries only; other Linux architectures need to build from source.
 
@@ -112,7 +112,7 @@ All shortcuts match physical key positions, so they work identically on non-Lati
 | `Ctrl+S` | Save annotated selection to `Pictures/Screenshots` & exit |
 | `Esc` | Cancel & exit |
 | `Ctrl+Z` / `Ctrl+Shift+Z` or `Ctrl+Y` | Undo / Redo |
-| `V` `P` `A` `L` `R` `O` | Move, Pen, Arrow, Line, Rectangle, Circle |
+| `V` `P` `A` `L` `R` `O` `B` | Move, Pen, Arrow, Line, Rectangle, Circle, Blur |
 | `S` | Toggle Excalidraw hand-drawn style |
 | `Shift` *(hold)* | Snap Line/Arrow to 45°, Rect/Circle to square/circle |
 | `Alt` + left-drag | Move the selection with any tool active |
