@@ -3,11 +3,9 @@ use iced::keyboard::Modifiers;
 use iced::widget::image::FilterMethod;
 use iced::{Color, Event, Rectangle, Renderer, Theme, mouse};
 
-use crate::annotations::badge;
-use crate::annotations::rough::{self, RoughStroke};
-use crate::annotations::shapes;
-use crate::annotations::text::{self, PathSegment};
-use crate::annotations::{Annotation, AnnotationStore, Style, ToolKind};
+use crate::annotations::paint::{Paint, Shape, shapes_of};
+use crate::annotations::shapes::PathSegment;
+use crate::annotations::{Annotation, AnnotationStore, ToolKind, text};
 use crate::app::AppEvent;
 use crate::capture::MonitorCapture;
 use crate::geometry::{Point, ResizeHandle};
@@ -159,8 +157,8 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
                 -self.monitor.logical_rect.x,
                 -self.monitor.logical_rect.y,
             ));
-            for annotation in self.annotations.iter_visible() {
-                draw_annotation(frame, annotation);
+            for shape in self.annotations.iter_visible().flat_map(shapes_of) {
+                draw_shape(frame, &shape);
             }
             if let Some(Annotation::Text {
                 pos,
@@ -327,40 +325,9 @@ fn to_iced_point(p: Point) -> iced::Point {
     iced::Point::new(p.x, p.y)
 }
 
-fn stroke_for(style: Style) -> Stroke<'static> {
-    Stroke {
-        style: canvas::Style::Solid(to_iced_color(style.color)),
-        width: style.stroke_width,
-        line_cap: LineCap::Round,
-        line_join: LineJoin::Round,
-        line_dash: canvas::LineDash::default(),
-    }
-}
-
-fn draw_rough_strokes(frame: &mut canvas::Frame, strokes: &[RoughStroke], mut style: Style) {
-    style.stroke_width = (style.stroke_width * 0.85).max(1.0);
-    let stroke = stroke_for(style);
-    for rs in strokes {
-        if rs.segments.is_empty() {
-            continue;
-        }
-        let path = Path::new(|b| {
-            b.move_to(to_iced_point(rs.start));
-            for seg in &rs.segments {
-                b.bezier_curve_to(
-                    to_iced_point(seg.c1),
-                    to_iced_point(seg.c2),
-                    to_iced_point(seg.to),
-                );
-            }
-        });
-        frame.stroke(&path, stroke);
-    }
-}
-
-fn fill_outline(frame: &mut canvas::Frame, outline: &[PathSegment], color: [u8; 4]) {
+fn draw_shape(frame: &mut canvas::Frame, shape: &Shape) {
     let path = Path::new(|b| {
-        for segment in outline {
+        for segment in &shape.path {
             match *segment {
                 PathSegment::Move(p) => b.move_to(to_iced_point(p)),
                 PathSegment::Line(p) => b.line_to(to_iced_point(p)),
@@ -372,129 +339,18 @@ fn fill_outline(frame: &mut canvas::Frame, outline: &[PathSegment], color: [u8; 
             }
         }
     });
-    frame.fill(&path, to_iced_color(color));
-}
 
-fn draw_annotation(frame: &mut canvas::Frame, annotation: &Annotation) {
-    match annotation {
-        Annotation::Blur { .. } => {}
-        Annotation::Text {
-            pos,
-            content,
-            style,
-        } => {
-            let outline = text::outline(content, *pos, *style);
-            fill_outline(frame, &outline, style.color);
-        }
-        Annotation::Number {
-            center,
-            value,
-            style,
-        } => {
-            let badge = badge::number_badge(*center, *value, *style);
-            fill_outline(frame, &badge.circle, style.color);
-            draw_rough_strokes(frame, &badge.ring, badge.ring_style);
-            fill_outline(frame, &badge.digits, badge.digit_color);
-        }
-        Annotation::Freehand {
-            points,
-            times_ms,
-            style,
-        } => {
-            if points.len() < 2 {
-                return;
-            }
-            if style.sketchy {
-                if let Some(outline) =
-                    rough::freehand_outline(points, times_ms, style.stroke_width)
-                {
-                    let path = Path::new(|b| {
-                        b.move_to(to_iced_point(outline.start));
-                        for seg in &outline.segments {
-                            b.bezier_curve_to(
-                                to_iced_point(seg.c1),
-                                to_iced_point(seg.c2),
-                                to_iced_point(seg.to),
-                            );
-                        }
-                        b.close();
-                    });
-                    frame.fill(&path, to_iced_color(style.color));
-                }
-                return;
-            }
-            let path = Path::new(|b| {
-                b.move_to(to_iced_point(points[0]));
-                for p in &points[1..] {
-                    b.line_to(to_iced_point(*p));
-                }
-            });
-            frame.stroke(&path, stroke_for(*style));
-        }
-        Annotation::Line { start, end, style } => {
-            if style.sketchy {
-                let strokes = rough::rough_line(*start, *end, style.stroke_width, style.seed);
-                draw_rough_strokes(frame, &strokes, *style);
-                return;
-            }
-            let path = Path::line(to_iced_point(*start), to_iced_point(*end));
-            frame.stroke(&path, stroke_for(*style));
-        }
-        Annotation::Arrow { start, end, style } => {
-            if style.sketchy {
-                let strokes = rough::rough_arrow(*start, *end, style.stroke_width, style.seed);
-                draw_rough_strokes(frame, &strokes, *style);
-                return;
-            }
-            let Some(geo) = shapes::arrow_geometry(*start, *end, style.stroke_width) else {
-                return;
-            };
-            let shaft = Path::line(to_iced_point(*start), to_iced_point(geo.shaft_end));
-            frame.stroke(&shaft, stroke_for(*style));
-
-            let head = Path::new(|b| {
-                b.move_to(to_iced_point(geo.head[0]));
-                b.line_to(to_iced_point(geo.head[1]));
-                b.line_to(to_iced_point(geo.head[2]));
-                b.close();
-            });
-            frame.fill(&head, to_iced_color(style.color));
-        }
-        Annotation::Rect { rect, style } => {
-            if style.sketchy {
-                let strokes = rough::rough_rect(*rect, style.stroke_width, style.seed);
-                draw_rough_strokes(frame, &strokes, *style);
-                return;
-            }
-            let path = Path::rectangle(
-                iced::Point::new(rect.x, rect.y),
-                iced::Size::new(rect.width, rect.height),
-            );
-            frame.stroke(&path, stroke_for(*style));
-        }
-        Annotation::Ellipse { rect, style } => {
-            if rect.width < 0.5 || rect.height < 0.5 {
-                return;
-            }
-            if style.sketchy {
-                let strokes = rough::rough_ellipse(*rect, style.stroke_width, style.seed);
-                draw_rough_strokes(frame, &strokes, *style);
-                return;
-            }
-            let (start, segs) = shapes::ellipse_beziers(*rect);
-            let path = Path::new(|b| {
-                b.move_to(to_iced_point(start));
-                for s in segs {
-                    b.bezier_curve_to(
-                        to_iced_point(s.c1),
-                        to_iced_point(s.c2),
-                        to_iced_point(s.to),
-                    );
-                }
-                b.close();
-            });
-            frame.stroke(&path, stroke_for(*style));
-        }
+    let color = to_iced_color(shape.color);
+    match shape.paint {
+        Paint::Fill => frame.fill(&path, color),
+        Paint::Stroke(width) => frame.stroke(
+            &path,
+            Stroke {
+                line_cap: LineCap::Round,
+                line_join: LineJoin::Round,
+                ..Stroke::default().with_color(color).with_width(width)
+            },
+        ),
     }
 }
 

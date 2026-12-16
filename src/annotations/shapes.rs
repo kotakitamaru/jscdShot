@@ -3,13 +3,40 @@ use crate::geometry::{Point, Rect};
 const KAPPA: f32 = 0.552_284_8;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct CubicSegment {
-    pub c1: Point,
-    pub c2: Point,
-    pub to: Point,
+pub enum PathSegment {
+    Move(Point),
+    Line(Point),
+    Quad(Point, Point),
+    Cubic(Point, Point, Point),
+    Close,
 }
 
-pub fn ellipse_beziers(rect: Rect) -> (Point, [CubicSegment; 4]) {
+pub type Path = Vec<PathSegment>;
+
+pub fn polyline(points: &[Point]) -> Path {
+    let mut path: Path = points.iter().map(|&p| PathSegment::Line(p)).collect();
+    if let Some(&start) = points.first() {
+        path[0] = PathSegment::Move(start);
+    }
+    path
+}
+
+pub fn polygon(points: &[Point]) -> Path {
+    let mut path = polyline(points);
+    path.push(PathSegment::Close);
+    path
+}
+
+pub fn rectangle(rect: Rect) -> Path {
+    polygon(&[
+        Point::new(rect.x, rect.y),
+        Point::new(rect.right(), rect.y),
+        Point::new(rect.right(), rect.bottom()),
+        Point::new(rect.x, rect.bottom()),
+    ])
+}
+
+pub fn ellipse(rect: Rect) -> Path {
     let cx = rect.center_x();
     let cy = rect.center_y();
     let rx = rect.width * 0.5;
@@ -22,30 +49,30 @@ pub fn ellipse_beziers(rect: Rect) -> (Point, [CubicSegment; 4]) {
     let bottom = Point::new(cx, cy + ry);
     let left = Point::new(cx - rx, cy);
 
-    let segments = [
-        CubicSegment {
-            c1: Point::new(cx + ox, cy - ry),
-            c2: Point::new(cx + rx, cy - oy),
-            to: right,
-        },
-        CubicSegment {
-            c1: Point::new(cx + rx, cy + oy),
-            c2: Point::new(cx + ox, cy + ry),
-            to: bottom,
-        },
-        CubicSegment {
-            c1: Point::new(cx - ox, cy + ry),
-            c2: Point::new(cx - rx, cy + oy),
-            to: left,
-        },
-        CubicSegment {
-            c1: Point::new(cx - rx, cy - oy),
-            c2: Point::new(cx - ox, cy - ry),
-            to: top,
-        },
-    ];
-
-    (top, segments)
+    vec![
+        PathSegment::Move(top),
+        PathSegment::Cubic(
+            Point::new(cx + ox, cy - ry),
+            Point::new(cx + rx, cy - oy),
+            right,
+        ),
+        PathSegment::Cubic(
+            Point::new(cx + rx, cy + oy),
+            Point::new(cx + ox, cy + ry),
+            bottom,
+        ),
+        PathSegment::Cubic(
+            Point::new(cx - ox, cy + ry),
+            Point::new(cx - rx, cy + oy),
+            left,
+        ),
+        PathSegment::Cubic(
+            Point::new(cx - rx, cy - oy),
+            Point::new(cx - ox, cy - ry),
+            top,
+        ),
+        PathSegment::Close,
+    ]
 }
 
 #[derive(Debug, Clone, Copy)]

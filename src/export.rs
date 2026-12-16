@@ -1,15 +1,12 @@
 use image::codecs::png::{CompressionType, FilterType as PngFilterType, PngEncoder};
 use image::{ExtendedColorType, ImageEncoder, RgbaImage};
 use tiny_skia::{
-    Color, FillRule, LineCap, LineJoin, Paint, PathBuilder, Pixmap, PremultipliedColorU8, Stroke,
-    Transform,
+    FillRule, LineCap, LineJoin, PathBuilder, Pixmap, PremultipliedColorU8, Stroke, Transform,
 };
 
-use crate::annotations::badge;
-use crate::annotations::rough::{self, RoughStroke};
-use crate::annotations::shapes;
-use crate::annotations::text::{self, PathSegment};
-use crate::annotations::{Annotation, Style};
+use crate::annotations::Annotation;
+use crate::annotations::paint::{Paint, Shape, shapes_of};
+use crate::annotations::shapes::PathSegment;
 use crate::blur::Mosaic;
 use crate::capture::{MonitorCapture, composite};
 use crate::geometry::Rect;
@@ -69,8 +66,8 @@ pub fn rasterize_annotations(
     let transform =
         Transform::from_translate(-selection.x, -selection.y).post_scale(export_scale, export_scale);
 
-    for annotation in annotations {
-        draw_annotation(&mut pixmap, annotation, transform);
+    for shape in annotations.iter().flat_map(shapes_of) {
+        draw_shape(&mut pixmap, &shape, transform);
     }
 
     for (src_px, dst_px) in pixmap.pixels().iter().zip(image.pixels_mut()) {
@@ -95,203 +92,35 @@ fn premultiply_u8(r: u8, g: u8, b: u8, a: u8) -> PremultipliedColorU8 {
     }
 }
 
-fn paint_for(style: Style) -> Paint<'static> {
-    let [r, g, b, a] = style.color;
-    let mut paint = Paint::default();
-    paint.set_color(Color::from_rgba8(r, g, b, a));
-    paint.anti_alias = true;
-    paint
-}
-
-fn stroke_for(style: Style) -> Stroke {
-    Stroke {
-        width: style.stroke_width,
-        line_cap: LineCap::Round,
-        line_join: LineJoin::Round,
-        ..Stroke::default()
-    }
-}
-
-fn draw_rough_strokes(
-    pixmap: &mut Pixmap,
-    strokes: &[RoughStroke],
-    mut style: Style,
-    transform: Transform,
-) {
-    style.stroke_width = (style.stroke_width * 0.85).max(1.0);
-    let paint = paint_for(style);
-    let stroke = stroke_for(style);
-    for rs in strokes {
-        if rs.segments.is_empty() {
-            continue;
-        }
-        let mut pb = PathBuilder::new();
-        pb.move_to(rs.start.x, rs.start.y);
-        for seg in &rs.segments {
-            pb.cubic_to(seg.c1.x, seg.c1.y, seg.c2.x, seg.c2.y, seg.to.x, seg.to.y);
-        }
-        if let Some(path) = pb.finish() {
-            pixmap.stroke_path(&path, &paint, &stroke, transform, None);
-        }
-    }
-}
-
-fn fill_outline(pixmap: &mut Pixmap, outline: &[PathSegment], style: Style, transform: Transform) {
-    let mut pb = PathBuilder::new();
-    for segment in outline {
+fn draw_shape(pixmap: &mut Pixmap, shape: &Shape, transform: Transform) {
+    let mut builder = PathBuilder::new();
+    for segment in &shape.path {
         match *segment {
-            PathSegment::Move(p) => pb.move_to(p.x, p.y),
-            PathSegment::Line(p) => pb.line_to(p.x, p.y),
-            PathSegment::Quad(c, p) => pb.quad_to(c.x, c.y, p.x, p.y),
-            PathSegment::Cubic(a, b, p) => pb.cubic_to(a.x, a.y, b.x, b.y, p.x, p.y),
-            PathSegment::Close => pb.close(),
+            PathSegment::Move(p) => builder.move_to(p.x, p.y),
+            PathSegment::Line(p) => builder.line_to(p.x, p.y),
+            PathSegment::Quad(c, p) => builder.quad_to(c.x, c.y, p.x, p.y),
+            PathSegment::Cubic(a, b, p) => builder.cubic_to(a.x, a.y, b.x, b.y, p.x, p.y),
+            PathSegment::Close => builder.close(),
         }
     }
-    if let Some(path) = pb.finish() {
-        pixmap.fill_path(&path, &paint_for(style), FillRule::Winding, transform, None);
-    }
-}
+    let Some(path) = builder.finish() else {
+        return;
+    };
 
-fn draw_annotation(pixmap: &mut Pixmap, annotation: &Annotation, transform: Transform) {
-    match annotation {
-        Annotation::Blur { .. } => {}
-        Annotation::Text {
-            pos,
-            content,
-            style,
-        } => {
-            let outline = text::outline(content, *pos, *style);
-            fill_outline(pixmap, &outline, *style, transform);
-        }
-        Annotation::Number {
-            center,
-            value,
-            style,
-        } => {
-            let badge = badge::number_badge(*center, *value, *style);
-            let digit_style = Style {
-                color: badge.digit_color,
-                ..*style
-            };
-            fill_outline(pixmap, &badge.circle, *style, transform);
-            draw_rough_strokes(pixmap, &badge.ring, badge.ring_style, transform);
-            fill_outline(pixmap, &badge.digits, digit_style, transform);
-        }
-        Annotation::Freehand {
-            points,
-            times_ms,
-            style,
-        } => {
-            if points.len() < 2 {
-                return;
-            }
-            if style.sketchy {
-                if let Some(outline) =
-                    rough::freehand_outline(points, times_ms, style.stroke_width)
-                {
-                    let mut pb = PathBuilder::new();
-                    pb.move_to(outline.start.x, outline.start.y);
-                    for seg in &outline.segments {
-                        pb.cubic_to(seg.c1.x, seg.c1.y, seg.c2.x, seg.c2.y, seg.to.x, seg.to.y);
-                    }
-                    pb.close();
-                    if let Some(path) = pb.finish() {
-                        pixmap.fill_path(
-                            &path,
-                            &paint_for(*style),
-                            FillRule::Winding,
-                            transform,
-                            None,
-                        );
-                    }
-                }
-                return;
-            }
-            let mut pb = PathBuilder::new();
-            pb.move_to(points[0].x, points[0].y);
-            for p in &points[1..] {
-                pb.line_to(p.x, p.y);
-            }
-            if let Some(path) = pb.finish() {
-                pixmap.stroke_path(&path, &paint_for(*style), &stroke_for(*style), transform, None);
-            }
-        }
-        Annotation::Line { start, end, style } => {
-            if style.sketchy {
-                let strokes = rough::rough_line(*start, *end, style.stroke_width, style.seed);
-                draw_rough_strokes(pixmap, &strokes, *style, transform);
-                return;
-            }
-            let mut pb = PathBuilder::new();
-            pb.move_to(start.x, start.y);
-            pb.line_to(end.x, end.y);
-            if let Some(path) = pb.finish() {
-                pixmap.stroke_path(&path, &paint_for(*style), &stroke_for(*style), transform, None);
-            }
-        }
-        Annotation::Arrow { start, end, style } => {
-            if style.sketchy {
-                let strokes = rough::rough_arrow(*start, *end, style.stroke_width, style.seed);
-                draw_rough_strokes(pixmap, &strokes, *style, transform);
-                return;
-            }
-            let Some(geo) = shapes::arrow_geometry(*start, *end, style.stroke_width) else {
-                return;
-            };
-            let paint = paint_for(*style);
+    let [r, g, b, a] = shape.color;
+    let mut color = tiny_skia::Paint::default();
+    color.set_color_rgba8(r, g, b, a);
 
-            let mut shaft = PathBuilder::new();
-            shaft.move_to(start.x, start.y);
-            shaft.line_to(geo.shaft_end.x, geo.shaft_end.y);
-            if let Some(path) = shaft.finish() {
-                pixmap.stroke_path(&path, &paint, &stroke_for(*style), transform, None);
-            }
-
-            let mut head = PathBuilder::new();
-            head.move_to(geo.head[0].x, geo.head[0].y);
-            head.line_to(geo.head[1].x, geo.head[1].y);
-            head.line_to(geo.head[2].x, geo.head[2].y);
-            head.close();
-            if let Some(path) = head.finish() {
-                pixmap.fill_path(&path, &paint, FillRule::Winding, transform, None);
-            }
-        }
-        Annotation::Rect { rect, style } => {
-            if style.sketchy {
-                let strokes = rough::rough_rect(*rect, style.stroke_width, style.seed);
-                draw_rough_strokes(pixmap, &strokes, *style, transform);
-                return;
-            }
-            let Some(skia_rect) = tiny_skia::Rect::from_xywh(
-                rect.x,
-                rect.y,
-                rect.width.max(0.1),
-                rect.height.max(0.1),
-            ) else {
-                return;
+    match shape.paint {
+        Paint::Fill => pixmap.fill_path(&path, &color, FillRule::Winding, transform, None),
+        Paint::Stroke(width) => {
+            let stroke = Stroke {
+                width,
+                line_cap: LineCap::Round,
+                line_join: LineJoin::Round,
+                ..Stroke::default()
             };
-            let path = PathBuilder::from_rect(skia_rect);
-            pixmap.stroke_path(&path, &paint_for(*style), &stroke_for(*style), transform, None);
-        }
-        Annotation::Ellipse { rect, style } => {
-            if rect.width < 0.1 || rect.height < 0.1 {
-                return;
-            }
-            if style.sketchy {
-                let strokes = rough::rough_ellipse(*rect, style.stroke_width, style.seed);
-                draw_rough_strokes(pixmap, &strokes, *style, transform);
-                return;
-            }
-            let (start, segs) = shapes::ellipse_beziers(*rect);
-            let mut pb = PathBuilder::new();
-            pb.move_to(start.x, start.y);
-            for s in segs {
-                pb.cubic_to(s.c1.x, s.c1.y, s.c2.x, s.c2.y, s.to.x, s.to.y);
-            }
-            pb.close();
-            if let Some(path) = pb.finish() {
-                pixmap.stroke_path(&path, &paint_for(*style), &stroke_for(*style), transform, None);
-            }
+            pixmap.stroke_path(&path, &color, &stroke, transform, None);
         }
     }
 }

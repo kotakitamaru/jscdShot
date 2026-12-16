@@ -3,6 +3,7 @@ use std::sync::LazyLock;
 use ttf_parser::{Face, GlyphId, OutlineBuilder};
 
 use crate::annotations::Style;
+use crate::annotations::shapes::{Path, PathSegment};
 use crate::geometry::Point;
 
 const LINE_HEIGHT: f32 = 1.25;
@@ -17,21 +18,12 @@ fn load(bytes: &'static [u8]) -> Face<'static> {
     Face::parse(bytes, 0).expect("bundled font is valid")
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum PathSegment {
-    Move(Point),
-    Line(Point),
-    Quad(Point, Point),
-    Cubic(Point, Point, Point),
-    Close,
-}
-
 pub fn font_size(stroke_width: f32) -> f32 {
     14.0 + stroke_width * 2.5
 }
 
 /// Glyph outlines of `content`. `pos` is the left end of the first line, at half letter height.
-pub fn outline(content: &str, pos: Point, style: Style) -> Vec<PathSegment> {
+pub fn outline(content: &str, pos: Point, style: Style) -> Path {
     sized_outline(content, pos, font_size(style.stroke_width), style.sketchy)
 }
 
@@ -42,14 +34,14 @@ pub fn centered_outline(
     max_size: f32,
     max_width: f32,
     sketchy: bool,
-) -> Vec<PathSegment> {
+) -> Path {
     let width = layout(content, Point::default(), max_size, sketchy, |_, _, _, _| {}).x;
     let fit = (max_width / width.max(0.1)).min(1.0);
     let pos = Point::new(center.x - width * fit * 0.5, center.y);
     sized_outline(content, pos, max_size * fit, sketchy)
 }
 
-fn sized_outline(content: &str, pos: Point, size: f32, sketchy: bool) -> Vec<PathSegment> {
+fn sized_outline(content: &str, pos: Point, size: f32, sketchy: bool) -> Path {
     let mut builder = Outline::default();
     layout(content, pos, size, sketchy, |face, glyph, origin, scale| {
         builder.origin = origin;
@@ -104,7 +96,7 @@ fn find_glyph(c: char, sketchy: bool) -> (&'static Face<'static>, GlyphId) {
 
 #[derive(Default)]
 struct Outline {
-    segments: Vec<PathSegment>,
+    segments: Path,
     origin: Point,
     scale: f32,
 }

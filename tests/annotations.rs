@@ -1,6 +1,5 @@
-use jscd_shot::annotations::rough;
-use jscd_shot::annotations::shapes;
-use jscd_shot::annotations::{AnnotationStore, Style, ToolKind};
+use jscd_shot::annotations::shapes::PathSegment;
+use jscd_shot::annotations::{AnnotationStore, Style, ToolKind, freehand, rough, shapes};
 use jscd_shot::geometry::{Point, Rect};
 
 #[test]
@@ -96,9 +95,9 @@ fn rough_shapes_are_deterministic_per_seed_and_vary_across_seeds() {
 
     let ellipse = rough::rough_ellipse(rect, 4.0, 13);
     assert_eq!(ellipse.len(), 2);
-    assert!(ellipse[0].segments.len() >= 10);
+    assert!(ellipse[0].len() >= 10);
 
-    let outline = rough::freehand_outline(
+    let outline = freehand::ink_outline(
         &[
             Point::new(0.0, 0.0),
             Point::new(20.0, 0.0),
@@ -109,7 +108,7 @@ fn rough_shapes_are_deterministic_per_seed_and_vary_across_seeds() {
         8.0,
     )
     .unwrap();
-    assert!(outline.segments.len() >= 10);
+    assert!(outline.len() >= 10);
 }
 
 #[test]
@@ -125,15 +124,20 @@ fn slow_medium_and_fast_freehand_strokes_have_distinct_widths() {
     let (med_p, med_t) = make(3.0, 50);
     let (fast_p, fast_t) = make(12.0, 30);
 
-    let span_y = |s: &rough::RoughStroke| {
-        let min_y = s.segments.iter().map(|g| g.to.y).fold(f32::INFINITY, f32::min);
-        let max_y = s.segments.iter().map(|g| g.to.y).fold(f32::NEG_INFINITY, f32::max);
-        max_y - min_y
+    let span_y = |path: &[PathSegment]| {
+        let ys = path.iter().filter_map(|segment| match segment {
+            PathSegment::Quad(_, to) => Some(to.y),
+            _ => None,
+        });
+        let (min, max) = ys.fold((f32::INFINITY, f32::NEG_INFINITY), |(min, max), y| {
+            (min.min(y), max.max(y))
+        });
+        max - min
     };
 
-    let slow_h = span_y(&rough::freehand_outline(&slow_p, &slow_t, 10.0).unwrap());
-    let med_h = span_y(&rough::freehand_outline(&med_p, &med_t, 10.0).unwrap());
-    let fast_h = span_y(&rough::freehand_outline(&fast_p, &fast_t, 10.0).unwrap());
+    let slow_h = span_y(&freehand::ink_outline(&slow_p, &slow_t, 10.0).unwrap());
+    let med_h = span_y(&freehand::ink_outline(&med_p, &med_t, 10.0).unwrap());
+    let fast_h = span_y(&freehand::ink_outline(&fast_p, &fast_t, 10.0).unwrap());
 
     assert!(slow_h > 13.5, "slow={slow_h}");
     assert!(med_h > 7.5 && med_h < 11.5, "med={med_h}");
