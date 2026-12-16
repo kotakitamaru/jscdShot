@@ -9,8 +9,8 @@ use crate::raster::draw_shape;
 
 const OPACITY: f32 = 0.6;
 /// Blurred images need little detail. This keeps the preview fast while drawing.
-const MAX_PIXELS: f32 = 150_000.0;
-const MAX_BLUR: f32 = 2.0;
+const MAX_PIXELS: f32 = 100_000.0;
+const MAX_BLUR: f32 = 1.0;
 
 /// A soft shadow as a black image, shared by the preview and the export.
 pub struct Shadow {
@@ -22,7 +22,8 @@ pub struct Shadow {
 }
 
 impl Shadow {
-    pub fn of(annotation: &Annotation) -> Option<Self> {
+    /// `None` if the shadow is off or outside `visible`.
+    pub fn of(annotation: &Annotation, visible: Rect) -> Option<Self> {
         let style = annotation.style();
         if !style.shadow {
             return None;
@@ -44,6 +45,9 @@ impl Shadow {
         let width = ((bounds.width + margin * 2.0) * scale).ceil() as u32;
         let height = ((bounds.height + margin * 2.0) * scale).ceil() as u32;
 
+        let area = Rect::new(x, y, width as f32 / scale, height as f32 / scale);
+        area.intersect(&visible)?;
+
         let mut pixmap = Pixmap::new(width, height)?;
         let transform =
             Transform::from_translate(offset * 0.5 - x, offset - y).post_scale(scale, scale);
@@ -60,11 +64,7 @@ impl Shadow {
             *pixel = Rgba([0, 0, 0, (alpha * OPACITY).round() as u8]);
         }
 
-        Some(Self {
-            area: Rect::new(x, y, width as f32 / scale, height as f32 / scale),
-            scale,
-            image,
-        })
+        Some(Self { area, scale, image })
     }
 }
 
@@ -86,16 +86,19 @@ impl Blur {
     /// Blurs each row and turns it into a column, so calling this twice blurs both directions.
     fn rows_transposed(&self, pixels: &[f32], width: usize) -> Vec<f32> {
         let height = pixels.len() / width;
-        let radius = self.radius();
         let mut output = vec![0.0; pixels.len()];
         for (y, row) in pixels.chunks_exact(width).enumerate() {
-            // The margin around the shapes is wider than the radius, so the edges stay empty.
-            for x in radius..width - radius {
-                let mut sum = row[x] * self.0[0];
-                for (distance, weight) in self.0.iter().enumerate().skip(1) {
-                    sum += (row[x - distance] + row[x + distance]) * weight;
+            for (x, &pixel) in row.iter().enumerate() {
+                // Most of the image is empty.
+                if pixel == 0.0 {
+                    continue;
                 }
-                output[x * height + y] = sum;
+                // The margin around the shapes is wider than the blur, so this stays inside.
+                output[x * height + y] += pixel * self.0[0];
+                for (distance, weight) in self.0.iter().enumerate().skip(1) {
+                    output[(x - distance) * height + y] += pixel * weight;
+                    output[(x + distance) * height + y] += pixel * weight;
+                }
             }
         }
         output

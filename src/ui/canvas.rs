@@ -27,22 +27,24 @@ pub struct ImageCanvas<'a> {
 
 pub struct CachedShadow {
     annotation: Annotation,
-    area: Rect,
-    image: Handle,
+    /// `None` if the shadow is not on this monitor.
+    image: Option<(Rect, Handle)>,
 }
 
 impl CachedShadow {
-    fn new(annotation: &Annotation) -> Option<Self> {
-        let mut shadow = Shadow::of(annotation)?;
-        for pixel in shadow.image.pixels_mut() {
-            pixel[3] = to_linear_blend(pixel[3]);
-        }
-        let (width, height) = shadow.image.dimensions();
-        Some(Self {
+    fn new(annotation: &Annotation, visible: Rect) -> Self {
+        let image = Shadow::of(annotation, visible).map(|mut shadow| {
+            for pixel in shadow.image.pixels_mut().filter(|pixel| pixel[3] > 0) {
+                pixel[3] = to_linear_blend(pixel[3]);
+            }
+            let (width, height) = shadow.image.dimensions();
+            let handle = Handle::from_rgba(width, height, shadow.image.into_raw());
+            (shadow.area, handle)
+        });
+        Self {
             annotation: annotation.clone(),
-            area: shadow.area,
-            image: Handle::from_rgba(width, height, shadow.image.into_raw()),
-        })
+            image,
+        }
     }
 }
 
@@ -93,16 +95,16 @@ impl<Message> canvas::Program<Message> for ImageCanvas<'_> {
         for annotation in self.annotations.iter_visible().filter(|a| a.style().shadow) {
             let cached = previous.iter().position(|s| s.annotation == *annotation);
             let shadow = match cached {
-                Some(idx) => Some(previous.swap_remove(idx)),
-                None => CachedShadow::new(annotation),
+                Some(idx) => previous.swap_remove(idx),
+                None => CachedShadow::new(annotation, self.monitor.logical_rect),
             };
-            if let Some(shadow) = shadow {
+            if let Some((area, image)) = &shadow.image {
                 frame.draw_image(
-                    to_local(&shadow.area),
-                    Image::new(shadow.image.clone()).filter_method(FilterMethod::Linear),
+                    to_local(area),
+                    Image::new(image.clone()).filter_method(FilterMethod::Linear),
                 );
-                shadows.push(shadow);
             }
+            shadows.push(shadow);
         }
         vec![frame.into_geometry()]
     }

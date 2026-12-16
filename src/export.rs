@@ -65,7 +65,7 @@ pub fn rasterize_annotations(
     let transform = Transform::from_translate(-selection.x, -selection.y)
         .post_scale(export_scale, export_scale);
 
-    for shadow in annotations.iter().filter_map(Shadow::of) {
+    for shadow in annotations.iter().filter_map(|a| Shadow::of(a, selection)) {
         draw_shadow(&mut pixmap, &shadow, transform);
     }
     for shape in annotations.iter().flat_map(shapes_of) {

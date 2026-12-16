@@ -41,7 +41,7 @@ fn shadow_darkens_the_area_below_a_shape_at_every_scale() {
 
 #[test]
 fn shadow_fades_out_before_the_edge_of_its_image() {
-    let image = Shadow::of(&line(true)).unwrap().image;
+    let image = Shadow::of(&line(true), SCREEN).unwrap().image;
     let (width, height) = image.dimensions();
     let alpha = |x, y| image.get_pixel(x, y)[3];
     assert!((0..width).all(|x| alpha(x, 0) == 0 && alpha(x, height - 1) == 0));
@@ -50,7 +50,7 @@ fn shadow_fades_out_before_the_edge_of_its_image() {
 
 #[test]
 fn only_annotations_with_the_option_have_a_shadow() {
-    assert!(Shadow::of(&line(false)).is_none());
+    assert!(Shadow::of(&line(false), SCREEN).is_none());
 
     let blur = Annotation::Blur {
         rect: SCREEN,
@@ -60,7 +60,7 @@ fn only_annotations_with_the_option_have_a_shadow() {
         },
         preview: None,
     };
-    assert!(Shadow::of(&blur).is_none());
+    assert!(Shadow::of(&blur, SCREEN).is_none());
 }
 
 #[test]
@@ -82,4 +82,10 @@ fn toggling_shadow_affects_only_new_annotations() {
         .map(|a| a.style().shadow)
         .collect();
     assert_eq!(shadows, [false, true]);
+}
+
+#[test]
+fn shadow_is_skipped_where_it_cannot_be_seen() {
+    let other_monitor = Rect::new(200.0, 0.0, 200.0, 200.0);
+    assert!(Shadow::of(&line(true), other_monitor).is_none());
 }
