@@ -31,7 +31,7 @@ impl ToolKind {
             ToolKind::Freehand => "Pen",
             ToolKind::Arrow => "Arrow",
             ToolKind::Line => "Line",
-            ToolKind::Rect => "Rect",
+            ToolKind::Rect => "Rectangle",
             ToolKind::Ellipse => "Circle",
             ToolKind::Blur => "Blur",
             ToolKind::Text => "Text",
