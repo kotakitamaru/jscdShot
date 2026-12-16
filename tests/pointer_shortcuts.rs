@@ -4,7 +4,7 @@ use image::RgbaImage;
 use jscd_shot::annotations::ToolKind;
 use jscd_shot::app::{AppEvent, AppState};
 use jscd_shot::geometry::{Point, Rect, ResizeHandle};
-use jscd_shot::platform::MonitorCapture;
+use jscd_shot::capture::MonitorCapture;
 
 fn down(state: &mut AppState, x: f32, y: f32, button: Button) {
     state.handle_event(AppEvent::PointerDown {
@@ -31,7 +31,6 @@ fn state_with_pen_and_selection() -> AppState {
     let mut state = AppState::new(vec![MonitorCapture {
         name: "DP-1".to_string(),
         logical_rect: Rect::new(0.0, 0.0, 1920.0, 1080.0),
-        physical_size: (1920, 1080),
         scale: 1.0,
         rgba: RgbaImage::new(1, 1),
     }]);

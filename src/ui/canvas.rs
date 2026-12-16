@@ -9,8 +9,8 @@ use crate::annotations::shapes;
 use crate::annotations::text::{self, PathSegment};
 use crate::annotations::{Annotation, AnnotationStore, Style, ToolKind};
 use crate::app::AppEvent;
+use crate::capture::MonitorCapture;
 use crate::geometry::{Point, ResizeHandle};
-use crate::platform::MonitorCapture;
 use crate::selection::{Selection, SelectionHit};
 
 const ACCENT: Color = Color::from_rgb(0.22, 0.74, 0.97);

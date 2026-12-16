@@ -1,8 +1,9 @@
 use image::{Rgba, RgbaImage};
 use jscd_shot::annotations::{Annotation, Style};
-use jscd_shot::export::{composite_selection, export_selection_png, rasterize_annotations};
+use jscd_shot::capture::composite;
+use jscd_shot::export::{export_selection_png, rasterize_annotations};
 use jscd_shot::geometry::{Point, Rect};
-use jscd_shot::platform::MonitorCapture;
+use jscd_shot::capture::MonitorCapture;
 
 fn solid_monitor(name: &str, logical: Rect, scale: f32, color: [u8; 4]) -> MonitorCapture {
     let pw = (logical.width * scale).round() as u32;
@@ -11,7 +12,6 @@ fn solid_monitor(name: &str, logical: Rect, scale: f32, color: [u8; 4]) -> Monit
     MonitorCapture {
         name: name.to_string(),
         logical_rect: logical,
-        physical_size: (pw, ph),
         scale,
         rgba,
     }
@@ -23,7 +23,7 @@ fn stitches_two_monitors_with_different_sizes_and_scales() {
     let right = solid_monitor("DP-2", Rect::new(100.0, 20.0, 100.0, 80.0), 2.0, [0, 0, 255, 255]);
 
     let sel = Rect::new(80.0, 0.0, 40.0, 60.0);
-    let (stitched, scale) = composite_selection(&[left, right], sel).unwrap();
+    let (stitched, scale) = composite(&[left, right], sel).unwrap();
     assert_eq!(scale, 2.0);
     assert_eq!(stitched.dimensions(), (80, 120));
     assert_eq!(stitched.get_pixel(10, 10).0, [255, 0, 0, 255]);
@@ -45,7 +45,7 @@ fn rasterizes_line_annotation_onto_exported_image() {
         },
     };
 
-    let (mut img, scale) = composite_selection(&[mon.clone()], sel).unwrap();
+    let (mut img, scale) = composite(&[mon.clone()], sel).unwrap();
     rasterize_annotations(&mut img, sel, scale, &[line.clone()]).unwrap();
 
     assert_eq!(img.get_pixel(40, 40).0, [255, 0, 0, 255]);
@@ -87,7 +87,7 @@ fn rasterizes_sketchy_rect_and_arrow_without_error() {
         },
     ];
 
-    let (mut img, scale) = composite_selection(&[mon], sel).unwrap();
+    let (mut img, scale) = composite(&[mon], sel).unwrap();
     rasterize_annotations(&mut img, sel, scale, &annotations).unwrap();
 
     let painted_green = img.pixels().any(|p| p.0[1] > 180 && p.0[0] < 50);

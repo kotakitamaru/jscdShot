@@ -4,7 +4,7 @@ use jscd_shot::annotations::{Annotation, MAX_STROKE_WIDTH, MIN_STROKE_WIDTH, Sty
 use jscd_shot::app::{AppEvent, AppState};
 use jscd_shot::export::export_selection_png;
 use jscd_shot::geometry::{Point, Rect};
-use jscd_shot::platform::MonitorCapture;
+use jscd_shot::capture::MonitorCapture;
 
 const SCREEN: Rect = Rect::new(0.0, 0.0, 200.0, 200.0);
 const BLURRED: Rect = Rect::new(50.0, 50.0, 100.0, 100.0);
@@ -13,7 +13,6 @@ fn striped_monitor(stripe: u32) -> MonitorCapture {
     MonitorCapture {
         name: "DP-1".to_string(),
         logical_rect: SCREEN,
-        physical_size: (200, 200),
         scale: 1.0,
         rgba: RgbaImage::from_fn(200, 200, |x, _| {
             let v = if x / stripe % 2 == 0 { 0 } else { 255 };

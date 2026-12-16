@@ -13,7 +13,7 @@ use iced_exwlshell::settings::{ExWlSettings, LayerShellSettings, StartMode};
 use iced_exwlshell::to_exwlshell_message;
 
 use crate::app::{AppCommand, AppEvent, AppState};
-use crate::platform::MonitorCapture;
+use crate::capture::MonitorCapture;
 use crate::shortcuts::{map_key_shortcut, map_text_key};
 use crate::ui;
 
@@ -100,7 +100,7 @@ fn boot(captures: Vec<MonitorCapture>) -> (ShellState, Task<Message>) {
     let mut open_tasks = Vec::with_capacity(captures.len());
 
     for (idx, capture) in captures.iter().enumerate() {
-        let (w, h) = capture.physical_size;
+        let (w, h) = capture.rgba.dimensions();
         let handle = iced_image::Handle::from_rgba(w, h, capture.rgba.as_raw().clone());
 
         let (id, task) = Message::layershell_open(NewLayerShellSettings {

@@ -6,7 +6,7 @@ use jscd_shot::annotations::{Annotation, Style, ToolKind, text};
 use jscd_shot::app::{AppCommand, AppEvent, AppState};
 use jscd_shot::export::export_selection_png;
 use jscd_shot::geometry::{Point, Rect};
-use jscd_shot::platform::MonitorCapture;
+use jscd_shot::capture::MonitorCapture;
 use jscd_shot::shortcuts::map_text_key;
 
 const SCREEN: Rect = Rect::new(0.0, 0.0, 400.0, 200.0);
@@ -15,7 +15,6 @@ fn monitor() -> MonitorCapture {
     MonitorCapture {
         name: "DP-1".to_string(),
         logical_rect: SCREEN,
-        physical_size: (400, 200),
         scale: 1.0,
         rgba: RgbaImage::from_pixel(400, 200, Rgba([255, 255, 255, 255])),
     }

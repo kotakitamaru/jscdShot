@@ -2,13 +2,12 @@ use iced::mouse::Button;
 use image::RgbaImage;
 use jscd_shot::app::{AppEvent, AppState};
 use jscd_shot::geometry::{Point, Rect};
-use jscd_shot::platform::MonitorCapture;
+use jscd_shot::capture::MonitorCapture;
 
 fn monitor(name: &str, rect: Rect) -> MonitorCapture {
     MonitorCapture {
         name: name.to_string(),
         logical_rect: rect,
-        physical_size: (rect.width as u32, rect.height as u32),
         scale: 1.0,
         rgba: RgbaImage::new(1, 1),
     }

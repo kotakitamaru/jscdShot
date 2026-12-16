@@ -7,9 +7,10 @@ use crate::annotations::{
     Annotation, AnnotationStore, MAX_STROKE_WIDTH, MIN_STROKE_WIDTH, Style, ToolKind,
 };
 use crate::blur::{BlurPreview, Mosaic};
+use crate::capture::MonitorCapture;
 use crate::export;
 use crate::geometry::{Point, Rect};
-use crate::platform::{self, MonitorCapture};
+use crate::platform;
 use crate::save;
 use crate::selection::{Selection, SelectionHit};
 use crate::shortcuts::{PointerAction, map_pointer_shortcut};
@@ -264,7 +265,7 @@ impl AppState {
                 AppCommand::None
             }
             AppEvent::CopySelection => {
-                self.export_with(|png| platform::copy_png(&png))
+                self.export_with(|png| platform::clipboard_wl::copy_png(&png))
             }
             AppEvent::SaveSelection => self.export_with(|png| {
                 let path = save::save_png(&save::screenshots_dir()?, &png)?;

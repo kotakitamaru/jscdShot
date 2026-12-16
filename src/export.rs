@@ -1,5 +1,4 @@
 use image::codecs::png::{CompressionType, FilterType as PngFilterType, PngEncoder};
-use image::imageops::{self, FilterType};
 use image::{ExtendedColorType, ImageEncoder, RgbaImage};
 use tiny_skia::{
     Color, FillRule, LineCap, LineJoin, Paint, PathBuilder, Pixmap, PremultipliedColorU8, Stroke,
@@ -12,15 +11,15 @@ use crate::annotations::shapes;
 use crate::annotations::text::{self, PathSegment};
 use crate::annotations::{Annotation, Style};
 use crate::blur::Mosaic;
+use crate::capture::{MonitorCapture, composite};
 use crate::geometry::Rect;
-use crate::platform::MonitorCapture;
 
 pub fn export_selection_png(
     monitors: &[MonitorCapture],
     selection: Rect,
     annotations: &[Annotation],
 ) -> Result<Vec<u8>, String> {
-    let (mut image, export_scale) = composite_selection(monitors, selection)?;
+    let (mut image, export_scale) = composite(monitors, selection)?;
     paint_blurs(&mut image, monitors, selection, export_scale, annotations);
     if !annotations.is_empty() {
         rasterize_annotations(&mut image, selection, export_scale, annotations)?;
@@ -49,61 +48,6 @@ fn paint_blurs(
             mosaic.paint(image, target);
         }
     }
-}
-
-pub fn composite_selection(
-    monitors: &[MonitorCapture],
-    selection: Rect,
-) -> Result<(RgbaImage, f32), String> {
-    let intersecting: Vec<(&MonitorCapture, Rect)> = monitors
-        .iter()
-        .filter_map(|m| selection.intersect(&m.logical_rect).map(|inter| (m, inter)))
-        .collect();
-
-    if intersecting.is_empty() {
-        return Err("Selection does not intersect any monitor".to_string());
-    }
-
-    let export_scale = intersecting
-        .iter()
-        .map(|(m, _)| m.scale)
-        .fold(1.0_f32, f32::max);
-
-    let out_w = (selection.width * export_scale).round().max(1.0) as u32;
-    let out_h = (selection.height * export_scale).round().max(1.0) as u32;
-    let mut out = RgbaImage::new(out_w, out_h);
-
-    for (mon, inter) in intersecting {
-        let (phys_w, phys_h) = mon.physical_size;
-        if phys_w == 0 || phys_h == 0 {
-            continue;
-        }
-
-        let local = inter.to_local(&mon.logical_rect);
-        let sx = (local.x * mon.scale)
-            .round()
-            .clamp(0.0, (phys_w - 1) as f32) as u32;
-        let sy = (local.y * mon.scale)
-            .round()
-            .clamp(0.0, (phys_h - 1) as f32) as u32;
-        let sw = ((local.width * mon.scale).round().max(1.0) as u32).min(phys_w - sx);
-        let sh = ((local.height * mon.scale).round().max(1.0) as u32).min(phys_h - sy);
-
-        let dx = ((inter.x - selection.x) * export_scale).round() as i64;
-        let dy = ((inter.y - selection.y) * export_scale).round() as i64;
-        let dw = (inter.width * export_scale).round().max(1.0) as u32;
-        let dh = (inter.height * export_scale).round().max(1.0) as u32;
-
-        let cropped = imageops::crop_imm(&mon.rgba, sx, sy, sw, sh).to_image();
-        if sw == dw && sh == dh {
-            imageops::replace(&mut out, &cropped, dx, dy);
-        } else {
-            let resized = imageops::resize(&cropped, dw, dh, FilterType::CatmullRom);
-            imageops::replace(&mut out, &resized, dx, dy);
-        }
-    }
-
-    Ok((out, export_scale))
 }
 
 pub fn rasterize_annotations(

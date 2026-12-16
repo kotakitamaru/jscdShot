@@ -2,103 +2,48 @@ use std::collections::HashMap;
 use std::io::{PipeReader, Read};
 
 use image::RgbaImage;
-use libwayshot::WayshotConnection;
-use zbus::blocking::{Connection, Proxy};
+use zbus::blocking::Connection;
 use zbus::zvariant::{Fd, OwnedValue, Value};
-
-use crate::geometry::Rect;
-use crate::platform::MonitorCapture;
 
 const SERVICE: &str = "org.kde.KWin";
 const PATH: &str = "/org/kde/KWin/ScreenShot2";
 const INTERFACE: &str = "org.kde.KWin.ScreenShot2";
 const NOT_AUTHORIZED: &str = "org.kde.KWin.ScreenShot2.Error.NoAuthorized";
 
-pub fn capture_all_monitors() -> Result<Vec<MonitorCapture>, String> {
-    let wayland = WayshotConnection::new()
-        .map_err(|e| format!("Failed to connect to Wayland compositor: {e}"))?;
-    let outputs = wayland.get_all_outputs();
-    if outputs.is_empty() {
-        return Err("No Wayland outputs found".to_string());
-    }
-
-    let bus =
-        Connection::session().map_err(|e| format!("Failed to connect to session D-Bus: {e}"))?;
-    let proxy = Proxy::new(&bus, SERVICE, PATH, INTERFACE)
-        .map_err(|e| format!("Failed to reach KWin screenshot service: {e}"))?;
-
-    std::thread::scope(|scope| {
-        let handles: Vec<_> = outputs
-            .iter()
-            .map(|output| {
-                let pos = output.logical_position();
-                let size = output.logical_size();
-                let logical_rect = Rect::new(
-                    pos.x as f32,
-                    pos.y as f32,
-                    size.width as f32,
-                    size.height as f32,
-                );
-                let proxy = &proxy;
-                scope.spawn(move || capture_monitor(proxy, &output.name, logical_rect))
-            })
-            .collect();
-
-        handles
-            .into_iter()
-            .map(|h| {
-                h.join()
-                    .map_err(|_| "Monitor capture worker thread panicked".to_string())?
-            })
-            .collect()
-    })
+pub fn connect() -> Result<Connection, String> {
+    Connection::session().map_err(|e| format!("Failed to connect to session D-Bus: {e}"))
 }
 
-fn capture_monitor(
-    proxy: &Proxy,
-    name: &str,
-    logical_rect: Rect,
-) -> Result<MonitorCapture, String> {
-    let fail = |e: String| format!("Failed to capture output '{name}': {e}");
-
-    let (reader, writer) = std::io::pipe().map_err(|e| fail(e.to_string()))?;
+pub fn capture(bus: &Connection, output_name: &str) -> Result<RgbaImage, String> {
+    let (reader, writer) = std::io::pipe().map_err(|e| e.to_string())?;
     // Drain concurrently: KWin blocks once the pipe buffer is full.
     let pixels = std::thread::spawn(move || read_pixels(reader));
 
     let options = HashMap::from([("native-resolution", Value::from(true))]);
-    let reply: Result<HashMap<String, OwnedValue>, zbus::Error> =
-        proxy.call("CaptureScreen", &(name, options, Fd::from(&writer)));
+    let reply = bus.call_method(
+        Some(SERVICE),
+        PATH,
+        Some(INTERFACE),
+        "CaptureScreen",
+        &(output_name, options, Fd::from(&writer)),
+    );
     drop(writer);
 
-    let meta = reply.map_err(|e| fail(describe_error(&e)))?;
+    let reply = reply.map_err(|e| describe_error(&e))?;
+    let meta: HashMap<String, OwnedValue> =
+        reply.body().deserialize().map_err(|e| e.to_string())?;
     let pixels = pixels
         .join()
-        .map_err(|_| fail("pixel reader thread panicked".to_string()))?
-        .map_err(|e| fail(e.to_string()))?;
+        .map_err(|_| "pixel reader thread panicked".to_string())?
+        .map_err(|e| e.to_string())?;
 
-    let rgba = decode_pixels(
+    decode_pixels(
         &pixels,
-        meta_u32(&meta, "width").map_err(fail)?,
-        meta_u32(&meta, "height").map_err(fail)?,
-        meta_u32(&meta, "stride").map_err(fail)?,
-        meta_u32(&meta, "format").map_err(fail)?,
+        meta_u32(&meta, "width")?,
+        meta_u32(&meta, "height")?,
+        meta_u32(&meta, "stride")?,
+        meta_u32(&meta, "format")?,
     )
-    .map_err(fail)?;
-
-    let physical_size = rgba.dimensions();
-    let scale = if logical_rect.width > 0.0 {
-        physical_size.0 as f32 / logical_rect.width
-    } else {
-        1.0
-    };
-
-    Ok(MonitorCapture {
-        name: name.to_string(),
-        logical_rect,
-        physical_size,
-        scale,
-        rgba,
-    })
 }
 
 fn read_pixels(mut reader: PipeReader) -> std::io::Result<Vec<u8>> {

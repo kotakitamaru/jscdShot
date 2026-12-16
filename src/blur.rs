@@ -3,9 +3,8 @@ use image::RgbaImage;
 use image::imageops::{self, FilterType};
 
 use crate::annotations::{MAX_STROKE_WIDTH, MIN_STROKE_WIDTH};
-use crate::export::composite_selection;
+use crate::capture::{MonitorCapture, composite};
 use crate::geometry::Rect;
-use crate::platform::MonitorCapture;
 
 const MIN_CELL_SIZE: f32 = 8.0;
 const MAX_CELL_SIZE: f32 = 48.0;
@@ -21,7 +20,7 @@ pub struct Mosaic {
 impl Mosaic {
     /// `strength` is a stroke width: thin gives small hard pixels, thick a strong smooth blur.
     pub fn new(monitors: &[MonitorCapture], rect: Rect, strength: f32) -> Option<Self> {
-        let (pixels, _) = composite_selection(monitors, rect).ok()?;
+        let (pixels, _) = composite(monitors, rect).ok()?;
         let smoothness = ((strength - MIN_STROKE_WIDTH) / (MAX_STROKE_WIDTH - MIN_STROKE_WIDTH))
             .clamp(0.0, 1.0);
         let cell = MIN_CELL_SIZE * (MAX_CELL_SIZE / MIN_CELL_SIZE).powf(smoothness);

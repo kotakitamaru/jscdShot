@@ -4,33 +4,39 @@ pub mod clipboard_wl;
 pub mod notify;
 pub mod shell_wl;
 
-use crate::geometry::{Point, Rect};
+use image::RgbaImage;
+use libwayshot::WayshotConnection;
+use libwayshot::output::OutputInfo;
 
-#[derive(Clone)]
-pub struct MonitorCapture {
-    pub name: String,
-    pub logical_rect: Rect,
-    pub physical_size: (u32, u32),
-    pub scale: f32,
-    pub rgba: image::RgbaImage,
-}
-
-impl MonitorCapture {
-    pub fn local_to_global(&self, local: Point) -> Point {
-        Point::new(local.x + self.logical_rect.x, local.y + self.logical_rect.y)
-    }
-
-    pub fn global_to_local(&self, global: Point) -> Point {
-        Point::new(global.x - self.logical_rect.x, global.y - self.logical_rect.y)
-    }
-}
+use crate::capture::MonitorCapture;
+use crate::geometry::Rect;
 
 pub fn capture_all_monitors() -> Result<Vec<MonitorCapture>, String> {
+    let wayland = WayshotConnection::new()
+        .map_err(|e| format!("Failed to connect to Wayland compositor: {e}"))?;
+    let outputs = wayland.get_all_outputs();
+    if outputs.is_empty() {
+        return Err("No Wayland outputs found".to_string());
+    }
+
     let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
     if is_kde(&desktop) {
-        capture_kwin::capture_all_monitors()
+        let bus = capture_kwin::connect()?;
+        let jobs = outputs.iter().map(|output| {
+            let bus = &bus;
+            move || capture_kwin::capture(bus, &output.name)
+        });
+        capture_parallel(outputs, jobs.collect())
     } else {
-        capture_wlr::capture_all_monitors()
+        // Wayshot connections cannot be shared between threads, so every job owns a clone.
+        let jobs = outputs.iter().map(|output| {
+            let connection = wayland.try_clone()?;
+            Ok(move || capture_wlr::capture(&connection, output))
+        });
+        let jobs = jobs
+            .collect::<libwayshot::Result<_>>()
+            .map_err(|e| format!("Failed to clone Wayland connection: {e}"))?;
+        capture_parallel(outputs, jobs)
     }
 }
 
@@ -38,14 +44,31 @@ pub fn is_kde(current_desktop: &str) -> bool {
     current_desktop.split(':').any(|name| name == "KDE")
 }
 
-pub fn copy_png(png_bytes: &[u8]) -> Result<(), String> {
-    clipboard_wl::copy_png(png_bytes)
-}
+fn capture_parallel(
+    outputs: &[OutputInfo],
+    jobs: Vec<impl FnOnce() -> Result<RgbaImage, String> + Send>,
+) -> Result<Vec<MonitorCapture>, String> {
+    let images: Vec<_> = std::thread::scope(|scope| {
+        let workers: Vec<_> = jobs.into_iter().map(|job| scope.spawn(job)).collect();
+        workers.into_iter().map(|worker| worker.join()).collect()
+    });
 
-pub fn serve_clipboard_from_stdin() -> Result<(), String> {
-    clipboard_wl::serve_clipboard_from_stdin()
-}
-
-pub fn run_overlay(monitors: Vec<MonitorCapture>) -> Result<(), String> {
-    shell_wl::run_overlay(monitors)
+    outputs
+        .iter()
+        .zip(images)
+        .map(|(output, image)| {
+            let rgba = image
+                .unwrap_or_else(|_| Err("capture thread panicked".to_string()))
+                .map_err(|e| format!("Failed to capture output '{}': {e}", output.name))?;
+            let pos = output.logical_position();
+            let size = output.logical_size();
+            let logical_rect = Rect::new(
+                pos.x as f32,
+                pos.y as f32,
+                size.width as f32,
+                size.height as f32,
+            );
+            Ok(MonitorCapture::new(output.name.clone(), logical_rect, rgba))
+        })
+        .collect()
 }
