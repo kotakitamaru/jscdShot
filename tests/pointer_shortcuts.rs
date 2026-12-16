@@ -30,7 +30,10 @@ fn alt_left_drag_moves_selection_without_drawing() {
     let mut state = state_with_pen_and_selection();
     hold_alt(&mut state);
     drag(&mut state, (450.0, 450.0), (500.0, 430.0), Button::Left);
-    assert_eq!(state.selection.rect(), Some(Rect::new(350.0, 280.0, 300.0, 300.0)));
+    assert_eq!(
+        state.selection.rect(),
+        Some(Rect::new(350.0, 280.0, 300.0, 300.0))
+    );
     assert!(state.annotations.committed().is_empty());
 }
 
@@ -39,7 +42,10 @@ fn alt_right_drag_resizes_corner_relative_to_pointer() {
     let mut state = state_with_pen_and_selection();
     hold_alt(&mut state);
     drag(&mut state, (550.0, 550.0), (600.0, 580.0), Button::Right);
-    assert_eq!(state.selection.rect(), Some(Rect::new(300.0, 300.0, 350.0, 330.0)));
+    assert_eq!(
+        state.selection.rect(),
+        Some(Rect::new(300.0, 300.0, 350.0, 330.0))
+    );
 }
 
 #[test]
@@ -47,14 +53,20 @@ fn alt_right_drag_near_side_resizes_only_that_side() {
     let mut state = state_with_pen_and_selection();
     hold_alt(&mut state);
     drag(&mut state, (320.0, 450.0), (270.0, 500.0), Button::Right);
-    assert_eq!(state.selection.rect(), Some(Rect::new(250.0, 300.0, 350.0, 300.0)));
+    assert_eq!(
+        state.selection.rect(),
+        Some(Rect::new(250.0, 300.0, 350.0, 300.0))
+    );
 }
 
 #[test]
 fn right_button_without_alt_does_nothing() {
     let mut state = state_with_pen_and_selection();
     drag(&mut state, (550.0, 550.0), (600.0, 580.0), Button::Right);
-    assert_eq!(state.selection.rect(), Some(Rect::new(300.0, 300.0, 300.0, 300.0)));
+    assert_eq!(
+        state.selection.rect(),
+        Some(Rect::new(300.0, 300.0, 300.0, 300.0))
+    );
     assert!(state.annotations.committed().is_empty());
 }
 
@@ -67,7 +79,10 @@ fn other_button_does_not_interrupt_drag() {
     assert!(state.selection.is_dragging());
     release(&mut state, Point::new(600.0, 600.0), Button::Right);
     assert!(!state.selection.is_dragging());
-    assert_eq!(state.selection.rect(), Some(Rect::new(300.0, 300.0, 350.0, 350.0)));
+    assert_eq!(
+        state.selection.rect(),
+        Some(Rect::new(300.0, 300.0, 350.0, 350.0))
+    );
 }
 
 #[test]

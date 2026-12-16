@@ -128,7 +128,14 @@ fn push_double_line(
     let max_offset = (roughness * (len / 200.0).min(1.0) * 2.0).clamp(0.45, 2.6);
 
     out.push(single_rough_line(start, end, len, max_offset, 1.0, rng));
-    out.push(single_rough_line(start, end, len, max_offset * 1.25, 0.85, rng));
+    out.push(single_rough_line(
+        start,
+        end,
+        len,
+        max_offset * 1.25,
+        0.85,
+        rng,
+    ));
 }
 
 fn single_rough_line(

@@ -63,8 +63,8 @@ pub fn rasterize_annotations(
         *dst_px = premultiply_u8(r, g, b, a);
     }
 
-    let transform =
-        Transform::from_translate(-selection.x, -selection.y).post_scale(export_scale, export_scale);
+    let transform = Transform::from_translate(-selection.x, -selection.y)
+        .post_scale(export_scale, export_scale);
 
     for shape in annotations.iter().flat_map(shapes_of) {
         draw_shape(&mut pixmap, &shape, transform);
@@ -127,11 +127,8 @@ fn draw_shape(pixmap: &mut Pixmap, shape: &Shape, transform: Transform) {
 
 fn encode_png(image: &RgbaImage) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
-    let encoder = PngEncoder::new_with_quality(
-        &mut bytes,
-        CompressionType::Fast,
-        PngFilterType::Adaptive,
-    );
+    let encoder =
+        PngEncoder::new_with_quality(&mut bytes, CompressionType::Fast, PngFilterType::Adaptive);
     encoder
         .write_image(
             image.as_raw(),

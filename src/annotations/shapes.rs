@@ -129,9 +129,6 @@ pub fn constrain_square(anchor: Point, current: Point) -> Rect {
     let dx = current.x - anchor.x;
     let dy = current.y - anchor.y;
     let side = dx.abs().max(dy.abs());
-    let end = Point::new(
-        anchor.x + side * dx.signum(),
-        anchor.y + side * dy.signum(),
-    );
+    let end = Point::new(anchor.x + side * dx.signum(), anchor.y + side * dy.signum());
     Rect::from_points(anchor, end)
 }

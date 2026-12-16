@@ -12,8 +12,14 @@ fn intersect_across_adjacent_monitors() {
     let m2 = Rect::new(1920.0, 100.0, 2560.0, 1440.0);
     let sel = Rect::new(1800.0, 200.0, 400.0, 300.0);
 
-    assert_eq!(sel.intersect(&m1), Some(Rect::new(1800.0, 200.0, 120.0, 300.0)));
-    assert_eq!(sel.intersect(&m2), Some(Rect::new(1920.0, 200.0, 280.0, 300.0)));
+    assert_eq!(
+        sel.intersect(&m1),
+        Some(Rect::new(1800.0, 200.0, 120.0, 300.0))
+    );
+    assert_eq!(
+        sel.intersect(&m2),
+        Some(Rect::new(1920.0, 200.0, 280.0, 300.0))
+    );
 }
 
 #[test]

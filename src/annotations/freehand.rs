@@ -125,7 +125,10 @@ fn sides(stroke: &[StrokePoint], radii: &[f32], min_spacing_sq: f32) -> (Vec<Poi
 
         let (l, r) = edges(center, lerp(next_back, current.back, 0.5), radius);
         let is_spaced = |side: &[Point], p: Point| {
-            i <= 1 || side.last().is_none_or(|last| p.dist_sq(*last) > min_spacing_sq)
+            i <= 1
+                || side
+                    .last()
+                    .is_none_or(|last| p.dist_sq(*last) > min_spacing_sq)
         };
         if is_spaced(&left, l) {
             left.push(l);

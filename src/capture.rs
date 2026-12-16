@@ -32,16 +32,16 @@ impl MonitorCapture {
     }
 
     pub fn global_to_local(&self, global: Point) -> Point {
-        Point::new(global.x - self.logical_rect.x, global.y - self.logical_rect.y)
+        Point::new(
+            global.x - self.logical_rect.x,
+            global.y - self.logical_rect.y,
+        )
     }
 }
 
 /// Stitches the part of every monitor inside `selection` into one image, at the highest scale
 /// among them. Returns the image and that scale.
-pub fn composite(
-    monitors: &[MonitorCapture],
-    selection: Rect,
-) -> Result<(RgbaImage, f32), String> {
+pub fn composite(monitors: &[MonitorCapture], selection: Rect) -> Result<(RgbaImage, f32), String> {
     let intersecting: Vec<(&MonitorCapture, Rect)> = monitors
         .iter()
         .filter_map(|m| selection.intersect(&m.logical_rect).map(|inter| (m, inter)))

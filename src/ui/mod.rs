@@ -50,7 +50,8 @@ pub fn view_monitor<'a, Message: Clone + 'a>(
     .width(Length::Fill)
     .height(Length::Fill);
 
-    let mut layers: Vec<Element<'a, Message>> = vec![background.into(), blur.into(), overlay.into()];
+    let mut layers: Vec<Element<'a, Message>> =
+        vec![background.into(), blur.into(), overlay.into()];
 
     if let Some((bar_monitor, position)) =
         placement::tools_bar(state, TOOLS_BAR_WIDTH, TOOLS_BAR_HEIGHT)

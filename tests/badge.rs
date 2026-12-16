@@ -25,7 +25,12 @@ fn numbers(state: &AppState) -> Vec<(u32, Point)> {
 #[test]
 fn clicks_place_increasing_numbers_and_undo_frees_the_last() {
     let mut state = AppState::new(vec![monitor(SCREEN, 1.0, GRAY)]);
-    drag(&mut state, Point::new(0.0, 0.0), Point::new(400.0, 200.0), Button::Left);
+    drag(
+        &mut state,
+        Point::new(0.0, 0.0),
+        Point::new(400.0, 200.0),
+        Button::Left,
+    );
     state.handle_event(AppEvent::SelectTool(ToolKind::Number));
 
     let (a, b, c) = (
@@ -61,17 +66,23 @@ fn badge_is_filled_with_readable_digits() {
                 value,
                 style,
             };
-            let png = export_selection_png(&[monitor(SCREEN, 1.0, GRAY)], SCREEN, &[number]).unwrap();
+            let png =
+                export_selection_png(&[monitor(SCREEN, 1.0, GRAY)], SCREEN, &[number]).unwrap();
             let img = image::load_from_memory(&png).unwrap().into_rgba8();
 
             let r = badge::radius(style.stroke_width);
             assert_eq!(img.get_pixel(100, (100.0 - r + 2.0) as u32).0, color);
             assert_eq!(img.get_pixel(100, (100.0 - r - 2.0) as u32).0, GRAY);
-            let digits: Vec<_> = img.enumerate_pixels().filter(|(_, _, p)| p.0 == digit).collect();
+            let digits: Vec<_> = img
+                .enumerate_pixels()
+                .filter(|(_, _, p)| p.0 == digit)
+                .collect();
             assert!(digits.len() > 20, "{value}");
-            assert!(digits.iter().all(|(x, y, _)| {
-                Point::new(*x as f32, *y as f32).dist_sq(center) < r * r
-            }));
+            assert!(
+                digits
+                    .iter()
+                    .all(|(x, y, _)| { Point::new(*x as f32, *y as f32).dist_sq(center) < r * r })
+            );
         }
     }
 }

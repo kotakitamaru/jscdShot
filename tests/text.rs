@@ -96,7 +96,14 @@ fn style_changes_apply_while_typing() {
     state.handle_event(AppEvent::FinishText);
     assert!(matches!(
         state.annotations.committed(),
-        [Annotation::Text { style: Style { color: [1, 2, 3, 255], stroke_width: 10.0, .. }, .. }]
+        [Annotation::Text {
+            style: Style {
+                color: [1, 2, 3, 255],
+                stroke_width: 10.0,
+                ..
+            },
+            ..
+        }]
     ));
 }
 
@@ -109,7 +116,12 @@ fn keys_type_letters_instead_of_triggering_shortcuts() {
         Some(AppEvent::TypeText(t)) if t == "к"
     ));
     assert!(matches!(
-        map_text_key(&Key::Character("с".into()), Physical::Code(Code::KeyC), Modifiers::CTRL, Some("\u{3}")),
+        map_text_key(
+            &Key::Character("с".into()),
+            Physical::Code(Code::KeyC),
+            Modifiers::CTRL,
+            Some("\u{3}")
+        ),
         Some(AppEvent::CopySelection)
     ));
     let escape = map_text_key(
@@ -132,9 +144,13 @@ fn both_fonts_cover_ukrainian_and_render_differently() {
     let origin = Point::new(0.0, 0.0);
     for sketchy in [true, false] {
         let missing = text::outline("\u{10FFFF}", origin, style(sketchy));
-        for c in "абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙЩ→№".chars() {
+        for c in "абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙЩ→№".chars()
+        {
             let glyph = text::outline(&c.to_string(), origin, style(sketchy));
-            assert!(!glyph.is_empty() && glyph != missing, "{c} sketchy={sketchy}");
+            assert!(
+                !glyph.is_empty() && glyph != missing,
+                "{c} sketchy={sketchy}"
+            );
         }
     }
     assert_ne!(
@@ -157,5 +173,8 @@ fn text_is_rendered_into_export() {
         .filter(|(_, _, p)| p.0 == [0xFF, 0x3B, 0x30, 0xFF])
         .collect();
     assert!(red.len() > 20);
-    assert!(red.iter().all(|(x, y, _)| (50..80).contains(x) && (45..75).contains(y)));
+    assert!(
+        red.iter()
+            .all(|(x, y, _)| (50..80).contains(x) && (45..75).contains(y))
+    );
 }

@@ -2,16 +2,20 @@ use iced::mouse::Button;
 use image::{Rgba, RgbaImage};
 use jscd_shot::annotations::{Annotation, MAX_STROKE_WIDTH, MIN_STROKE_WIDTH, Style, ToolKind};
 use jscd_shot::app::{AppEvent, AppState};
+use jscd_shot::capture::MonitorCapture;
 use jscd_shot::export::export_selection_png;
 use jscd_shot::geometry::{Point, Rect};
-use jscd_shot::capture::MonitorCapture;
 
 const SCREEN: Rect = Rect::new(0.0, 0.0, 200.0, 200.0);
 const BLURRED: Rect = Rect::new(50.0, 50.0, 100.0, 100.0);
 
 fn striped_monitor(stripe: u32) -> MonitorCapture {
     let rgba = RgbaImage::from_fn(200, 200, |x, _| {
-        let v = if (x / stripe).is_multiple_of(2) { 0 } else { 255 };
+        let v = if (x / stripe).is_multiple_of(2) {
+            0
+        } else {
+            255
+        };
         Rgba([v, v, v, 255])
     });
     MonitorCapture::new("DP-1".to_string(), SCREEN, rgba)
@@ -90,8 +94,16 @@ fn drawing_with_blur_tool_commits_rect_with_preview() {
             button: Button::Left,
         });
     };
-    drag(Point::new(0.0, 0.0), Point::new(200.0, 200.0), ToolKind::Select);
-    drag(Point::new(50.0, 50.0), Point::new(150.0, 150.0), ToolKind::Blur);
+    drag(
+        Point::new(0.0, 0.0),
+        Point::new(200.0, 200.0),
+        ToolKind::Select,
+    );
+    drag(
+        Point::new(50.0, 50.0),
+        Point::new(150.0, 150.0),
+        ToolKind::Blur,
+    );
 
     assert!(matches!(
         state.annotations.committed(),

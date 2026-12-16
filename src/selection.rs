@@ -12,8 +12,13 @@ pub enum SelectionHit {
 
 #[derive(Debug, Clone, Copy)]
 enum DragMode {
-    Creating { anchor: Point },
-    Moving { offset: Point, size: (f32, f32) },
+    Creating {
+        anchor: Point,
+    },
+    Moving {
+        offset: Point,
+        size: (f32, f32),
+    },
     Resizing {
         handle: ResizeHandle,
         start_rect: Rect,

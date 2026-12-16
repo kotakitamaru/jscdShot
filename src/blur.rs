@@ -21,8 +21,8 @@ impl Mosaic {
     /// `strength` is a stroke width: thin gives small hard pixels, thick a strong smooth blur.
     pub fn new(monitors: &[MonitorCapture], rect: Rect, strength: f32) -> Option<Self> {
         let (pixels, _) = composite(monitors, rect).ok()?;
-        let smoothness = ((strength - MIN_STROKE_WIDTH) / (MAX_STROKE_WIDTH - MIN_STROKE_WIDTH))
-            .clamp(0.0, 1.0);
+        let smoothness =
+            ((strength - MIN_STROKE_WIDTH) / (MAX_STROKE_WIDTH - MIN_STROKE_WIDTH)).clamp(0.0, 1.0);
         let cell = MIN_CELL_SIZE * (MAX_CELL_SIZE / MIN_CELL_SIZE).powf(smoothness);
         let cols = (rect.width / cell).round().max(1.0) as u32;
         let rows = (rect.height / cell).round().max(1.0) as u32;

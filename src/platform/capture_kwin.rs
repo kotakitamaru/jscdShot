@@ -105,6 +105,5 @@ pub fn decode_pixels(
         pixel[3] = 255;
     }
 
-    RgbaImage::from_raw(width, height, rgba)
-        .ok_or_else(|| "KWin image size mismatch".to_string())
+    RgbaImage::from_raw(width, height, rgba).ok_or_else(|| "KWin image size mismatch".to_string())
 }

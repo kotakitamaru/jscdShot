@@ -1,5 +1,5 @@
-use iced::widget::canvas::{self, Image, LineCap, LineJoin, Path, Stroke};
 use iced::keyboard::Modifiers;
+use iced::widget::canvas::{self, Image, LineCap, LineJoin, Path, Stroke};
 use iced::widget::image::FilterMethod;
 use iced::{Color, Event, Rectangle, Renderer, Theme, mouse};
 
@@ -94,18 +94,15 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
                     .and_capture(),
                 )
             }
-            Event::Mouse(mouse::Event::CursorMoved { position }) if self.pointer_active => {
-                Some(canvas::Action::publish((self.map_event)(
-                    AppEvent::PointerMoved {
-                        monitor_idx: self.monitor_idx,
-                        local: Point::new(position.x, position.y),
-                    },
-                )))
-            }
+            Event::Mouse(mouse::Event::CursorMoved { position }) if self.pointer_active => Some(
+                canvas::Action::publish((self.map_event)(AppEvent::PointerMoved {
+                    monitor_idx: self.monitor_idx,
+                    local: Point::new(position.x, position.y),
+                })),
+            ),
             Event::Mouse(mouse::Event::ButtonReleased(
                 button @ (mouse::Button::Left | mouse::Button::Right),
-            )) if self.pointer_active =>
-            {
+            )) if self.pointer_active => {
                 let local = cursor.position().map(|pos| Point::new(pos.x, pos.y));
                 Some(
                     canvas::Action::publish((self.map_event)(AppEvent::PointerUp {

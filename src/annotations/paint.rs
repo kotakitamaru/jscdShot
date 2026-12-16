@@ -58,7 +58,10 @@ pub fn shapes_of(annotation: &Annotation) -> Vec<Shape> {
         }
         Annotation::Rect { rect, style } => {
             if style.sketchy {
-                sketch(rough::rough_rect(*rect, style.stroke_width, style.seed), style)
+                sketch(
+                    rough::rough_rect(*rect, style.stroke_width, style.seed),
+                    style,
+                )
             } else {
                 vec![stroke(shapes::rectangle(*rect), style)]
             }

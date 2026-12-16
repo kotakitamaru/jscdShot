@@ -49,8 +49,14 @@ impl<Message> canvas::Program<Message> for IconCanvas {
 
         match self.kind {
             IconKind::Tool(ToolKind::Select) => {
-                frame.stroke(&Path::line(Point::new(10.0, 2.0), Point::new(10.0, 18.0)), stroke);
-                frame.stroke(&Path::line(Point::new(2.0, 10.0), Point::new(18.0, 10.0)), stroke);
+                frame.stroke(
+                    &Path::line(Point::new(10.0, 2.0), Point::new(10.0, 18.0)),
+                    stroke,
+                );
+                frame.stroke(
+                    &Path::line(Point::new(2.0, 10.0), Point::new(18.0, 10.0)),
+                    stroke,
+                );
                 let heads = Path::new(|b| {
                     b.move_to(Point::new(7.2, 4.8));
                     b.line_to(Point::new(10.0, 2.0));
@@ -80,10 +86,16 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                     b.close();
                 });
                 frame.stroke(&body, stroke);
-                frame.stroke(&Path::line(Point::new(11.8, 5.0), Point::new(15.0, 8.2)), stroke);
+                frame.stroke(
+                    &Path::line(Point::new(11.8, 5.0), Point::new(15.0, 8.2)),
+                    stroke,
+                );
             }
             IconKind::Tool(ToolKind::Arrow) => {
-                frame.stroke(&Path::line(Point::new(3.2, 16.8), Point::new(16.4, 3.6)), stroke);
+                frame.stroke(
+                    &Path::line(Point::new(3.2, 16.8), Point::new(16.4, 3.6)),
+                    stroke,
+                );
                 let head = Path::new(|b| {
                     b.move_to(Point::new(9.2, 3.2));
                     b.line_to(Point::new(16.8, 3.2));
@@ -92,7 +104,10 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                 frame.stroke(&head, stroke);
             }
             IconKind::Tool(ToolKind::Line) => {
-                frame.stroke(&Path::line(Point::new(3.0, 17.0), Point::new(17.0, 3.0)), stroke);
+                frame.stroke(
+                    &Path::line(Point::new(3.0, 17.0), Point::new(17.0, 3.0)),
+                    stroke,
+                );
             }
             IconKind::Tool(ToolKind::Rect) => {
                 let rect = Path::rounded_rectangle(
@@ -230,8 +245,14 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                 frame.stroke(&path, stroke);
             }
             IconKind::Close => {
-                frame.stroke(&Path::line(Point::new(4.2, 4.2), Point::new(15.8, 15.8)), stroke);
-                frame.stroke(&Path::line(Point::new(15.8, 4.2), Point::new(4.2, 15.8)), stroke);
+                frame.stroke(
+                    &Path::line(Point::new(4.2, 4.2), Point::new(15.8, 15.8)),
+                    stroke,
+                );
+                frame.stroke(
+                    &Path::line(Point::new(15.8, 4.2), Point::new(4.2, 15.8)),
+                    stroke,
+                );
             }
             IconKind::Sketch => {
                 let wave = Path::new(|b| {

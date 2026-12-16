@@ -35,7 +35,14 @@ pub fn centered_outline(
     max_width: f32,
     sketchy: bool,
 ) -> Path {
-    let width = layout(content, Point::default(), max_size, sketchy, |_, _, _, _| {}).x;
+    let width = layout(
+        content,
+        Point::default(),
+        max_size,
+        sketchy,
+        |_, _, _, _| {},
+    )
+    .x;
     let fit = (max_width / width.max(0.1)).min(1.0);
     let pos = Point::new(center.x - width * fit * 0.5, center.y);
     sized_outline(content, pos, max_size * fit, sketchy)

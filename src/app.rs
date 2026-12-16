@@ -25,7 +25,10 @@ pub enum AppEvent {
         local: Point,
         button: mouse::Button,
     },
-    PointerMoved { monitor_idx: usize, local: Point },
+    PointerMoved {
+        monitor_idx: usize,
+        local: Point,
+    },
     PointerUp {
         monitor_idx: usize,
         local: Option<Point>,
@@ -224,7 +227,10 @@ impl AppState {
 
     fn to_global(&self, monitor_idx: usize, local: Point) -> Option<Point> {
         let monitor = self.monitors.get(monitor_idx)?;
-        Some(self.desktop_bounds.clamp_point(monitor.local_to_global(local)))
+        Some(
+            self.desktop_bounds
+                .clamp_point(monitor.local_to_global(local)),
+        )
     }
 
     /// Changes the style of new annotations and of the one being drawn.
