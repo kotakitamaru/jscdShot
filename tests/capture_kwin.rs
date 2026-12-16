@@ -1,5 +1,5 @@
 use jscd_shot::platform::capture_kwin::decode_pixels;
-use jscd_shot::platform::is_kde;
+use jscd_shot::platform::names_kde;
 
 const RGB32: u32 = 4;
 const ARGB32_PREMULTIPLIED: u32 = 6;
@@ -42,8 +42,8 @@ fn rejects_unknown_pixel_format() {
 
 #[test]
 fn detects_kde_in_desktop_list() {
-    assert!(is_kde("KDE"));
-    assert!(is_kde("custom:KDE"));
-    assert!(!is_kde("Hyprland"));
-    assert!(!is_kde(""));
+    assert!(names_kde("KDE"));
+    assert!(names_kde("custom:KDE"));
+    assert!(!names_kde("Hyprland"));
+    assert!(!names_kde(""));
 }

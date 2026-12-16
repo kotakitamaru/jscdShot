@@ -82,6 +82,7 @@ The app exits right after copying or saving, but two things must outlive it. It 
 - **Images in an iced canvas** render above its strokes, so blur has a separate canvas underneath.
 - **Releasing the button on another monitor** may come without a position. The last known one is used.
 - **`linux-theme-detection`** stays disabled in `iced_exwlshell`, because it delays startup by about 200 ms.
+- **KWin animates new overlays** up to at least 6.8. On KDE the overlay uses the namespace `utility`, a window type KWin does not animate.
 - **Plasma 6.4 and older** only allow screenshots for apps whose desktop file asks for it. `install.sh` adds that file.
 
 ## Porting

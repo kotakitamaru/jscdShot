@@ -14,10 +14,13 @@ use iced_exwlshell::to_exwlshell_message;
 
 use crate::app::{AppCommand, AppEvent, AppState};
 use crate::capture::MonitorCapture;
+use crate::platform;
 use crate::shortcuts::{map_key_shortcut, map_text_key};
 use crate::ui;
 
 const NAMESPACE: &str = "jscdShot";
+// KWin animates new overlays unless their namespace names a window type it does not animate.
+const KWIN_NAMESPACE: &str = "utility";
 
 struct SurfaceSlot {
     window_id: window::Id,
@@ -99,6 +102,12 @@ fn boot(captures: Vec<MonitorCapture>) -> (ShellState, Task<Message>) {
     let mut window_to_monitor = HashMap::with_capacity(captures.len());
     let mut open_tasks = Vec::with_capacity(captures.len());
 
+    let namespace = if platform::is_kde() {
+        KWIN_NAMESPACE
+    } else {
+        NAMESPACE
+    };
+
     for (idx, capture) in captures.iter().enumerate() {
         let (w, h) = capture.rgba.dimensions();
         let handle = iced_image::Handle::from_rgba(w, h, capture.rgba.as_raw().clone());
@@ -110,7 +119,7 @@ fn boot(captures: Vec<MonitorCapture>) -> (ShellState, Task<Message>) {
             exclusive_zone: Some(-1),
             keyboard_interactivity: KeyboardInteractivity::Exclusive,
             output_option: OutputOption::OutputName(capture.name.clone()),
-            namespace: Some(NAMESPACE.to_string()),
+            namespace: Some(namespace.to_string()),
             ..Default::default()
         });
 

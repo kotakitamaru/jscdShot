@@ -19,8 +19,7 @@ pub fn capture_all_monitors() -> Result<Vec<MonitorCapture>, String> {
         return Err("No Wayland outputs found".to_string());
     }
 
-    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
-    if is_kde(&desktop) {
+    if is_kde() {
         let bus = capture_kwin::connect()?;
         let jobs = outputs.iter().map(|output| {
             let bus = &bus;
@@ -40,7 +39,11 @@ pub fn capture_all_monitors() -> Result<Vec<MonitorCapture>, String> {
     }
 }
 
-pub fn is_kde(current_desktop: &str) -> bool {
+fn is_kde() -> bool {
+    std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|desktop| names_kde(&desktop))
+}
+
+pub fn names_kde(current_desktop: &str) -> bool {
     current_desktop.split(':').any(|name| name == "KDE")
 }
 
