@@ -21,6 +21,26 @@ pub fn map_pointer_shortcut(button: mouse::Button, modifiers: Modifiers) -> Opti
     }
 }
 
+/// Key mapping while a text annotation is being typed: only Ctrl shortcuts stay active.
+pub fn map_text_key(
+    key: &Key,
+    physical_key: Physical,
+    modifiers: Modifiers,
+    text: Option<&str>,
+) -> Option<AppEvent> {
+    match key {
+        Key::Named(Named::Escape) => return Some(AppEvent::FinishText),
+        Key::Named(Named::Enter) => return Some(AppEvent::TypeText("\n".to_string())),
+        Key::Named(Named::Backspace) => return Some(AppEvent::DeleteText),
+        _ => {}
+    }
+    if modifiers.control() {
+        return map_key_shortcut(key, physical_key, modifiers);
+    }
+    let typed: String = text?.chars().filter(|c| !c.is_control()).collect();
+    (!typed.is_empty()).then_some(AppEvent::TypeText(typed))
+}
+
 pub fn map_key_shortcut(
     key: &Key,
     physical_key: Physical,
@@ -52,6 +72,7 @@ pub fn map_key_shortcut(
                 Code::KeyR => Some(AppEvent::SelectTool(ToolKind::Rect)),
                 Code::KeyO => Some(AppEvent::SelectTool(ToolKind::Ellipse)),
                 Code::KeyB => Some(AppEvent::SelectTool(ToolKind::Blur)),
+                Code::KeyT => Some(AppEvent::SelectTool(ToolKind::Text)),
                 Code::KeyS => Some(AppEvent::ToggleSketchy),
                 _ => None,
             };
@@ -86,6 +107,7 @@ pub fn map_key_shortcut(
                 "r" => Some(AppEvent::SelectTool(ToolKind::Rect)),
                 "o" => Some(AppEvent::SelectTool(ToolKind::Ellipse)),
                 "b" => Some(AppEvent::SelectTool(ToolKind::Blur)),
+                "t" => Some(AppEvent::SelectTool(ToolKind::Text)),
                 "s" => Some(AppEvent::ToggleSketchy),
                 _ => None,
             }

@@ -5,6 +5,7 @@ use iced::{Color, Event, Rectangle, Renderer, Theme, mouse};
 
 use crate::annotations::rough::{self, RoughStroke};
 use crate::annotations::shapes;
+use crate::annotations::text::{self, PathSegment};
 use crate::annotations::{Annotation, AnnotationStore, Style, ToolKind};
 use crate::app::AppEvent;
 use crate::geometry::{Point, ResizeHandle};
@@ -160,6 +161,18 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
             for annotation in self.annotations.iter_visible() {
                 draw_annotation(frame, annotation);
             }
+            if let Some(Annotation::Text {
+                pos,
+                content,
+                style,
+            }) = self.annotations.active()
+            {
+                let (top, bottom) = text::caret(content, *pos, *style);
+                frame.stroke(
+                    &Path::line(to_iced_point(top), to_iced_point(bottom)),
+                    Stroke::default().with_color(ACCENT).with_width(2.0),
+                );
+            }
             if let Some(Annotation::Blur { rect, .. }) = self.annotations.active() {
                 let rect = to_iced_rect(*rect);
                 frame.stroke(
@@ -292,6 +305,7 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
         match self.selection.hit_test(global) {
             SelectionHit::Handle(h) => handle_cursor(h),
             SelectionHit::Inside if !self.active_tool.is_drawing() => mouse::Interaction::Grab,
+            _ if self.active_tool == ToolKind::Text => mouse::Interaction::Text,
             _ => mouse::Interaction::Crosshair,
         }
     }
@@ -346,6 +360,30 @@ fn draw_rough_strokes(frame: &mut canvas::Frame, strokes: &[RoughStroke], mut st
 fn draw_annotation(frame: &mut canvas::Frame, annotation: &Annotation) {
     match annotation {
         Annotation::Blur { .. } => {}
+        Annotation::Text {
+            pos,
+            content,
+            style,
+        } => {
+            let path = Path::new(|b| {
+                for segment in text::outline(content, *pos, *style) {
+                    match segment {
+                        PathSegment::Move(p) => b.move_to(to_iced_point(p)),
+                        PathSegment::Line(p) => b.line_to(to_iced_point(p)),
+                        PathSegment::Quad(c, p) => {
+                            b.quadratic_curve_to(to_iced_point(c), to_iced_point(p))
+                        }
+                        PathSegment::Cubic(c1, c2, p) => b.bezier_curve_to(
+                            to_iced_point(c1),
+                            to_iced_point(c2),
+                            to_iced_point(p),
+                        ),
+                        PathSegment::Close => b.close(),
+                    }
+                }
+            });
+            frame.fill(&path, to_iced_color(style.color));
+        }
         Annotation::Freehand {
             points,
             times_ms,

@@ -69,7 +69,7 @@ Each milestone ends in a runnable, testable state on Hyprland. Keep each step fo
 
 - [x] Save to file (`Ctrl+S`).
 - [x] Blur / pixelate tool.
-- [ ] Text tool.
+- [x] Text tool.
 - [ ] Numbered step badges.
 - [ ] Unique app icon, replacing the generic `applets-screenshooter` theme icon (desktop entry, `APP_ICON` in `platform/notify.rs`, `install.sh`).
 
@@ -79,7 +79,7 @@ Each milestone ends in a runnable, testable state on Hyprland. Keep each step fo
 
 Because annotations and platform seams stay decoupled, these can be added incrementally without rewrites:
 
-- **More tools**: Text annotations, Highlighter (translucent stroke), Numbered step badges, Fill toggle.
+- **More tools**: Highlighter (translucent stroke), Numbered step badges, Fill toggle.
 - **More outputs**: Configurable output directory/filename template, CLI flags (`--output`, `--delay`).
 - **Broader Wayland**: Add an `xdg-desktop-portal` capture fallback and a non-layer-shell overlay in `platform/` for GNOME.
 - **X11 / Windows**: Add `xcap` capture + `arboard` clipboard + standard `iced::daemon` fullscreen overlay backend in `platform/`.

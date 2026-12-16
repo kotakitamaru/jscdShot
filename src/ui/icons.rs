@@ -118,6 +118,21 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                     }
                 }
             }
+            IconKind::Tool(ToolKind::Text) => {
+                let letter = Path::new(|b| {
+                    b.move_to(Point::new(4.0, 6.2));
+                    b.line_to(Point::new(4.0, 3.6));
+                    b.line_to(Point::new(16.0, 3.6));
+                    b.line_to(Point::new(16.0, 6.2));
+
+                    b.move_to(Point::new(10.0, 3.6));
+                    b.line_to(Point::new(10.0, 16.4));
+
+                    b.move_to(Point::new(7.4, 16.4));
+                    b.line_to(Point::new(12.6, 16.4));
+                });
+                frame.stroke(&letter, stroke);
+            }
             IconKind::Undo => {
                 let path = Path::new(|b| {
                     b.move_to(Point::new(6.8, 4.2));

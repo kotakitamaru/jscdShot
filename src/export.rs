@@ -8,6 +8,7 @@ use tiny_skia::{
 
 use crate::annotations::rough::{self, RoughStroke};
 use crate::annotations::shapes;
+use crate::annotations::text::{self, PathSegment};
 use crate::annotations::{Annotation, Style};
 use crate::blur::Mosaic;
 use crate::geometry::Rect;
@@ -193,6 +194,26 @@ fn draw_rough_strokes(
 fn draw_annotation(pixmap: &mut Pixmap, annotation: &Annotation, transform: Transform) {
     match annotation {
         Annotation::Blur { .. } => {}
+        Annotation::Text {
+            pos,
+            content,
+            style,
+        } => {
+            let mut pb = PathBuilder::new();
+            for segment in text::outline(content, *pos, *style) {
+                match segment {
+                    PathSegment::Move(p) => pb.move_to(p.x, p.y),
+                    PathSegment::Line(p) => pb.line_to(p.x, p.y),
+                    PathSegment::Quad(c, p) => pb.quad_to(c.x, c.y, p.x, p.y),
+                    PathSegment::Cubic(a, b, p) => pb.cubic_to(a.x, a.y, b.x, b.y, p.x, p.y),
+                    PathSegment::Close => pb.close(),
+                }
+            }
+            if let Some(path) = pb.finish() {
+                let paint = paint_for(*style);
+                pixmap.fill_path(&path, &paint, FillRule::Winding, transform, None);
+            }
+        }
         Annotation::Freehand {
             points,
             times_ms,

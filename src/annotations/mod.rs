@@ -1,5 +1,6 @@
 pub mod rough;
 pub mod shapes;
+pub mod text;
 
 use std::time::Instant;
 
@@ -33,10 +34,11 @@ pub enum ToolKind {
     Rect,
     Ellipse,
     Blur,
+    Text,
 }
 
 impl ToolKind {
-    pub const ALL: [ToolKind; 7] = [
+    pub const ALL: [ToolKind; 8] = [
         ToolKind::Select,
         ToolKind::Freehand,
         ToolKind::Arrow,
@@ -44,6 +46,7 @@ impl ToolKind {
         ToolKind::Rect,
         ToolKind::Ellipse,
         ToolKind::Blur,
+        ToolKind::Text,
     ];
 
     pub const fn label(self) -> &'static str {
@@ -55,6 +58,7 @@ impl ToolKind {
             ToolKind::Rect => "Rect",
             ToolKind::Ellipse => "Circle",
             ToolKind::Blur => "Blur",
+            ToolKind::Text => "Text",
         }
     }
 
@@ -67,6 +71,7 @@ impl ToolKind {
             ToolKind::Rect => "R",
             ToolKind::Ellipse => "O",
             ToolKind::Blur => "B",
+            ToolKind::Text => "T",
         }
     }
 
@@ -124,6 +129,11 @@ pub enum Annotation {
         style: Style,
         preview: Option<BlurPreview>,
     },
+    Text {
+        pos: Point,
+        content: String,
+        style: Style,
+    },
 }
 
 impl Annotation {
@@ -134,7 +144,8 @@ impl Annotation {
             | Annotation::Arrow { style, .. }
             | Annotation::Rect { style, .. }
             | Annotation::Ellipse { style, .. }
-            | Annotation::Blur { style, .. } => style,
+            | Annotation::Blur { style, .. }
+            | Annotation::Text { style, .. } => style,
         }
     }
 
@@ -144,6 +155,7 @@ impl Annotation {
             Annotation::Line { start, end, .. } | Annotation::Arrow { start, end, .. } => {
                 start.dist_sq(*end) >= 4.0
             }
+            Annotation::Text { content, .. } => !content.trim().is_empty(),
             Annotation::Blur { rect, .. } => rect.width >= 2.0 && rect.height >= 2.0,
             Annotation::Rect { rect, .. } | Annotation::Ellipse { rect, .. } => {
                 rect.width >= 2.0 || rect.height >= 2.0
@@ -192,7 +204,18 @@ impl AnnotationStore {
     }
 
     pub fn is_drawing(&self) -> bool {
-        self.draft.is_some()
+        self.draft.is_some() && !self.is_editing_text()
+    }
+
+    pub fn is_editing_text(&self) -> bool {
+        matches!(self.active(), Some(Annotation::Text { .. }))
+    }
+
+    pub fn active_text_mut(&mut self) -> Option<&mut String> {
+        match self.active_mut() {
+            Some(Annotation::Text { content, .. }) => Some(content),
+            _ => None,
+        }
     }
 
     pub fn can_undo(&self) -> bool {
@@ -241,6 +264,11 @@ impl AnnotationStore {
                 style,
                 preview: None,
             },
+            ToolKind::Text => Annotation::Text {
+                pos: start,
+                content: String::new(),
+                style,
+            },
         };
 
         self.draft = Some(Draft {
@@ -257,6 +285,7 @@ impl AnnotationStore {
         };
 
         match &mut draft.annotation {
+            Annotation::Text { .. } => {}
             Annotation::Freehand {
                 points, times_ms, ..
             } => {
@@ -303,6 +332,12 @@ impl AnnotationStore {
     pub fn set_active_stroke_width(&mut self, width: f32) {
         if let Some(draft) = self.draft.as_mut() {
             draft.annotation.style_mut().stroke_width = width;
+        }
+    }
+
+    pub fn set_active_color(&mut self, color: [u8; 4]) {
+        if let Some(draft) = self.draft.as_mut() {
+            draft.annotation.style_mut().color = color;
         }
     }
 

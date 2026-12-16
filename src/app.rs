@@ -35,6 +35,9 @@ pub enum AppEvent {
     AdjustStrokeWidth(f32),
     CycleStrokeWidth,
     ToggleSketchy,
+    TypeText(String),
+    DeleteText,
+    FinishText,
     Undo,
     Redo,
     ModifiersChanged(Modifiers),
@@ -83,6 +86,17 @@ impl AppState {
     }
 
     pub fn handle_event(&mut self, event: AppEvent) -> AppCommand {
+        if matches!(
+            event,
+            AppEvent::SelectTool(_)
+                | AppEvent::Undo
+                | AppEvent::Redo
+                | AppEvent::CopySelection
+                | AppEvent::SaveSelection
+        ) {
+            self.finish_text();
+        }
+
         match event {
             AppEvent::PointerDown {
                 monitor_idx,
@@ -102,6 +116,9 @@ impl AppState {
                     .desktop_bounds
                     .clamp_point(mon.local_to_global(local));
 
+                if action == PointerAction::UseTool && self.finish_text() {
+                    return AppCommand::None;
+                }
                 self.drag_button = Some(button);
 
                 if action == PointerAction::ResizeSelection {
@@ -191,6 +208,7 @@ impl AppState {
             }
             AppEvent::SetColor(color) => {
                 self.style.color = color;
+                self.annotations.set_active_color(color);
                 AppCommand::None
             }
             AppEvent::SetStrokeWidth(width) => {
@@ -217,6 +235,22 @@ impl AppState {
                 self.annotations.set_active_sketchy(self.style.sketchy);
                 AppCommand::None
             }
+            AppEvent::TypeText(typed) => {
+                if let Some(content) = self.annotations.active_text_mut() {
+                    content.push_str(&typed);
+                }
+                AppCommand::None
+            }
+            AppEvent::DeleteText => {
+                if let Some(content) = self.annotations.active_text_mut() {
+                    content.pop();
+                }
+                AppCommand::None
+            }
+            AppEvent::FinishText => {
+                self.finish_text();
+                AppCommand::None
+            }
             AppEvent::Undo => {
                 self.annotations.undo();
                 AppCommand::None
@@ -240,6 +274,19 @@ impl AppState {
             }),
             AppEvent::Cancel => AppCommand::Exit,
         }
+    }
+
+    /// Returns whether there was any text to keep.
+    fn finish_text(&mut self) -> bool {
+        if !self.annotations.is_editing_text() {
+            return false;
+        }
+        let has_content = self
+            .annotations
+            .active()
+            .is_some_and(Annotation::is_meaningful);
+        self.annotations.finish_draw(None, false);
+        has_content
     }
 
     fn refresh_blur_preview(&mut self) {

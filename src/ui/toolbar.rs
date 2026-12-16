@@ -5,7 +5,7 @@ use crate::annotations::{COLOR_PALETTE, ToolKind};
 use crate::app::{AppEvent, AppState};
 use crate::ui::icons::{IconKind, icon};
 
-pub const TOOLS_BAR_WIDTH: f32 = 541.0;
+pub const TOOLS_BAR_WIDTH: f32 = 577.0;
 pub const TOOLS_BAR_HEIGHT: f32 = 46.0;
 pub const STYLE_BAR_WIDTH: f32 = 40.0;
 pub const STYLE_BAR_HEIGHT: f32 = 296.0;
@@ -217,10 +217,10 @@ pub fn view_style_bar<'a, Message: Clone + 'a>(
         stroke_btn,
         tip_box(format!(
             "{}: {:.0}px (click or scroll)",
-            if state.active_tool == ToolKind::Blur {
-                "Blur strength"
-            } else {
-                "Stroke"
+            match state.active_tool {
+                ToolKind::Blur => "Blur strength",
+                ToolKind::Text => "Text size",
+                _ => "Stroke",
             },
             state.style.stroke_width
         )),

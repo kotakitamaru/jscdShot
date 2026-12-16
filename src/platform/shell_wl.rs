@@ -14,7 +14,7 @@ use iced_exwlshell::to_exwlshell_message;
 
 use crate::app::{AppCommand, AppEvent, AppState};
 use crate::platform::MonitorCapture;
-use crate::shortcuts::map_key_shortcut;
+use crate::shortcuts::{map_key_shortcut, map_text_key};
 use crate::ui;
 
 const NAMESPACE: &str = "jscdShot";
@@ -46,6 +46,7 @@ enum Message {
         key: Key,
         physical_key: Physical,
         modifiers: Modifiers,
+        text: Option<String>,
     },
     WindowClosed(window::Id),
 }
@@ -139,11 +140,13 @@ fn subscription(state: &ShellState) -> Subscription<Message> {
             key,
             physical_key,
             modifiers,
+            text,
             ..
         }) => Some(Message::KeyPressed {
             key,
             physical_key,
             modifiers,
+            text: text.map(|t| t.to_string()),
         }),
         Event::Keyboard(keyboard::Event::ModifiersChanged(mods)) => {
             Some(Message::App(AppEvent::ModifiersChanged(mods)))
@@ -217,8 +220,13 @@ fn update(state: &mut ShellState, message: Message) -> Task<Message> {
             key,
             physical_key,
             modifiers,
+            text,
         } => {
-            let app_event = map_key_shortcut(&key, physical_key, modifiers);
+            let app_event = if state.app.annotations.is_editing_text() {
+                map_text_key(&key, physical_key, modifiers, text.as_deref())
+            } else {
+                map_key_shortcut(&key, physical_key, modifiers)
+            };
             if let Some(ev) = app_event
                 && state.app.handle_event(ev) == AppCommand::Exit
             {
