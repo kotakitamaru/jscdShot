@@ -9,7 +9,7 @@
 - [x] Toolbar redesign
 - [x] App icon
 
-## Next release
+## v0.3.2
 
 - [x] Shadows
 - [x] Faster startup
