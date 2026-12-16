@@ -1,3 +1,6 @@
+use iced::keyboard::Modifiers;
+use iced::mouse;
+
 use crate::annotations::{
     AnnotationStore, MAX_STROKE_WIDTH, MIN_STROKE_WIDTH, Style, ToolKind,
 };
@@ -5,12 +8,21 @@ use crate::export;
 use crate::geometry::{Point, Rect};
 use crate::platform::{self, MonitorCapture};
 use crate::selection::{Selection, SelectionHit};
+use crate::shortcuts::{PointerAction, map_pointer_shortcut};
 
 #[derive(Debug, Clone)]
 pub enum AppEvent {
-    PointerDown { monitor_idx: usize, local: Point },
+    PointerDown {
+        monitor_idx: usize,
+        local: Point,
+        button: mouse::Button,
+    },
     PointerMoved { monitor_idx: usize, local: Point },
-    PointerUp { monitor_idx: usize, local: Option<Point> },
+    PointerUp {
+        monitor_idx: usize,
+        local: Option<Point>,
+        button: mouse::Button,
+    },
     SelectTool(ToolKind),
     SetColor([u8; 4]),
     SetStrokeWidth(f32),
@@ -19,7 +31,7 @@ pub enum AppEvent {
     ToggleSketchy,
     Undo,
     Redo,
-    ModifiersChanged { shift: bool },
+    ModifiersChanged(Modifiers),
     CopySelection,
     Cancel,
 }
@@ -37,7 +49,8 @@ pub struct AppState {
     pub active_tool: ToolKind,
     pub style: Style,
     pub annotations: AnnotationStore,
-    pub shift_held: bool,
+    pub modifiers: Modifiers,
+    drag_button: Option<mouse::Button>,
 }
 
 impl AppState {
@@ -51,7 +64,8 @@ impl AppState {
             active_tool: ToolKind::Select,
             style: Style::default(),
             annotations: AnnotationStore::default(),
-            shift_held: false,
+            modifiers: Modifiers::default(),
+            drag_button: None,
         }
     }
 
@@ -61,7 +75,17 @@ impl AppState {
 
     pub fn handle_event(&mut self, event: AppEvent) -> AppCommand {
         match event {
-            AppEvent::PointerDown { monitor_idx, local } => {
+            AppEvent::PointerDown {
+                monitor_idx,
+                local,
+                button,
+            } => {
+                let Some(action) = map_pointer_shortcut(button, self.modifiers) else {
+                    return AppCommand::None;
+                };
+                if self.is_pointer_active() {
+                    return AppCommand::None;
+                }
                 let Some(mon) = self.monitors.get(monitor_idx) else {
                     return AppCommand::None;
                 };
@@ -69,9 +93,19 @@ impl AppState {
                     .desktop_bounds
                     .clamp_point(mon.local_to_global(local));
 
+                self.drag_button = Some(button);
+
+                if action == PointerAction::ResizeSelection {
+                    self.selection.begin_resize(global, &self.desktop_bounds);
+                    return AppCommand::None;
+                }
                 if self.selection.rect().is_none() {
                     self.selection
                         .begin_drag(global, true, &self.desktop_bounds);
+                    return AppCommand::None;
+                }
+                if action == PointerAction::MoveSelection {
+                    self.selection.begin_move(global, &self.desktop_bounds);
                     return AppCommand::None;
                 }
 
@@ -105,11 +139,19 @@ impl AppState {
                 if self.selection.is_dragging() {
                     self.selection.update_drag(global, &self.desktop_bounds);
                 } else if self.annotations.is_drawing() {
-                    self.annotations.update_draw(global, self.shift_held);
+                    self.annotations.update_draw(global, self.modifiers.shift());
                 }
                 AppCommand::None
             }
-            AppEvent::PointerUp { monitor_idx, local } => {
+            AppEvent::PointerUp {
+                monitor_idx,
+                local,
+                button,
+            } => {
+                if self.drag_button != Some(button) {
+                    return AppCommand::None;
+                }
+                self.drag_button = None;
                 let global = local.and_then(|p| {
                     self.monitors.get(monitor_idx).map(|mon| {
                         self.desktop_bounds
@@ -120,7 +162,7 @@ impl AppState {
                 if self.selection.is_dragging() {
                     self.selection.finish_drag(global, &self.desktop_bounds);
                 } else if self.annotations.is_drawing() {
-                    self.annotations.finish_draw(global, self.shift_held);
+                    self.annotations.finish_draw(global, self.modifiers.shift());
                 }
                 AppCommand::None
             }
@@ -162,8 +204,8 @@ impl AppState {
                 self.annotations.redo();
                 AppCommand::None
             }
-            AppEvent::ModifiersChanged { shift } => {
-                self.shift_held = shift;
+            AppEvent::ModifiersChanged(modifiers) => {
+                self.modifiers = modifiers;
                 AppCommand::None
             }
             AppEvent::CopySelection => {

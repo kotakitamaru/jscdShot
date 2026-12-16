@@ -146,9 +146,7 @@ fn subscription(state: &ShellState) -> Subscription<Message> {
             modifiers,
         }),
         Event::Keyboard(keyboard::Event::ModifiersChanged(mods)) => {
-            Some(Message::App(AppEvent::ModifiersChanged {
-                shift: mods.shift(),
-            }))
+            Some(Message::App(AppEvent::ModifiersChanged(mods)))
         }
         Event::Window(window::Event::Closed) => Some(Message::WindowClosed(window_id)),
         _ => None,

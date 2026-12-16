@@ -1,4 +1,5 @@
 use iced::widget::canvas::{self, LineCap, LineJoin, Path, Stroke};
+use iced::keyboard::Modifiers;
 use iced::{Color, Event, Rectangle, Renderer, Theme, mouse};
 
 use crate::annotations::rough::{self, RoughStroke};
@@ -20,6 +21,7 @@ pub struct OverlayCanvas<'a, Message> {
     pub annotations: &'a AnnotationStore,
     pub active_tool: ToolKind,
     pub pointer_active: bool,
+    pub modifiers: Modifiers,
     pub show_badge: bool,
     pub map_event: fn(AppEvent) -> Message,
 }
@@ -35,12 +37,15 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
         cursor: mouse::Cursor,
     ) -> Option<canvas::Action<Message>> {
         match event {
-            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
+            Event::Mouse(mouse::Event::ButtonPressed(
+                button @ (mouse::Button::Left | mouse::Button::Right),
+            )) => {
                 let pos = cursor.position()?;
                 Some(
                     canvas::Action::publish((self.map_event)(AppEvent::PointerDown {
                         monitor_idx: self.monitor_idx,
                         local: Point::new(pos.x, pos.y),
+                        button: *button,
                     }))
                     .and_capture(),
                 )
@@ -53,14 +58,16 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
                     },
                 )))
             }
-            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
-                if self.pointer_active =>
+            Event::Mouse(mouse::Event::ButtonReleased(
+                button @ (mouse::Button::Left | mouse::Button::Right),
+            )) if self.pointer_active =>
             {
                 let local = cursor.position().map(|pos| Point::new(pos.x, pos.y));
                 Some(
                     canvas::Action::publish((self.map_event)(AppEvent::PointerUp {
                         monitor_idx: self.monitor_idx,
                         local,
+                        button: *button,
                     }))
                     .and_capture(),
                 )
@@ -220,6 +227,12 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
     ) -> mouse::Interaction {
         if self.selection.is_moving() {
             return mouse::Interaction::Grabbing;
+        }
+        if let Some(handle) = self.selection.resizing_handle() {
+            return handle_cursor(handle);
+        }
+        if self.modifiers.alt() && self.selection.rect().is_some() && !self.pointer_active {
+            return mouse::Interaction::Grab;
         }
         let Some(pos) = cursor.position() else {
             return mouse::Interaction::Crosshair;

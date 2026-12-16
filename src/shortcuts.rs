@@ -1,8 +1,25 @@
 use iced::keyboard::key::{Code, Named, Physical};
 use iced::keyboard::{Key, Modifiers};
+use iced::mouse;
 
 use crate::annotations::ToolKind;
 use crate::app::AppEvent;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PointerAction {
+    UseTool,
+    MoveSelection,
+    ResizeSelection,
+}
+
+pub fn map_pointer_shortcut(button: mouse::Button, modifiers: Modifiers) -> Option<PointerAction> {
+    match button {
+        mouse::Button::Left if modifiers.alt() => Some(PointerAction::MoveSelection),
+        mouse::Button::Left => Some(PointerAction::UseTool),
+        mouse::Button::Right if modifiers.alt() => Some(PointerAction::ResizeSelection),
+        _ => None,
+    }
+}
 
 pub fn map_key_shortcut(
     key: &Key,

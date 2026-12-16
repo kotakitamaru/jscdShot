@@ -14,7 +14,11 @@ pub enum SelectionHit {
 enum DragMode {
     Creating { anchor: Point },
     Moving { offset: Point, size: (f32, f32) },
-    Resizing { handle: ResizeHandle, start_rect: Rect },
+    Resizing {
+        handle: ResizeHandle,
+        start_rect: Rect,
+        grab: Point,
+    },
 }
 
 #[derive(Debug, Default)]
@@ -35,6 +39,13 @@ impl Selection {
 
     pub fn is_moving(&self) -> bool {
         matches!(self.drag, Some(DragMode::Moving { .. }))
+    }
+
+    pub fn resizing_handle(&self) -> Option<ResizeHandle> {
+        match self.drag {
+            Some(DragMode::Resizing { handle, .. }) => Some(handle),
+            _ => None,
+        }
     }
 
     pub fn hit_test(&self, global: Point) -> SelectionHit {
@@ -58,20 +69,15 @@ impl Selection {
         match self.hit_test(p) {
             SelectionHit::Handle(handle) => {
                 if let Some(start_rect) = self.rect {
-                    self.drag = Some(DragMode::Resizing { handle, start_rect });
-                    return true;
-                }
-            }
-            SelectionHit::Inside if allow_move => {
-                if let Some(rect) = self.rect {
-                    let offset = Point::new(p.x - rect.x, p.y - rect.y);
-                    self.drag = Some(DragMode::Moving {
-                        offset,
-                        size: (rect.width, rect.height),
+                    self.drag = Some(DragMode::Resizing {
+                        handle,
+                        start_rect,
+                        grab: Point::default(),
                     });
                     return true;
                 }
             }
+            SelectionHit::Inside if allow_move => return self.begin_move(p, bounds),
             SelectionHit::Outside if self.rect.is_none() => {
                 self.drag = Some(DragMode::Creating { anchor: p });
                 self.rect = Some(Rect::from_points(p, p));
@@ -81,6 +87,35 @@ impl Selection {
         }
 
         false
+    }
+
+    pub fn begin_move(&mut self, global: Point, bounds: &Rect) -> bool {
+        let Some(rect) = self.rect else {
+            return false;
+        };
+        let p = bounds.clamp_point(global);
+        self.last_pointer = Some(p);
+        self.drag = Some(DragMode::Moving {
+            offset: Point::new(p.x - rect.x, p.y - rect.y),
+            size: (rect.width, rect.height),
+        });
+        true
+    }
+
+    pub fn begin_resize(&mut self, global: Point, bounds: &Rect) -> bool {
+        let Some(rect) = self.rect else {
+            return false;
+        };
+        let p = bounds.clamp_point(global);
+        let handle = rect.nearest_handle(p);
+        let edge = rect.handle_position(handle);
+        self.last_pointer = Some(p);
+        self.drag = Some(DragMode::Resizing {
+            handle,
+            start_rect: rect,
+            grab: Point::new(p.x - edge.x, p.y - edge.y),
+        });
+        true
     }
 
     pub fn update_drag(&mut self, global: Point, bounds: &Rect) {
@@ -128,8 +163,13 @@ impl Selection {
                 let candidate = Rect::new(p.x - offset.x, p.y - offset.y, w, h);
                 self.rect = Some(candidate.clamp_inside(bounds));
             }
-            DragMode::Resizing { handle, start_rect } => {
-                self.rect = Some(resize_rect(start_rect, handle, p));
+            DragMode::Resizing {
+                handle,
+                start_rect,
+                grab,
+            } => {
+                let edge = bounds.clamp_point(Point::new(p.x - grab.x, p.y - grab.y));
+                self.rect = Some(resize_rect(start_rect, handle, edge));
             }
         }
     }

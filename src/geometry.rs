@@ -156,6 +156,25 @@ impl Rect {
         }
     }
 
+    /// Splits the rect into thirds, like window managers do for modifier-drag resizing.
+    pub fn nearest_handle(&self, p: Point) -> ResizeHandle {
+        let left = p.x < self.x + self.width / 3.0;
+        let right = p.x >= self.x + self.width * 2.0 / 3.0;
+        let top = p.y < self.y + self.height / 3.0;
+        let bottom = p.y >= self.y + self.height * 2.0 / 3.0;
+
+        match (left, right, top, bottom) {
+            (true, _, true, _) => ResizeHandle::NorthWest,
+            (true, _, _, true) => ResizeHandle::SouthWest,
+            (true, ..) => ResizeHandle::West,
+            (_, true, true, _) => ResizeHandle::NorthEast,
+            (_, true, _, true) => ResizeHandle::SouthEast,
+            (_, true, ..) => ResizeHandle::East,
+            _ if p.y < self.center_y() => ResizeHandle::North,
+            _ => ResizeHandle::South,
+        }
+    }
+
     pub fn hit_test_handle(&self, p: Point, radius: f32) -> Option<ResizeHandle> {
         let r2 = radius * radius;
         let mut best: Option<(ResizeHandle, f32)> = None;

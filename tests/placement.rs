@@ -1,3 +1,4 @@
+use iced::mouse::Button;
 use image::RgbaImage;
 use jscd_shot::app::{AppEvent, AppState};
 use jscd_shot::geometry::{Point, Rect};
@@ -17,6 +18,7 @@ fn select(state: &mut AppState, start: Point, end: Point) {
     state.handle_event(AppEvent::PointerDown {
         monitor_idx: 0,
         local: start,
+        button: Button::Left,
     });
     state.handle_event(AppEvent::PointerMoved {
         monitor_idx: 0,
@@ -25,6 +27,7 @@ fn select(state: &mut AppState, start: Point, end: Point) {
     state.handle_event(AppEvent::PointerUp {
         monitor_idx: 0,
         local: Some(end),
+        button: Button::Left,
     });
 }
 
@@ -73,6 +76,7 @@ fn drawing_tool_can_start_outside_selection_box() {
     state.handle_event(AppEvent::PointerDown {
         monitor_idx: 0,
         local: Point::new(100.0, 100.0),
+        button: Button::Left,
     });
     state.handle_event(AppEvent::PointerMoved {
         monitor_idx: 0,
@@ -81,6 +85,7 @@ fn drawing_tool_can_start_outside_selection_box() {
     state.handle_event(AppEvent::PointerUp {
         monitor_idx: 0,
         local: Some(Point::new(500.0, 300.0)),
+        button: Button::Left,
     });
 
     assert_eq!(state.annotations.committed().len(), 1);

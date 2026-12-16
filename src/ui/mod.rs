@@ -33,6 +33,7 @@ pub fn view_monitor<'a, Message: Clone + 'a>(
         annotations: &state.annotations,
         active_tool: state.active_tool,
         pointer_active: state.is_pointer_active(),
+        modifiers: state.modifiers,
         show_badge,
         map_event,
     })
