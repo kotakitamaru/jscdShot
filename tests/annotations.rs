@@ -158,8 +158,35 @@ fn stroke_width_clamps_within_bounds() {
     let mut state = AppState::new(vec![]);
     state.handle_event(AppEvent::AdjustStrokeWidth(200.0));
     assert_eq!(state.style.stroke_width, MAX_STROKE_WIDTH);
-    assert!(MAX_STROKE_WIDTH >= 72.0);
+    assert!(state.style.stroke_width >= 72.0);
 
     state.handle_event(AppEvent::AdjustStrokeWidth(-500.0));
     assert_eq!(state.style.stroke_width, MIN_STROKE_WIDTH);
+}
+
+#[test]
+fn fast_freehand_start_is_not_wide_after_initial_click_delay() {
+    let mut pts = vec![Point::new(0.0, 50.0)];
+    let mut ts = vec![0.0];
+    for i in 1..=25 {
+        pts.push(Point::new(i as f32 * 12.0, 50.0));
+        ts.push(150.0 + (i - 1) as f32 * 8.0);
+    }
+
+    let outline = freehand::ink_outline(&pts, &ts, 10.0).unwrap();
+    let span_in_x = |min_x: f32, max_x: f32| {
+        let ys = outline.iter().filter_map(|segment| match segment {
+            PathSegment::Quad(_, to) if to.x >= min_x && to.x <= max_x => Some(to.y),
+            _ => None,
+        });
+        let (min, max) = ys.fold((f32::INFINITY, f32::NEG_INFINITY), |(min, max), y| {
+            (min.min(y), max.max(y))
+        });
+        max - min
+    };
+
+    let start_h = span_in_x(-20.0, 40.0);
+    let mid_h = span_in_x(100.0, 220.0);
+    assert!(start_h < 5.0, "start={start_h} mid={mid_h}");
+    assert!((start_h - mid_h).abs() < 1.0, "start={start_h} mid={mid_h}");
 }

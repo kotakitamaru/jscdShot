@@ -39,8 +39,10 @@ pub fn ink_outline(points: &[Point], times_ms: &[f32], stroke_width: f32) -> Opt
 
 /// Makes every point lag behind the pointer, which evens out hand jitter.
 fn streamline(points: &[Point], times_ms: &[f32]) -> Option<Vec<StrokePoint>> {
+    let mut prev_raw = *points.first()?;
+    let mut raw_distance = 0.0;
     let mut stroke = vec![StrokePoint {
-        point: *points.first()?,
+        point: prev_raw,
         back: Point::default(),
         distance: 0.0,
         time_ms: *times_ms.first()?,
@@ -52,19 +54,20 @@ fn streamline(points: &[Point], times_ms: &[f32]) -> Option<Vec<StrokePoint>> {
         let dx = prev.point.x - point.x;
         let dy = prev.point.y - point.y;
         let step = (dx * dx + dy * dy).sqrt();
+        raw_distance += (raw.x - prev_raw.x).hypot(raw.y - prev_raw.y);
+        prev_raw = raw;
         if step < 1e-3 {
             continue;
         }
-        let distance = prev.distance + step;
         stroke.push(StrokePoint {
             point,
             back: Point::new(dx / step, dy / step),
-            distance,
+            distance: raw_distance,
             time_ms,
         });
     }
 
-    if stroke.last()?.distance < 0.5 {
+    if stroke.len() < 2 || stroke.last()?.distance < 0.5 {
         return None;
     }
     stroke[0].back = stroke[1].back;
@@ -73,22 +76,46 @@ fn streamline(points: &[Point], times_ms: &[f32]) -> Option<Vec<StrokePoint>> {
 
 /// 1.0 for slow movement down to 0.0 for fast, smoothed along the stroke.
 fn pressures(stroke: &[StrokePoint]) -> Vec<f32> {
+    if stroke.len() < 3 {
+        return vec![0.5; stroke.len()];
+    }
     let log_span = (MAX_SPEED / MIN_SPEED).ln();
-    let mut window_start = 0;
-    let mut pressures: Vec<f32> = Vec::with_capacity(stroke.len());
-    for (i, current) in stroke.iter().enumerate() {
+    let speed_to_pressure = |from: &StrokePoint, to: &StrokePoint| {
+        let elapsed_ms = (to.time_ms - from.time_ms).max(1.0);
+        let speed = (to.distance - from.distance).max(0.0) / (elapsed_ms * 0.001);
+        let slowdown = ((speed / MIN_SPEED).max(1.0).ln() / log_span).clamp(0.0, 1.0);
+        1.0 - slowdown
+    };
+
+    // Start measuring speed at index 1 so idle time between mouse-down and first motion
+    // does not inflate the beginning of a fast stroke.
+    let mut first_window_end = stroke[2..]
+        .iter()
+        .position(|p| p.time_ms - stroke[1].time_ms >= SPEED_WINDOW_MS)
+        .map_or(stroke.len() - 1, |offset| offset + 2);
+    if first_window_end > 2
+        && stroke[first_window_end].time_ms - stroke[1].time_ms > SPEED_WINDOW_MS * 1.5
+    {
+        first_window_end -= 1;
+    }
+    let initial = speed_to_pressure(&stroke[1], &stroke[first_window_end]);
+
+    let mut window_start = 1;
+    let mut pressures = Vec::with_capacity(stroke.len());
+    pressures.push(initial);
+    pressures.push(initial);
+    for (i, current) in stroke.iter().enumerate().skip(2) {
+        if i < first_window_end {
+            pressures.push(initial);
+            continue;
+        }
         while window_start + 1 < i
             && current.time_ms - stroke[window_start + 1].time_ms >= SPEED_WINDOW_MS
         {
             window_start += 1;
         }
-        let start = &stroke[window_start];
-        let elapsed_ms = (current.time_ms - start.time_ms).max(1.0);
-        let speed = (current.distance - start.distance).max(0.0) / (elapsed_ms * 0.001);
-        let slowdown = ((speed / MIN_SPEED).max(1.0).ln() / log_span).clamp(0.0, 1.0);
-        pressures.push(1.0 - slowdown);
+        pressures.push(speed_to_pressure(&stroke[window_start], current));
     }
-    pressures[0] = pressures[1];
 
     let blend = |from: f32, to: f32| from * PRESSURE_INERTIA + to * (1.0 - PRESSURE_INERTIA);
     for i in 1..pressures.len() {
