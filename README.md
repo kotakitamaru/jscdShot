@@ -7,7 +7,7 @@ A lightweight, Flameshot-inspired screenshot and quick-annotation tool written i
 1. Launch `jscdShot` (e.g., via a compositor keybind) — **all monitors freeze immediately**.
 2. Click and drag to select a capture region, including **across multiple monitors**.
 3. Adjust the selection freely (move or resize via 8 handles) while annotating with a compact **Split Dual-Pill** toolbar:
-   - **Tools**: Move, Freehand Pen, Arrow, Line, Rectangle, Circle/Ellipse, Blur (stroke width goes from pixelated to smooth)
+   - **Tools**: Move, Freehand Pen, Arrow, Line, Rectangle, Circle/Ellipse, Blur (stroke width sets its strength, from light pixelation to a heavy smooth blur)
    - **Styles**: 8 preset colors, adjustable stroke width (`1–32px`), Undo/Redo
    - **Excalidraw-style Hand-Drawn Mode (`S`, on by default)**: Toggle between clean vectors and sketchy double-pass shapes + velocity-sensitive calligraphic freehand ink
 4. Press **`Ctrl+C`** to composite the cropped, annotated PNG into the Wayland clipboard and exit immediately (a tiny background helper keeps the image pasteable until another app overwrites the clipboard).

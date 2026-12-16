@@ -218,7 +218,7 @@ pub fn view_style_bar<'a, Message: Clone + 'a>(
         tip_box(format!(
             "{}: {:.0}px (click or scroll)",
             if state.active_tool == ToolKind::Blur {
-                "Blur smoothness"
+                "Blur strength"
             } else {
                 "Stroke"
             },

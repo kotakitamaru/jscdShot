@@ -8,10 +8,10 @@ use crate::geometry::Rect;
 use crate::platform::MonitorCapture;
 
 const MIN_CELL_SIZE: f32 = 8.0;
-const MAX_CELL_SIZE: f32 = 14.0;
+const MAX_CELL_SIZE: f32 = 48.0;
 
-/// The covered area averaged into coarse cells. The output is built only from these cells, at any
-/// strength, so fine detail such as normal-sized text is lost.
+/// The covered area averaged into coarse cells. The output is built only from these cells, so
+/// anything smaller than a cell is lost.
 pub struct Mosaic {
     blocks: RgbaImage,
     smooth: RgbaImage,
@@ -19,12 +19,12 @@ pub struct Mosaic {
 }
 
 impl Mosaic {
-    /// `strength` is a stroke width: the thinnest gives hard pixels, the thickest a smooth blur.
+    /// `strength` is a stroke width: thin gives small hard pixels, thick a strong smooth blur.
     pub fn new(monitors: &[MonitorCapture], rect: Rect, strength: f32) -> Option<Self> {
         let (pixels, _) = composite_selection(monitors, rect).ok()?;
         let smoothness = ((strength - MIN_STROKE_WIDTH) / (MAX_STROKE_WIDTH - MIN_STROKE_WIDTH))
             .clamp(0.0, 1.0);
-        let cell = MIN_CELL_SIZE + (MAX_CELL_SIZE - MIN_CELL_SIZE) * smoothness;
+        let cell = MIN_CELL_SIZE * (MAX_CELL_SIZE / MIN_CELL_SIZE).powf(smoothness);
         let cols = (rect.width / cell).round().max(1.0) as u32;
         let rows = (rect.height / cell).round().max(1.0) as u32;
 

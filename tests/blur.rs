@@ -9,14 +9,14 @@ use jscd_shot::platform::MonitorCapture;
 const SCREEN: Rect = Rect::new(0.0, 0.0, 200.0, 200.0);
 const BLURRED: Rect = Rect::new(50.0, 50.0, 100.0, 100.0);
 
-fn striped_monitor() -> MonitorCapture {
+fn striped_monitor(stripe: u32) -> MonitorCapture {
     MonitorCapture {
         name: "DP-1".to_string(),
         logical_rect: SCREEN,
         physical_size: (200, 200),
         scale: 1.0,
         rgba: RgbaImage::from_fn(200, 200, |x, _| {
-            let v = if x % 2 == 0 { 0 } else { 255 };
+            let v = if x / stripe % 2 == 0 { 0 } else { 255 };
             Rgba([v, v, v, 255])
         }),
     }
@@ -33,15 +33,15 @@ fn blur(stroke_width: f32) -> Annotation {
     }
 }
 
-fn export(annotations: &[Annotation]) -> RgbaImage {
-    let png = export_selection_png(&[striped_monitor()], SCREEN, annotations).unwrap();
+fn export(stripe: u32, annotations: &[Annotation]) -> RgbaImage {
+    let png = export_selection_png(&[striped_monitor(stripe)], SCREEN, annotations).unwrap();
     image::load_from_memory(&png).unwrap().into_rgba8()
 }
 
 #[test]
 fn blur_hides_detail_at_every_strength_and_only_inside_its_rect() {
     for width in [MIN_STROKE_WIDTH, 16.0, MAX_STROKE_WIDTH] {
-        let img = export(&[blur(width)]);
+        let img = export(1, &[blur(width)]);
         for x in 50..150 {
             let value = img.get_pixel(x, 100)[0];
             assert!((90..=165).contains(&value), "width {width}, x {x}: {value}");
@@ -50,6 +50,17 @@ fn blur_hides_detail_at_every_strength_and_only_inside_its_rect() {
         assert_eq!(img.get_pixel(49, 100)[0], 255);
         assert_eq!(img.get_pixel(150, 100)[0], 0);
     }
+}
+
+#[test]
+fn thicker_blur_hides_larger_detail() {
+    let contrast = |width| {
+        let img = export(10, &[blur(width)]);
+        let row = (50..150).map(|x| img.get_pixel(x, 100)[0]);
+        row.clone().max().unwrap() - row.min().unwrap()
+    };
+    assert!(contrast(MIN_STROKE_WIDTH) > 150);
+    assert!(contrast(MAX_STROKE_WIDTH) < 60);
 }
 
 #[test]
@@ -64,13 +75,13 @@ fn other_annotations_stay_sharp_above_later_blur() {
             seed: 1,
         },
     };
-    let img = export(&[line, blur(16.0)]);
+    let img = export(1, &[line, blur(16.0)]);
     assert_eq!(img.get_pixel(100, 100).0, [255, 0, 0, 255]);
 }
 
 #[test]
 fn drawing_with_blur_tool_commits_rect_with_preview() {
-    let mut state = AppState::new(vec![striped_monitor()]);
+    let mut state = AppState::new(vec![striped_monitor(1)]);
     let mut drag = |from: Point, to: Point, tool: ToolKind| {
         state.handle_event(AppEvent::SelectTool(tool));
         state.handle_event(AppEvent::PointerDown {
