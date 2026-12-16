@@ -7,8 +7,8 @@ use crate::export::composite_selection;
 use crate::geometry::Rect;
 use crate::platform::MonitorCapture;
 
-const MIN_CELL_SIZE: f32 = 12.0;
-const MAX_CELL_SIZE: f32 = 24.0;
+const MIN_CELL_SIZE: f32 = 8.0;
+const MAX_CELL_SIZE: f32 = 14.0;
 
 /// The covered area averaged into coarse cells. The output is built only from these cells, at any
 /// strength, so fine detail such as normal-sized text is lost.
