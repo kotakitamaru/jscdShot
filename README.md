@@ -114,7 +114,7 @@ All shortcuts match physical key positions, so they work identically on non-Lati
 | `S` | Toggle Excalidraw hand-drawn style |
 | `Shift` *(hold)* | Snap Line/Arrow to 45°, Rect/Circle to square/circle |
 | `Alt` + left-drag | Move the selection with any tool active |
-| `Alt` + right-drag | Resize the selection from the nearest corner |
+| `Alt` + right-drag | Resize the selection from the nearest side or corner |
 | `Scroll Wheel` | Adjust stroke width (including while actively drawing) |
 
 ## Documentation & License

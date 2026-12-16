@@ -107,7 +107,7 @@ impl Selection {
             return false;
         };
         let p = bounds.clamp_point(global);
-        let handle = rect.nearest_corner(p);
+        let handle = rect.nearest_handle(p);
         let edge = rect.handle_position(handle);
         self.last_pointer = Some(p);
         self.drag = Some(DragMode::Resizing {

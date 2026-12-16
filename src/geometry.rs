@@ -156,12 +156,24 @@ impl Rect {
         }
     }
 
-    pub fn nearest_corner(&self, p: Point) -> ResizeHandle {
-        match (p.x < self.center_x(), p.y < self.center_y()) {
-            (true, true) => ResizeHandle::NorthWest,
-            (false, true) => ResizeHandle::NorthEast,
-            (true, false) => ResizeHandle::SouthWest,
-            (false, false) => ResizeHandle::SouthEast,
+    /// Splits the rect into a 3x3 grid: outer cells pick their side or corner, the center cell
+    /// picks the nearest corner.
+    pub fn nearest_handle(&self, p: Point) -> ResizeHandle {
+        let u = (p.x - self.x) / self.width;
+        let v = (p.y - self.y) / self.height;
+        let middle = 1.0 / 3.0..2.0 / 3.0;
+
+        match (middle.contains(&u), middle.contains(&v)) {
+            (true, false) if v < 0.5 => ResizeHandle::North,
+            (true, false) => ResizeHandle::South,
+            (false, true) if u < 0.5 => ResizeHandle::West,
+            (false, true) => ResizeHandle::East,
+            _ => match (u < 0.5, v < 0.5) {
+                (true, true) => ResizeHandle::NorthWest,
+                (false, true) => ResizeHandle::NorthEast,
+                (true, false) => ResizeHandle::SouthWest,
+                (false, false) => ResizeHandle::SouthEast,
+            },
         }
     }
 
