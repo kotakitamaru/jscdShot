@@ -1,66 +1,68 @@
 #!/usr/bin/env sh
+# Installs the latest release, or a local build when run as `./install.sh --local`.
 set -eu
 
 REPO="kotakitamaru/jscdShot"
-BIN_NAME="jscdShot"
+NAME="jscdShot"
 INSTALL_DIR="${INSTALL_DIR:-$HOME/.local/bin}"
+DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}"
+APPS_DIR="${DATA_DIR}/applications"
+ICONS_DIR="${DATA_DIR}/icons/hicolor/scalable/apps"
 
-OS="$(uname -s)"
-ARCH="$(uname -m)"
-
-if [ "$OS" != "Linux" ]; then
-    echo "No prebuilt ${BIN_NAME} binary for ${OS} (${ARCH})." >&2
+fail() {
+    echo "$1" >&2
     echo "See https://github.com/${REPO}#build-from-source to build from source." >&2
     exit 1
+}
+
+if [ "${1:-}" = "--local" ]; then
+    ROOT="$(cd "$(dirname "$0")" && pwd)"
+    BINARY="${ROOT}/target/release/${NAME}"
+    ICON="${ROOT}/assets/${NAME}.svg"
+    [ -f "$BINARY" ] || fail "No local build found. Run: cargo build --release --locked"
+else
+    PLATFORM="$(uname -s)-$(uname -m)"
+    case "$PLATFORM" in
+        Linux-x86_64|Linux-amd64) ASSET="${NAME}-linux-x86_64.tar.gz" ;;
+        *) fail "No prebuilt ${NAME} binary for ${PLATFORM}." ;;
+    esac
+
+    TMP_DIR="$(mktemp -d)"
+    trap 'rm -rf "$TMP_DIR"' EXIT
+
+    URL="https://github.com/${REPO}/releases/latest/download/${ASSET}"
+    echo "Downloading ${URL}"
+    curl -fsSL "$URL" -o "${TMP_DIR}/${ASSET}" || fail "Failed to download the prebuilt release."
+    tar -xzf "${TMP_DIR}/${ASSET}" -C "$TMP_DIR"
+    BINARY="${TMP_DIR}/${NAME}"
+    ICON="${TMP_DIR}/${NAME}.svg"
 fi
 
-case "$ARCH" in
-    x86_64|amd64) ASSET="${BIN_NAME}-linux-x86_64.tar.gz" ;;
-    *)
-        echo "No prebuilt ${BIN_NAME} binary for Linux (${ARCH})." >&2
-        echo "See https://github.com/${REPO}#build-from-source to build from source." >&2
-        exit 1
-        ;;
-esac
+install -Dm755 "$BINARY" "${INSTALL_DIR}/${NAME}"
+echo "Installed ${INSTALL_DIR}/${NAME}"
 
-TMP_DIR="$(mktemp -d)"
-trap 'rm -rf "$TMP_DIR"' EXIT
-
-URL="https://github.com/${REPO}/releases/latest/download/${ASSET}"
-echo "Downloading ${BIN_NAME} (${ARCH})..."
-if ! curl -fsSL "$URL" -o "${TMP_DIR}/${ASSET}"; then
-    echo "Failed to download prebuilt release (${URL})." >&2
-    echo "Check https://github.com/${REPO}/releases or build from source:" >&2
-    echo "  https://github.com/${REPO}#build-from-source" >&2
-    exit 1
+# Releases up to v0.2.0 do not include the icon.
+if [ -f "$ICON" ]; then
+    install -Dm644 "$ICON" "${ICONS_DIR}/${NAME}.svg"
+    echo "Installed ${ICONS_DIR}/${NAME}.svg"
 fi
 
-mkdir -p "$INSTALL_DIR"
-tar -xzf "${TMP_DIR}/${ASSET}" -C "$TMP_DIR"
-install -m 755 "${TMP_DIR}/${BIN_NAME}" "${INSTALL_DIR}/${BIN_NAME}"
-
-echo "Installed ${BIN_NAME} to ${INSTALL_DIR}/${BIN_NAME}"
-
-# Older Plasma 6 versions (6.4 and earlier at least) only grant screenshot access to binaries whose desktop file requests it.
-APPS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+# Plasma 6.4 and older only grant screenshot access to binaries whose desktop file requests it.
 mkdir -p "$APPS_DIR"
-cat > "${APPS_DIR}/${BIN_NAME}.desktop" <<EOF
+cat > "${APPS_DIR}/${NAME}.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=${BIN_NAME}
+Name=${NAME}
 Comment=Screenshot and annotation tool
-Exec=$(cd "$INSTALL_DIR" && pwd -P)/${BIN_NAME}
-Icon=applets-screenshooter
+Exec=$(cd "$INSTALL_DIR" && pwd -P)/${NAME}
+Icon=${NAME}
 Categories=Utility;
 StartupNotify=false
 X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2
 EOF
-echo "Installed desktop entry to ${APPS_DIR}/${BIN_NAME}.desktop"
+echo "Installed ${APPS_DIR}/${NAME}.desktop"
 
 case ":${PATH}:" in
     *":${INSTALL_DIR}:"*) ;;
-    *)
-        echo "Note: ${INSTALL_DIR} is not in your PATH. Add:"
-        echo "  export PATH=\"${INSTALL_DIR}:\$PATH\""
-        ;;
+    *) echo "Note: ${INSTALL_DIR} is not in your PATH. Add: export PATH=\"${INSTALL_DIR}:\$PATH\"" ;;
 esac

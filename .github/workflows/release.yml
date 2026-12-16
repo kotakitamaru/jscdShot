@@ -35,7 +35,7 @@ jobs:
       - name: Package release archive
         run: |
           strip target/release/jscdShot
-          tar -C target/release -czf jscdShot-linux-x86_64.tar.gz jscdShot
+          tar -czf jscdShot-linux-x86_64.tar.gz -C target/release jscdShot -C "$PWD/assets" jscdShot.svg
           sha256sum jscdShot-linux-x86_64.tar.gz > jscdShot-linux-x86_64.tar.gz.sha256
 
       - name: Publish GitHub Release

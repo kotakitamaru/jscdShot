@@ -54,7 +54,7 @@ A lightweight, Flameshot-inspired screenshot and quick-annotation tool written i
 curl -fsSL https://raw.githubusercontent.com/kotakitamaru/jscdShot/main/install.sh | sh
 ```
 
-Downloads the latest prebuilt `x86_64` Linux binary into `~/.local/bin/jscdShot` (no Rust toolchain required) and adds a `jscdShot.desktop` entry. On unsupported architectures it exits cleanly and points you to the source build steps below. Set `INSTALL_DIR=/path/to/bin` to customize the destination.
+Downloads the latest prebuilt `x86_64` Linux binary into `~/.local/bin/jscdShot` (no Rust toolchain required) and adds the app icon and a `jscdShot.desktop` entry. On unsupported architectures it exits cleanly and points you to the source build steps below. Set `INSTALL_DIR=/path/to/bin` to customize the destination.
 
 ### Build from Source
 
@@ -62,10 +62,8 @@ Downloads the latest prebuilt `x86_64` Linux binary into `~/.local/bin/jscdShot`
 git clone https://github.com/kotakitamaru/jscdShot.git
 cd jscdShot
 cargo build --release --locked
-install -Dm755 target/release/jscdShot ~/.local/bin/jscdShot
+./install.sh --local
 ```
-
-On KDE Plasma, also add the desktop entry from [KDE Plasma Setup](#kde-plasma-setup).
 
 ## Hyprland Setup
 
@@ -81,24 +79,7 @@ bind = , Print, exec, ~/.local/bin/jscdShot
 
 ## KDE Plasma Setup
 
-`install.sh` creates the desktop entry for you. If you built from source, add it manually. Older Plasma 6 versions deny screenshot access without it:
-
-```sh
-mkdir -p ~/.local/share/applications
-cat > ~/.local/share/applications/jscdShot.desktop <<EOF
-[Desktop Entry]
-Type=Application
-Name=jscdShot
-Comment=Screenshot and annotation tool
-Exec=$HOME/.local/bin/jscdShot
-Icon=applets-screenshooter
-Categories=Utility;
-StartupNotify=false
-X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2
-EOF
-```
-
-`Exec` must be the absolute path of the installed binary.
+`install.sh` adds the desktop entry for you. Plasma 6.4 and older deny screenshot access without it.
 
 To bind a key, open **System Settings → Keyboard → Shortcuts**, add jscdShot as an application, and assign a shortcut. `Print` belongs to Spectacle by default, so reassign it there first if you want to use it.
 

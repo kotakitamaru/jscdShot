@@ -10,7 +10,7 @@ use zbus::zvariant::Value;
 
 pub const NOTIFY_SAVED_FLAG: &str = "--notify-saved";
 
-const APP_ICON: &str = "applets-screenshooter";
+const APP_ICON: &str = "jscdShot";
 const CLICK_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 
 /// Best effort: the screenshot is already saved, so notification problems are not an error.
