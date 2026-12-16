@@ -8,7 +8,7 @@ use iced::{ContentFit, Element, Length};
 use crate::app::{AppEvent, AppState};
 use crate::ui::canvas::{BlurCanvas, OverlayCanvas};
 use crate::ui::toolbar::{
-    STYLE_BAR_HEIGHT, STYLE_BAR_WIDTH, TOOLS_BAR_HEIGHT, TOOLS_BAR_WIDTH, view_style_bar,
+    STYLE_BAR_WIDTH, TOOLS_BAR_HEIGHT, TOOLS_BAR_WIDTH, style_bar_height, view_style_bar,
     view_tools_bar,
 };
 
@@ -62,7 +62,8 @@ pub fn view_monitor<'a, Message: Clone + 'a>(
         layers.push(positioned.into());
     }
 
-    if let Some((sb_mon, pos)) = state.style_bar_placement(STYLE_BAR_WIDTH, STYLE_BAR_HEIGHT)
+    if let Some(bar_h) = style_bar_height(state.active_tool)
+        && let Some((sb_mon, pos)) = state.style_bar_placement(STYLE_BAR_WIDTH, bar_h)
         && sb_mon == monitor_idx
     {
         let bar = view_style_bar(state, map_event);

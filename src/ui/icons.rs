@@ -41,7 +41,7 @@ impl<Message> canvas::Program<Message> for IconCanvas {
         let mut frame = canvas::Frame::new(renderer, bounds.size());
         let stroke = Stroke {
             style: canvas::Style::Solid(self.color),
-            width: 1.05,
+            width: 1.5,
             line_cap: LineCap::Round,
             line_join: LineJoin::Round,
             line_dash: canvas::LineDash::default(),
@@ -106,17 +106,38 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                 frame.stroke(&Path::circle(Point::new(10.0, 10.0), 7.4), stroke);
             }
             IconKind::Tool(ToolKind::Blur) => {
-                for row in 0..4 {
-                    for col in 0..4 {
-                        if (row + col) % 2 == 0 {
-                            frame.fill_rectangle(
-                                Point::new(3.0 + col as f32 * 3.5, 3.0 + row as f32 * 3.5),
-                                Size::new(3.5, 3.5),
-                                self.color,
-                            );
-                        }
-                    }
-                }
+                let drop = Path::new(|b| {
+                    b.move_to(Point::new(10.0, 2.4));
+                    b.bezier_curve_to(
+                        Point::new(13.2, 6.0),
+                        Point::new(15.4, 8.7),
+                        Point::new(15.4, 11.6),
+                    );
+                    b.bezier_curve_to(
+                        Point::new(15.4, 14.6),
+                        Point::new(13.0, 17.0),
+                        Point::new(10.0, 17.0),
+                    );
+                    b.bezier_curve_to(
+                        Point::new(7.0, 17.0),
+                        Point::new(4.6, 14.6),
+                        Point::new(4.6, 11.6),
+                    );
+                    b.bezier_curve_to(
+                        Point::new(4.6, 8.7),
+                        Point::new(6.8, 6.0),
+                        Point::new(10.0, 2.4),
+                    );
+                    b.close();
+
+                    b.move_to(Point::new(7.3, 11.8));
+                    b.bezier_curve_to(
+                        Point::new(7.3, 13.3),
+                        Point::new(8.5, 14.5),
+                        Point::new(10.0, 14.5),
+                    );
+                });
+                frame.stroke(&drop, stroke);
             }
             IconKind::Tool(ToolKind::Text) => {
                 let letter = Path::new(|b| {
