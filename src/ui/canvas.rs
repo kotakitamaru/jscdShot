@@ -3,6 +3,7 @@ use iced::keyboard::Modifiers;
 use iced::widget::image::FilterMethod;
 use iced::{Color, Event, Rectangle, Renderer, Theme, mouse};
 
+use crate::annotations::badge;
 use crate::annotations::rough::{self, RoughStroke};
 use crate::annotations::shapes;
 use crate::annotations::text::{self, PathSegment};
@@ -357,6 +358,23 @@ fn draw_rough_strokes(frame: &mut canvas::Frame, strokes: &[RoughStroke], mut st
     }
 }
 
+fn fill_outline(frame: &mut canvas::Frame, outline: &[PathSegment], color: [u8; 4]) {
+    let path = Path::new(|b| {
+        for segment in outline {
+            match *segment {
+                PathSegment::Move(p) => b.move_to(to_iced_point(p)),
+                PathSegment::Line(p) => b.line_to(to_iced_point(p)),
+                PathSegment::Quad(c, p) => b.quadratic_curve_to(to_iced_point(c), to_iced_point(p)),
+                PathSegment::Cubic(c1, c2, p) => {
+                    b.bezier_curve_to(to_iced_point(c1), to_iced_point(c2), to_iced_point(p))
+                }
+                PathSegment::Close => b.close(),
+            }
+        }
+    });
+    frame.fill(&path, to_iced_color(color));
+}
+
 fn draw_annotation(frame: &mut canvas::Frame, annotation: &Annotation) {
     match annotation {
         Annotation::Blur { .. } => {}
@@ -365,24 +383,18 @@ fn draw_annotation(frame: &mut canvas::Frame, annotation: &Annotation) {
             content,
             style,
         } => {
-            let path = Path::new(|b| {
-                for segment in text::outline(content, *pos, *style) {
-                    match segment {
-                        PathSegment::Move(p) => b.move_to(to_iced_point(p)),
-                        PathSegment::Line(p) => b.line_to(to_iced_point(p)),
-                        PathSegment::Quad(c, p) => {
-                            b.quadratic_curve_to(to_iced_point(c), to_iced_point(p))
-                        }
-                        PathSegment::Cubic(c1, c2, p) => b.bezier_curve_to(
-                            to_iced_point(c1),
-                            to_iced_point(c2),
-                            to_iced_point(p),
-                        ),
-                        PathSegment::Close => b.close(),
-                    }
-                }
-            });
-            frame.fill(&path, to_iced_color(style.color));
+            let outline = text::outline(content, *pos, *style);
+            fill_outline(frame, &outline, style.color);
+        }
+        Annotation::Number {
+            center,
+            value,
+            style,
+        } => {
+            let badge = badge::number_badge(*center, *value, *style);
+            fill_outline(frame, &badge.circle, style.color);
+            draw_rough_strokes(frame, &badge.ring, badge.ring_style);
+            fill_outline(frame, &badge.digits, badge.digit_color);
         }
         Annotation::Freehand {
             points,

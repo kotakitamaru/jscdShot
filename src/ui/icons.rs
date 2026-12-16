@@ -133,6 +133,15 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                 });
                 frame.stroke(&letter, stroke);
             }
+            IconKind::Tool(ToolKind::Number) => {
+                frame.stroke(&Path::circle(Point::new(10.0, 10.0), 7.4), stroke);
+                let one = Path::new(|b| {
+                    b.move_to(Point::new(8.2, 7.6));
+                    b.line_to(Point::new(10.4, 6.0));
+                    b.line_to(Point::new(10.4, 14.0));
+                });
+                frame.stroke(&one, stroke);
+            }
             IconKind::Undo => {
                 let path = Path::new(|b| {
                     b.move_to(Point::new(6.8, 4.2));

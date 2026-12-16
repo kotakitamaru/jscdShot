@@ -62,6 +62,7 @@ All tools draw inside the global logical coordinate space using the current `Sty
 | **Circle / Ellipse** | Click bounding-box corner, drag opposite corner. | Stroked ellipse inscribed in the dragged box. Holding `Shift` constrains to circle. |
 | **Blur** | Click corner, drag opposite corner. `Shift` constrains to square. | Stroke width sets the strength, from small hard pixels (thin, for normal text) to a heavy smooth blur (thick, for large headings). Always applied to the screenshot beneath all other annotations. |
 | **Text** | Click to place the cursor, then type. `Enter` adds a line, `Esc` or a click elsewhere finishes. Only `Ctrl` shortcuts stay active while typing. | Stroke width sets the size. Pangolin (handwriting) in hand-drawn mode, Fira Sans otherwise. |
+| **Number** | Click to place the next number; drag before releasing to adjust its position. Undo frees the last number. | Filled circle in the chosen color with a contrasting digit. Stroke width sets the size. |
 
 ### Shared Controls
 - **Color Palette**: Compact row of 6–8 high-contrast preset swatches (e.g., Red `#FF3B30`, Orange `#FF9500`, Yellow `#FFCC00`, Green `#34C759`, Cyan `#00C7BE`, Blue `#007AFF`, White `#FFFFFF`, Black `#1C1C1E`), with active swatch highlighted.
@@ -102,6 +103,7 @@ Because monitors can have different sizes and offsets (creating non-rectangular 
 | `O` | Circle / Ellipse tool |
 | `B` | Blur tool |
 | `T` | Text tool |
+| `N` | Numbered badge tool |
 | `Alt` + left-drag | Move the selection with any tool active |
 | `Alt` + right-drag | Resize the selection from the nearest side or corner |
 | `Scroll Wheel` *(optional)* | Adjust stroke width when a drawing tool is active |

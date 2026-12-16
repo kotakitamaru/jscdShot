@@ -1,3 +1,4 @@
+pub mod badge;
 pub mod rough;
 pub mod shapes;
 pub mod text;
@@ -35,10 +36,11 @@ pub enum ToolKind {
     Ellipse,
     Blur,
     Text,
+    Number,
 }
 
 impl ToolKind {
-    pub const ALL: [ToolKind; 8] = [
+    pub const ALL: [ToolKind; 9] = [
         ToolKind::Select,
         ToolKind::Freehand,
         ToolKind::Arrow,
@@ -47,6 +49,7 @@ impl ToolKind {
         ToolKind::Ellipse,
         ToolKind::Blur,
         ToolKind::Text,
+        ToolKind::Number,
     ];
 
     pub const fn label(self) -> &'static str {
@@ -59,6 +62,7 @@ impl ToolKind {
             ToolKind::Ellipse => "Circle",
             ToolKind::Blur => "Blur",
             ToolKind::Text => "Text",
+            ToolKind::Number => "Number",
         }
     }
 
@@ -72,6 +76,7 @@ impl ToolKind {
             ToolKind::Ellipse => "O",
             ToolKind::Blur => "B",
             ToolKind::Text => "T",
+            ToolKind::Number => "N",
         }
     }
 
@@ -134,6 +139,11 @@ pub enum Annotation {
         content: String,
         style: Style,
     },
+    Number {
+        center: Point,
+        value: u32,
+        style: Style,
+    },
 }
 
 impl Annotation {
@@ -145,7 +155,8 @@ impl Annotation {
             | Annotation::Rect { style, .. }
             | Annotation::Ellipse { style, .. }
             | Annotation::Blur { style, .. }
-            | Annotation::Text { style, .. } => style,
+            | Annotation::Text { style, .. }
+            | Annotation::Number { style, .. } => style,
         }
     }
 
@@ -155,6 +166,7 @@ impl Annotation {
             Annotation::Line { start, end, .. } | Annotation::Arrow { start, end, .. } => {
                 start.dist_sq(*end) >= 4.0
             }
+            Annotation::Number { .. } => true,
             Annotation::Text { content, .. } => !content.trim().is_empty(),
             Annotation::Blur { rect, .. } => rect.width >= 2.0 && rect.height >= 2.0,
             Annotation::Rect { rect, .. } | Annotation::Ellipse { rect, .. } => {
@@ -269,6 +281,11 @@ impl AnnotationStore {
                 content: String::new(),
                 style,
             },
+            ToolKind::Number => Annotation::Number {
+                center: start,
+                value: self.next_number(),
+                style,
+            },
         };
 
         self.draft = Some(Draft {
@@ -279,6 +296,14 @@ impl AnnotationStore {
         true
     }
 
+    fn next_number(&self) -> u32 {
+        let last = self.committed.iter().filter_map(|a| match a {
+            Annotation::Number { value, .. } => Some(*value),
+            _ => None,
+        });
+        last.max().unwrap_or(0) + 1
+    }
+
     pub fn update_draw(&mut self, current: Point, constrain: bool) {
         let Some(draft) = self.draft.as_mut() else {
             return;
@@ -286,6 +311,7 @@ impl AnnotationStore {
 
         match &mut draft.annotation {
             Annotation::Text { .. } => {}
+            Annotation::Number { center, .. } => *center = current,
             Annotation::Freehand {
                 points, times_ms, ..
             } => {

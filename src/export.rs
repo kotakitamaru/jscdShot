@@ -6,6 +6,7 @@ use tiny_skia::{
     Transform,
 };
 
+use crate::annotations::badge;
 use crate::annotations::rough::{self, RoughStroke};
 use crate::annotations::shapes;
 use crate::annotations::text::{self, PathSegment};
@@ -191,6 +192,22 @@ fn draw_rough_strokes(
     }
 }
 
+fn fill_outline(pixmap: &mut Pixmap, outline: &[PathSegment], style: Style, transform: Transform) {
+    let mut pb = PathBuilder::new();
+    for segment in outline {
+        match *segment {
+            PathSegment::Move(p) => pb.move_to(p.x, p.y),
+            PathSegment::Line(p) => pb.line_to(p.x, p.y),
+            PathSegment::Quad(c, p) => pb.quad_to(c.x, c.y, p.x, p.y),
+            PathSegment::Cubic(a, b, p) => pb.cubic_to(a.x, a.y, b.x, b.y, p.x, p.y),
+            PathSegment::Close => pb.close(),
+        }
+    }
+    if let Some(path) = pb.finish() {
+        pixmap.fill_path(&path, &paint_for(style), FillRule::Winding, transform, None);
+    }
+}
+
 fn draw_annotation(pixmap: &mut Pixmap, annotation: &Annotation, transform: Transform) {
     match annotation {
         Annotation::Blur { .. } => {}
@@ -199,20 +216,22 @@ fn draw_annotation(pixmap: &mut Pixmap, annotation: &Annotation, transform: Tran
             content,
             style,
         } => {
-            let mut pb = PathBuilder::new();
-            for segment in text::outline(content, *pos, *style) {
-                match segment {
-                    PathSegment::Move(p) => pb.move_to(p.x, p.y),
-                    PathSegment::Line(p) => pb.line_to(p.x, p.y),
-                    PathSegment::Quad(c, p) => pb.quad_to(c.x, c.y, p.x, p.y),
-                    PathSegment::Cubic(a, b, p) => pb.cubic_to(a.x, a.y, b.x, b.y, p.x, p.y),
-                    PathSegment::Close => pb.close(),
-                }
-            }
-            if let Some(path) = pb.finish() {
-                let paint = paint_for(*style);
-                pixmap.fill_path(&path, &paint, FillRule::Winding, transform, None);
-            }
+            let outline = text::outline(content, *pos, *style);
+            fill_outline(pixmap, &outline, *style, transform);
+        }
+        Annotation::Number {
+            center,
+            value,
+            style,
+        } => {
+            let badge = badge::number_badge(*center, *value, *style);
+            let digit_style = Style {
+                color: badge.digit_color,
+                ..*style
+            };
+            fill_outline(pixmap, &badge.circle, *style, transform);
+            draw_rough_strokes(pixmap, &badge.ring, badge.ring_style, transform);
+            fill_outline(pixmap, &badge.digits, digit_style, transform);
         }
         Annotation::Freehand {
             points,

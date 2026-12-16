@@ -30,6 +30,7 @@ src/
 ├── shortcuts.rs         # All keyboard & mouse shortcut mappings
 ├── annotations/
 │   ├── mod.rs           # Annotation enum, ToolKind, Style, History (undo/redo)
+│   ├── badge.rs         # Numbered badge geometry and colors
 │   ├── text.rs          # Bundled fonts, text layout and glyph outlines
 │   └── shapes.rs        # Pure geometry helpers (freehand smoothing, arrow head, bounds)
 ├── blur.rs              # Blur/pixelate mosaic shared by live preview and export

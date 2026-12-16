@@ -32,8 +32,26 @@ pub fn font_size(stroke_width: f32) -> f32 {
 
 /// Glyph outlines of `content`. `pos` is the left end of the first line, at half letter height.
 pub fn outline(content: &str, pos: Point, style: Style) -> Vec<PathSegment> {
+    sized_outline(content, pos, font_size(style.stroke_width), style.sketchy)
+}
+
+/// Single-line outlines centered on `center`, shrunk to fit `max_width`.
+pub fn centered_outline(
+    content: &str,
+    center: Point,
+    max_size: f32,
+    max_width: f32,
+    sketchy: bool,
+) -> Vec<PathSegment> {
+    let width = layout(content, Point::default(), max_size, sketchy, |_, _, _, _| {}).x;
+    let fit = (max_width / width.max(0.1)).min(1.0);
+    let pos = Point::new(center.x - width * fit * 0.5, center.y);
+    sized_outline(content, pos, max_size * fit, sketchy)
+}
+
+fn sized_outline(content: &str, pos: Point, size: f32, sketchy: bool) -> Vec<PathSegment> {
     let mut builder = Outline::default();
-    layout(content, pos, style, |face, glyph, origin, scale| {
+    layout(content, pos, size, sketchy, |face, glyph, origin, scale| {
         builder.origin = origin;
         builder.scale = scale;
         face.outline_glyph(glyph, &mut builder);
@@ -43,8 +61,8 @@ pub fn outline(content: &str, pos: Point, style: Style) -> Vec<PathSegment> {
 
 /// Top and bottom of the text cursor after the last character.
 pub fn caret(content: &str, pos: Point, style: Style) -> (Point, Point) {
-    let end = layout(content, pos, style, |_, _, _, _| {});
     let size = font_size(style.stroke_width);
+    let end = layout(content, pos, size, style.sketchy, |_, _, _, _| {});
     (
         Point::new(end.x, end.y - size * 0.9),
         Point::new(end.x, end.y + size * 0.2),
@@ -54,17 +72,17 @@ pub fn caret(content: &str, pos: Point, style: Style) -> (Point, Point) {
 fn layout(
     content: &str,
     pos: Point,
-    style: Style,
+    size: f32,
+    sketchy: bool,
     mut place: impl FnMut(&Face<'static>, GlyphId, Point, f32),
 ) -> Point {
-    let size = font_size(style.stroke_width);
     let mut pen = Point::new(pos.x, pos.y + size * CAP_HEIGHT * 0.5);
     for c in content.chars() {
         if c == '\n' {
             pen = Point::new(pos.x, pen.y + size * LINE_HEIGHT);
             continue;
         }
-        let (face, glyph) = find_glyph(c, style.sketchy);
+        let (face, glyph) = find_glyph(c, sketchy);
         let scale = size / face.units_per_em() as f32;
         place(face, glyph, pen, scale);
         pen.x += face.glyph_hor_advance(glyph).unwrap_or(0) as f32 * scale;

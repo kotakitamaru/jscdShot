@@ -73,6 +73,7 @@ pub fn map_key_shortcut(
                 Code::KeyO => Some(AppEvent::SelectTool(ToolKind::Ellipse)),
                 Code::KeyB => Some(AppEvent::SelectTool(ToolKind::Blur)),
                 Code::KeyT => Some(AppEvent::SelectTool(ToolKind::Text)),
+                Code::KeyN => Some(AppEvent::SelectTool(ToolKind::Number)),
                 Code::KeyS => Some(AppEvent::ToggleSketchy),
                 _ => None,
             };
@@ -108,6 +109,7 @@ pub fn map_key_shortcut(
                 "o" => Some(AppEvent::SelectTool(ToolKind::Ellipse)),
                 "b" => Some(AppEvent::SelectTool(ToolKind::Blur)),
                 "t" => Some(AppEvent::SelectTool(ToolKind::Text)),
+                "n" => Some(AppEvent::SelectTool(ToolKind::Number)),
                 "s" => Some(AppEvent::ToggleSketchy),
                 _ => None,
             }
