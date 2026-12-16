@@ -2,7 +2,7 @@
 
 ## Flow
 
-1. `main.rs` captures every monitor before any window opens, so the screen looks frozen.
+1. `main.rs` captures every monitor before any window opens, so the screen looks frozen. Fonts and the GPU driver load in the background meanwhile.
 2. `platform/shell_wl.rs` opens one fullscreen overlay per monitor. A Wayland surface cannot span monitors.
 3. `AppState` (`app.rs`) handles every event. All overlays draw the same state.
 4. `export.rs` renders the selection to PNG, which goes to the clipboard or a file, and the app exits.
@@ -44,6 +44,7 @@ src/
     ├── capture_kwin.rs  KDE Plasma, through KWin's D-Bus API
     ├── capture_wlr.rs   Hyprland and other wlroots compositors
     ├── clipboard_wl.rs  Clipboard helper
+    ├── gpu.rs           Picks and preloads the GPU driver
     ├── notify.rs        "Screenshot saved" notification helper
     └── shell_wl.rs      Overlay windows and keyboard input
 ```
@@ -82,6 +83,7 @@ The app exits right after copying or saving, but two things must outlive it. It 
 
 ## Workarounds
 
+- **Loading every installed GPU driver** takes about 100 ms. `gpu.rs` keeps only the Vulkan drivers for the GPUs in the machine. If none of them works, the app restarts itself with all drivers and OpenGL. Setting `WGPU_BACKEND` or `VK_DRIVER_FILES` turns this selection off.
 - **Textures over 2 MB** load asynchronously in `iced_wgpu`, and `iced_exwlshell` 0.21 ignores the redraw that follows. `shell_wl.rs` requests redraws until all screenshots are visible.
 - **Images in an iced canvas** render above its strokes, so blurs and shadows have a separate canvas underneath.
 - **Transparency** is blended in linear light by iced but in sRGB by the export. `canvas.rs` adjusts shadows so both look the same.

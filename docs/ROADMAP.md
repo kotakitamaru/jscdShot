@@ -12,12 +12,14 @@
 ## Next release
 
 - [x] Shadows
+- [x] Faster startup
 
 ## To verify
 
 - [ ] Hyprland with the v0.3.0 changes
 - [ ] Plasma 6 versions older than 6.8
 - [ ] Rotated and HDR monitors
+- [ ] Startup on AMD, NVIDIA and two-GPU machines
 
 ## Ideas
 

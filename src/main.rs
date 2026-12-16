@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::process::ExitCode;
 
-use jscd_shot::platform::{self, clipboard_wl, notify, shell_wl};
+use jscd_shot::platform::{self, clipboard_wl, gpu, notify, shell_wl};
 
 fn main() -> ExitCode {
     match run() {
@@ -23,6 +23,14 @@ fn run() -> Result<(), String> {
             let path = args.next().ok_or("Missing screenshot path")?;
             notify::show_saved_notification(Path::new(&path))
         }
-        _ => shell_wl::run_overlay(platform::capture_all_monitors()?),
+        _ => {
+            // SAFETY: no thread has been started yet.
+            unsafe { gpu::select_drivers() };
+            let warm_up = gpu::warm_up();
+            let monitors = platform::capture_all_monitors()?;
+            // Kept alive so the driver stays loaded until the overlay uses it.
+            let _instance = warm_up.join();
+            shell_wl::run_overlay(monitors)
+        }
     }
 }
