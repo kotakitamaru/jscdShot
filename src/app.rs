@@ -9,6 +9,7 @@ use crate::annotations::{
 };
 use crate::blur::{BlurPreview, Mosaic};
 use crate::capture::MonitorCapture;
+use crate::config::Config;
 use crate::export;
 use crate::geometry::{Point, Rect};
 use crate::platform;
@@ -71,14 +72,20 @@ pub struct AppState {
 
 impl AppState {
     pub fn new(monitors: Vec<MonitorCapture>) -> Self {
+        Self::with_config(monitors, Config::default())
+    }
+
+    pub fn with_config(monitors: Vec<MonitorCapture>, config: Config) -> Self {
         let rects: Vec<Rect> = monitors.iter().map(|m| m.logical_rect).collect();
         let desktop_bounds = Rect::union_all(&rects).unwrap_or_default();
+        let mut style = Style::default();
+        config.apply_to(&mut style);
         Self {
             monitors,
             desktop_bounds,
             selection: Selection::default(),
             active_tool: ToolKind::Select,
-            style: Style::default(),
+            style,
             annotations: AnnotationStore::default(),
             modifiers: Modifiers::default(),
             drag_button: None,

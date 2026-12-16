@@ -2,6 +2,7 @@ pub mod annotations;
 pub mod app;
 pub mod blur;
 pub mod capture;
+pub mod config;
 pub mod export;
 pub mod geometry;
 pub mod platform;

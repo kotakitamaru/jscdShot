@@ -14,6 +14,7 @@ use iced_exwlshell::to_exwlshell_message;
 
 use crate::app::{AppCommand, AppEvent, AppState};
 use crate::capture::MonitorCapture;
+use crate::config::Config;
 use crate::platform;
 use crate::shortcuts::{map_key_shortcut, map_text_key};
 use crate::ui;
@@ -31,6 +32,7 @@ struct SurfaceSlot {
 
 struct ShellState {
     app: AppState,
+    saved_config: Config,
     surfaces: Vec<SurfaceSlot>,
     window_to_monitor: HashMap<window::Id, usize>,
 }
@@ -133,8 +135,10 @@ fn boot(captures: Vec<MonitorCapture>) -> (ShellState, Task<Message>) {
         });
     }
 
+    let config = Config::load();
     let state = ShellState {
-        app: AppState::new(captures),
+        app: AppState::with_config(captures, config),
+        saved_config: config,
         surfaces,
         window_to_monitor,
     };
@@ -223,7 +227,7 @@ fn update(state: &mut ShellState, message: Message) -> Task<Message> {
         }
         Message::App(ev) => match state.app.handle_event(ev) {
             AppCommand::None => Task::none(),
-            AppCommand::Exit => iced::exit(),
+            AppCommand::Exit => exit(state),
         },
         Message::KeyPressed {
             key,
@@ -239,20 +243,30 @@ fn update(state: &mut ShellState, message: Message) -> Task<Message> {
             if let Some(ev) = app_event
                 && state.app.handle_event(ev) == AppCommand::Exit
             {
-                return iced::exit();
+                return exit(state);
             }
             Task::none()
         }
         Message::WindowClosed(id) => {
             state.window_to_monitor.remove(&id);
             if state.window_to_monitor.is_empty() {
-                iced::exit()
+                exit(state)
             } else {
                 Task::none()
             }
         }
         _ => Task::none(),
     }
+}
+
+fn exit(state: &ShellState) -> Task<Message> {
+    let current = Config::from_style(&state.app.style);
+    if current != state.saved_config
+        && let Err(err) = current.save()
+    {
+        eprintln!("jscdShot config error: {err}");
+    }
+    iced::exit()
 }
 
 fn view<'a>(state: &'a ShellState, window_id: window::Id) -> Element<'a, Message> {
