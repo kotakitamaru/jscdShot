@@ -9,6 +9,10 @@
 - [x] Toolbar redesign
 - [x] App icon
 
+## Next release
+
+- [x] Shadows
+
 ## To verify
 
 - [ ] Hyprland with the v0.3.0 changes

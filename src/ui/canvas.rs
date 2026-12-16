@@ -1,6 +1,8 @@
+use std::cell::RefCell;
+
 use iced::keyboard::Modifiers;
 use iced::widget::canvas::{self, Image, LineCap, LineJoin, Path, Stroke};
-use iced::widget::image::FilterMethod;
+use iced::widget::image::{FilterMethod, Handle};
 use iced::{Color, Event, Rectangle, Renderer, Theme, mouse};
 
 use crate::annotations::paint::{Paint, Shape, shapes_of};
@@ -10,29 +12,60 @@ use crate::app::AppEvent;
 use crate::capture::MonitorCapture;
 use crate::geometry::{Point, Rect, ResizeHandle};
 use crate::selection::{Selection, SelectionHit};
+use crate::shadow::Shadow;
 use crate::ui::theme::{self, ACCENT, PANEL_BG, PANEL_BORDER, PANEL_TEXT};
 
 const SCRIM: Color = Color::from_rgba(0.0, 0.0, 0.0, 0.45);
 const HANDLE_RADIUS: f32 = 5.0;
 
-/// Separate from `OverlayCanvas` because images render above strokes within one canvas.
-pub struct BlurCanvas<'a> {
+/// Blurs and shadows. Separate from `OverlayCanvas` because images render above strokes within
+/// one canvas.
+pub struct ImageCanvas<'a> {
     pub monitor: &'a MonitorCapture,
     pub annotations: &'a AnnotationStore,
 }
 
-impl<Message> canvas::Program<Message> for BlurCanvas<'_> {
-    type State = ();
+pub struct CachedShadow {
+    annotation: Annotation,
+    area: Rect,
+    image: Handle,
+}
+
+impl CachedShadow {
+    fn new(annotation: &Annotation) -> Option<Self> {
+        let mut shadow = Shadow::of(annotation)?;
+        for pixel in shadow.image.pixels_mut() {
+            pixel[3] = to_linear_blend(pixel[3]);
+        }
+        let (width, height) = shadow.image.dimensions();
+        Some(Self {
+            annotation: annotation.clone(),
+            area: shadow.area,
+            image: Handle::from_rgba(width, height, shadow.image.into_raw()),
+        })
+    }
+}
+
+/// iced blends in linear light and the export in sRGB. This makes black look the same in both.
+fn to_linear_blend(alpha: u8) -> u8 {
+    let light = 1.0 - alpha as f32 / 255.0;
+    ((1.0 - light.powf(2.2)) * 255.0).round() as u8
+}
+
+impl<Message> canvas::Program<Message> for ImageCanvas<'_> {
+    type State = RefCell<Vec<CachedShadow>>;
 
     fn draw(
         &self,
-        _state: &Self::State,
+        state: &Self::State,
         renderer: &Renderer,
         _theme: &Theme,
         bounds: Rectangle,
         _cursor: mouse::Cursor,
     ) -> Vec<canvas::Geometry> {
         let mut frame = canvas::Frame::new(renderer, bounds.size());
+        let to_local = |area: &Rect| to_iced_rect(area.to_local(&self.monitor.logical_rect));
+
         for annotation in self.annotations.iter_visible() {
             let Annotation::Blur {
                 rect,
@@ -42,7 +75,7 @@ impl<Message> canvas::Program<Message> for BlurCanvas<'_> {
             else {
                 continue;
             };
-            let local = to_iced_rect(rect.to_local(&self.monitor.logical_rect));
+            let local = to_local(rect);
             frame.draw_image(
                 local,
                 Image::new(preview.blocks.clone()).filter_method(FilterMethod::Nearest),
@@ -53,6 +86,23 @@ impl<Message> canvas::Program<Message> for BlurCanvas<'_> {
                     .filter_method(FilterMethod::Linear)
                     .opacity(preview.smoothness),
             );
+        }
+
+        let mut shadows = state.borrow_mut();
+        let mut previous = std::mem::take(&mut *shadows);
+        for annotation in self.annotations.iter_visible().filter(|a| a.style().shadow) {
+            let cached = previous.iter().position(|s| s.annotation == *annotation);
+            let shadow = match cached {
+                Some(idx) => Some(previous.swap_remove(idx)),
+                None => CachedShadow::new(annotation),
+            };
+            if let Some(shadow) = shadow {
+                frame.draw_image(
+                    to_local(&shadow.area),
+                    Image::new(shadow.image.clone()).filter_method(FilterMethod::Linear),
+                );
+                shadows.push(shadow);
+            }
         }
         vec![frame.into_geometry()]
     }

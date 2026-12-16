@@ -60,6 +60,7 @@ fn badge_is_filled_with_readable_digits() {
                 stroke_width: 8.0,
                 sketchy: false,
                 seed: 1,
+                ..Style::default()
             };
             let number = Annotation::Number {
                 center,

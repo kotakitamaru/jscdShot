@@ -27,6 +27,7 @@ const SWATCH_SIZE: f32 = 26.0;
 const STROKE_BUTTON_HEIGHT: f32 = 42.0;
 const STYLE_BAR_PADDING: f32 = 9.0;
 const STYLE_BAR_SPACING: f32 = 7.0;
+const TOGGLE_SPACING: f32 = 2.0;
 
 const DIVIDER: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.16);
 const ACCENT_HOVER: Color = Color::from_rgb(0.32, 0.78, 0.99);
@@ -39,10 +40,11 @@ const ICON_DISABLED: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.28);
 pub fn style_bar_height(tool: ToolKind) -> Option<f32> {
     let stroke_only = STYLE_BAR_PADDING * 2.0 + STROKE_BUTTON_HEIGHT;
     let colors = SWATCH_SIZE * COLOR_PALETTE.len() as f32 + 1.0 + STYLE_BAR_SPACING * 2.0;
+    let toggles = BUTTON_SIZE * 2.0 + TOGGLE_SPACING;
     match tool {
         ToolKind::Select => None,
         ToolKind::Blur => Some(stroke_only),
-        _ => Some(stroke_only + colors + STYLE_BAR_SPACING + BUTTON_SIZE),
+        _ => Some(stroke_only + colors + STYLE_BAR_SPACING + toggles),
     }
 }
 
@@ -166,22 +168,37 @@ pub fn view_style_bar<'a, Message: Clone + 'a>(
                 map_event(AppEvent::SetColor(rgba)),
             )
         }));
-        let sketchy = state.style.sketchy;
-        let sketch_toggle = icon_button(
-            IconKind::Sketch,
-            format!(
-                "Hand-drawn style: {} (S)",
-                if sketchy { "On" } else { "Off" }
+        let toggle = |kind, label: &str, key: char, on: bool, event| {
+            icon_button(
+                kind,
+                format!("{label}: {} ({key})", if on { "On" } else { "Off" }),
+                if on {
+                    ButtonTone::Active
+                } else {
+                    ButtonTone::Normal
+                },
+                tooltip::Position::Left,
+                Some(map_event(event)),
+            )
+        };
+        let toggles = column![
+            toggle(
+                IconKind::Sketch,
+                "Hand-drawn style",
+                'S',
+                state.style.sketchy,
+                AppEvent::ToggleSketchy,
             ),
-            if sketchy {
-                ButtonTone::Active
-            } else {
-                ButtonTone::Normal
-            },
-            tooltip::Position::Left,
-            Some(map_event(AppEvent::ToggleSketchy)),
-        );
-        column![swatches, h_divider(), stroke, sketch_toggle]
+            toggle(
+                IconKind::Shadow,
+                "Shadow",
+                'D',
+                state.style.shadow,
+                AppEvent::ToggleShadow,
+            ),
+        ]
+        .spacing(TOGGLE_SPACING);
+        column![swatches, h_divider(), stroke, toggles]
     };
 
     let capsule = container(

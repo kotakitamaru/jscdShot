@@ -27,7 +27,7 @@ Saved screenshots go to `Pictures/Screenshots`. Click the notification to open t
 | `N` | Number | Places 1, 2, 3… with each click |
 | `B` | Blur | `Shift` makes a square |
 
-The bar next to the selection sets the color, size and hand-drawn style. Size means line width, text size or blur strength, depending on the tool.
+The bar next to the selection sets the color, size, hand-drawn style and shadow. Size means line width, text size or blur strength, depending on the tool.
 
 ### Shortcuts
 
@@ -39,6 +39,7 @@ The bar next to the selection sets the color, size and hand-drawn style. Size me
 | `Ctrl+Z` | Undo |
 | `Ctrl+Y` or `Ctrl+Shift+Z` | Redo |
 | `S` | Switch between hand-drawn and clean style |
+| `D` | Turn shadows on or off for new annotations |
 | Scroll | Change the size |
 | `Alt` + left-drag | Move the selection with any tool |
 | `Alt` + right-drag | Resize the selection from the nearest side or corner |

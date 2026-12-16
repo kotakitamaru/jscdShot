@@ -1,15 +1,14 @@
 use image::codecs::png::{CompressionType, FilterType as PngFilterType, PngEncoder};
 use image::{ExtendedColorType, ImageEncoder, RgbaImage};
-use tiny_skia::{
-    FillRule, LineCap, LineJoin, PathBuilder, Pixmap, PremultipliedColorU8, Stroke, Transform,
-};
+use tiny_skia::{FilterQuality, Pixmap, PixmapPaint, PixmapRef, PremultipliedColorU8, Transform};
 
 use crate::annotations::Annotation;
-use crate::annotations::paint::{Paint, Shape, shapes_of};
-use crate::annotations::shapes::PathSegment;
+use crate::annotations::paint::shapes_of;
 use crate::blur::Mosaic;
 use crate::capture::{MonitorCapture, composite};
 use crate::geometry::Rect;
+use crate::raster::draw_shape;
+use crate::shadow::Shadow;
 
 pub fn export_selection_png(
     monitors: &[MonitorCapture],
@@ -66,6 +65,9 @@ pub fn rasterize_annotations(
     let transform = Transform::from_translate(-selection.x, -selection.y)
         .post_scale(export_scale, export_scale);
 
+    for shadow in annotations.iter().filter_map(Shadow::of) {
+        draw_shadow(&mut pixmap, &shadow, transform);
+    }
     for shape in annotations.iter().flat_map(shapes_of) {
         draw_shape(&mut pixmap, &shape, transform);
     }
@@ -92,37 +94,20 @@ fn premultiply_u8(r: u8, g: u8, b: u8, a: u8) -> PremultipliedColorU8 {
     }
 }
 
-fn draw_shape(pixmap: &mut Pixmap, shape: &Shape, transform: Transform) {
-    let mut builder = PathBuilder::new();
-    for segment in &shape.path {
-        match *segment {
-            PathSegment::Move(p) => builder.move_to(p.x, p.y),
-            PathSegment::Line(p) => builder.line_to(p.x, p.y),
-            PathSegment::Quad(c, p) => builder.quad_to(c.x, c.y, p.x, p.y),
-            PathSegment::Cubic(a, b, p) => builder.cubic_to(a.x, a.y, b.x, b.y, p.x, p.y),
-            PathSegment::Close => builder.close(),
-        }
-    }
-    let Some(path) = builder.finish() else {
+fn draw_shadow(pixmap: &mut Pixmap, shadow: &Shadow, transform: Transform) {
+    let (width, height) = shadow.image.dimensions();
+    // Black needs no premultiplying.
+    let Some(image) = PixmapRef::from_bytes(shadow.image.as_raw(), width, height) else {
         return;
     };
-
-    let [r, g, b, a] = shape.color;
-    let mut color = tiny_skia::Paint::default();
-    color.set_color_rgba8(r, g, b, a);
-
-    match shape.paint {
-        Paint::Fill => pixmap.fill_path(&path, &color, FillRule::Winding, transform, None),
-        Paint::Stroke(width) => {
-            let stroke = Stroke {
-                width,
-                line_cap: LineCap::Round,
-                line_join: LineJoin::Round,
-                ..Stroke::default()
-            };
-            pixmap.stroke_path(&path, &color, &stroke, transform, None);
-        }
-    }
+    let paint = PixmapPaint {
+        quality: FilterQuality::Bilinear,
+        ..PixmapPaint::default()
+    };
+    let placement = Transform::from_scale(1.0 / shadow.scale, 1.0 / shadow.scale)
+        .post_translate(shadow.area.x, shadow.area.y)
+        .post_concat(transform);
+    pixmap.draw_pixmap(0, 0, image, &paint, placement, None);
 }
 
 fn encode_png(image: &RgbaImage) -> Result<Vec<u8>, String> {

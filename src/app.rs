@@ -39,6 +39,7 @@ pub enum AppEvent {
     AdjustStrokeWidth(f32),
     CycleStrokeWidth,
     ToggleSketchy,
+    ToggleShadow,
     TypeText(String),
     DeleteText,
     FinishText,
@@ -124,6 +125,10 @@ impl AppState {
             AppEvent::ToggleSketchy => {
                 let sketchy = !self.style.sketchy;
                 self.restyle(|style| style.sketchy = sketchy);
+            }
+            AppEvent::ToggleShadow => {
+                let shadow = !self.style.shadow;
+                self.restyle(|style| style.shadow = shadow);
             }
             AppEvent::TypeText(typed) => {
                 if let Some(content) = self.annotations.active_text_mut() {

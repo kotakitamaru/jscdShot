@@ -13,6 +13,24 @@ pub enum PathSegment {
 
 pub type Path = Vec<PathSegment>;
 
+/// Contains the whole path, though curves may not reach its edges.
+pub fn bounds(path: &[PathSegment]) -> Option<Rect> {
+    let mut points = path.iter().flat_map(|segment| match *segment {
+        PathSegment::Move(p) | PathSegment::Line(p) => vec![p],
+        PathSegment::Quad(a, p) => vec![a, p],
+        PathSegment::Cubic(a, b, p) => vec![a, b, p],
+        PathSegment::Close => vec![],
+    });
+    let first = points.next()?;
+    let (min, max) = points.fold((first, first), |(min, max), p| {
+        (
+            Point::new(min.x.min(p.x), min.y.min(p.y)),
+            Point::new(max.x.max(p.x), max.y.max(p.y)),
+        )
+    });
+    Some(Rect::from_points(min, max))
+}
+
 pub fn polyline(points: &[Point]) -> Path {
     let mut path: Path = points.iter().map(|&p| PathSegment::Line(p)).collect();
     if let Some(&start) = points.first() {

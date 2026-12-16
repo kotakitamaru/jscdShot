@@ -54,6 +54,15 @@ fn ctrl_s_saves_while_plain_s_toggles_style() {
 }
 
 #[test]
+fn d_toggles_shadow() {
+    let key = Key::Character("в".into());
+    assert!(matches!(
+        map_key_shortcut(&key, Physical::Code(Code::KeyD), Modifiers::empty()),
+        Some(AppEvent::ToggleShadow)
+    ));
+}
+
+#[test]
 fn every_tool_is_selected_by_its_own_shortcut() {
     for tool in ToolKind::ALL {
         let key = Key::Character(tool.shortcut().to_string().into());

@@ -53,6 +53,7 @@ fn rasterizes_sketchy_rect_and_arrow_without_error() {
         stroke_width: 4.0,
         sketchy: true,
         seed: 42,
+        ..Style::default()
     };
     let annotations = vec![
         Annotation::Rect {

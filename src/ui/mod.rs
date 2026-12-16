@@ -9,7 +9,7 @@ use iced::{ContentFit, Element, Length};
 
 use crate::app::{AppEvent, AppState};
 use crate::geometry::Point;
-use crate::ui::canvas::{BlurCanvas, OverlayCanvas};
+use crate::ui::canvas::{ImageCanvas, OverlayCanvas};
 use crate::ui::toolbar::{
     STYLE_BAR_WIDTH, TOOLS_BAR_HEIGHT, TOOLS_BAR_WIDTH, style_bar_height, view_style_bar,
     view_tools_bar,
@@ -29,7 +29,7 @@ pub fn view_monitor<'a, Message: Clone + 'a>(
         .height(Length::Fill)
         .content_fit(ContentFit::Fill);
 
-    let blur = iced_canvas(BlurCanvas {
+    let images = iced_canvas(ImageCanvas {
         monitor,
         annotations: &state.annotations,
     })
@@ -51,7 +51,7 @@ pub fn view_monitor<'a, Message: Clone + 'a>(
     .height(Length::Fill);
 
     let mut layers: Vec<Element<'a, Message>> =
-        vec![background.into(), blur.into(), overlay.into()];
+        vec![background.into(), images.into(), overlay.into()];
 
     if let Some((bar_monitor, position)) =
         placement::tools_bar(state, TOOLS_BAR_WIDTH, TOOLS_BAR_HEIGHT)

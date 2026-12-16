@@ -18,6 +18,8 @@ src/
 ├── geometry.rs      Point, Rect and resize handles
 ├── capture.rs       MonitorCapture and stitching monitors into one image
 ├── blur.rs          Blur, shared by the preview and the export
+├── shadow.rs        Soft shadows, shared by the preview and the export
+├── raster.rs        Draws shapes with tiny-skia
 ├── export.rs        Selection and annotations to PNG
 ├── save.rs          Writing screenshot files
 ├── annotations/
@@ -60,6 +62,8 @@ Only the export works in pixels. It uses the highest scale among the selected mo
 
 Blur changes pixels instead of drawing paths, so it has its own code in `blur.rs` and is always painted beneath everything else.
 
+Shadows are small blurred images made in `shadow.rs` from the same shapes. They are painted above blurs and beneath all shapes.
+
 ### Adding a tool
 
 1. Add it to `ToolKind` (`tool.rs`) and `Annotation` (`mod.rs`).
@@ -79,7 +83,8 @@ The app exits right after copying or saving, but two things must outlive it. It 
 ## Workarounds
 
 - **Textures over 2 MB** load asynchronously in `iced_wgpu`, and `iced_exwlshell` 0.21 ignores the redraw that follows. `shell_wl.rs` requests redraws until all screenshots are visible.
-- **Images in an iced canvas** render above its strokes, so blur has a separate canvas underneath.
+- **Images in an iced canvas** render above its strokes, so blurs and shadows have a separate canvas underneath.
+- **Transparency** is blended in linear light by iced but in sRGB by the export. `canvas.rs` adjusts shadows so both look the same.
 - **Releasing the button on another monitor** may come without a position. The last known one is used.
 - **`linux-theme-detection`** stays disabled in `iced_exwlshell`, because it delays startup by about 200 ms.
 - **KWin animates new overlays** up to at least 6.8. On KDE the overlay uses the namespace `utility`, a window type KWin does not animate.

@@ -12,6 +12,7 @@ pub enum IconKind {
     Save,
     Close,
     Sketch,
+    Shadow,
     Dot(f32),
 }
 
@@ -269,6 +270,26 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                     );
                 });
                 frame.stroke(&wave, stroke);
+            }
+            IconKind::Shadow => {
+                let front = Path::rounded_rectangle(
+                    Point::new(2.8, 2.8),
+                    Size::new(11.0, 11.0),
+                    2.0.into(),
+                );
+                frame.stroke(&front, stroke);
+                let shadow = Path::new(|b| {
+                    b.move_to(Point::new(16.6, 7.2));
+                    b.line_to(Point::new(16.6, 16.6));
+                    b.line_to(Point::new(7.2, 16.6));
+                });
+                frame.stroke(
+                    &shadow,
+                    Stroke {
+                        width: 3.0,
+                        ..stroke
+                    },
+                );
             }
             IconKind::Dot(radius) => {
                 frame.fill(&Path::circle(Point::new(10.0, 10.0), radius), self.color);

@@ -33,6 +33,7 @@ pub struct Style {
     pub color: [u8; 4],
     pub stroke_width: f32,
     pub sketchy: bool,
+    pub shadow: bool,
     pub seed: u32,
 }
 
@@ -42,6 +43,7 @@ impl Default for Style {
             color: COLOR_PALETTE[0],
             stroke_width: 4.0,
             sketchy: true,
+            shadow: false,
             seed: 1,
         }
     }
@@ -90,6 +92,19 @@ pub enum Annotation {
 }
 
 impl Annotation {
+    pub fn style(&self) -> &Style {
+        match self {
+            Annotation::Freehand { style, .. }
+            | Annotation::Line { style, .. }
+            | Annotation::Arrow { style, .. }
+            | Annotation::Rect { style, .. }
+            | Annotation::Ellipse { style, .. }
+            | Annotation::Blur { style, .. }
+            | Annotation::Text { style, .. }
+            | Annotation::Number { style, .. } => style,
+        }
+    }
+
     pub fn style_mut(&mut self) -> &mut Style {
         match self {
             Annotation::Freehand { style, .. }

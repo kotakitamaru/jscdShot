@@ -72,6 +72,7 @@ fn other_annotations_stay_sharp_above_later_blur() {
             stroke_width: 6.0,
             sketchy: false,
             seed: 1,
+            ..Style::default()
         },
     };
     let img = export(1, &[line, blur(16.0)]);
