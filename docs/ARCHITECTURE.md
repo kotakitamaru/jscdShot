@@ -42,6 +42,7 @@ src/
     ├── capture_kwin.rs  # KDE Plasma capture via KWin ScreenShot2 D-Bus
     ├── capture_wlr.rs   # Hyprland/wlroots capture via libwayshot
     ├── clipboard_wl.rs  # Wayland clipboard copy + detached background server
+    ├── notify.rs        # "Screenshot saved" notification + background click helper
     └── shell_wl.rs      # iced_exwlshell multi-output overlay launcher
 ```
 

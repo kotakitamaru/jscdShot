@@ -88,7 +88,7 @@ Because monitors can have different sizes and offsets (creating non-rectangular 
 | Shortcut | Action |
 | :--- | :--- |
 | `Ctrl + C` | Export cropped & annotated PNG to clipboard and exit |
-| `Ctrl + S` | Save cropped & annotated PNG to `Pictures/Screenshots` and exit |
+| `Ctrl + S` | Save cropped & annotated PNG to `Pictures/Screenshots` and exit; clicking the notification opens the folder |
 | `Esc` | Cancel screenshot and exit immediately |
 | `Ctrl + Z` | Undo last annotation |
 | `Ctrl + Shift + Z` or `Ctrl + Y` | Redo undone annotation |

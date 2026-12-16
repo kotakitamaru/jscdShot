@@ -11,7 +11,7 @@ A lightweight, Flameshot-inspired screenshot and quick-annotation tool written i
    - **Styles**: 8 preset colors, adjustable stroke width (`1–32px`), Undo/Redo
    - **Excalidraw-style Hand-Drawn Mode (`S`, on by default)**: Toggle between clean vectors and sketchy double-pass shapes + velocity-sensitive calligraphic freehand ink
 4. Press **`Ctrl+C`** to composite the cropped, annotated PNG into the Wayland clipboard and exit immediately (a tiny background helper keeps the image pasteable until another app overwrites the clipboard).
-5. Or press **`Ctrl+S`** to save it as a PNG in `Pictures/Screenshots` and exit, with a desktop notification if `notify-send` is installed.
+5. Or press **`Ctrl+S`** to save it as a PNG in `Pictures/Screenshots` and exit. Click the notification to open the folder.
 6. Press **`Esc`** at any time to cancel and exit.
 
 ## Where It Works (and Where It Doesn't)

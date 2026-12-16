@@ -71,7 +71,7 @@ Each milestone ends in a runnable, testable state on Hyprland. Keep each step fo
 - [ ] Blur / pixelate tool.
 - [ ] Text tool.
 - [ ] Numbered step badges.
-- [ ] Unique app icon, replacing the generic `applets-screenshooter` theme icon (desktop entry, notification, `install.sh`).
+- [ ] Unique app icon, replacing the generic `applets-screenshooter` theme icon (desktop entry, `APP_ICON` in `platform/notify.rs`, `install.sh`).
 
 ---
 
