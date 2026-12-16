@@ -67,7 +67,10 @@ pub fn rough_arrow(start: Point, end: Point, stroke_width: f32, seed: u32) -> Ve
     push_double_line(&mut out, start, end, stroke_width, &mut rng);
 
     let angle = dy.atan2(dx);
-    let head_len = (stroke_width * 4.2).clamp(14.0, 42.0).min(len * 0.75);
+    let head_len = (stroke_width * 4.2)
+        .clamp(14.0, 42.0)
+        .max(stroke_width * 2.2)
+        .min(len * 0.75);
     let spread = 0.46_f32;
 
     let left_angle = angle + std::f32::consts::PI - spread + rng.signed() * 0.05;

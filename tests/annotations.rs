@@ -1,5 +1,8 @@
 use jscd_shot::annotations::shapes::PathSegment;
-use jscd_shot::annotations::{AnnotationStore, Style, ToolKind, freehand, rough, shapes};
+use jscd_shot::annotations::{
+    AnnotationStore, MAX_STROKE_WIDTH, MIN_STROKE_WIDTH, Style, ToolKind, freehand, rough, shapes,
+};
+use jscd_shot::app::{AppEvent, AppState};
 use jscd_shot::geometry::{Point, Rect};
 
 #[test]
@@ -148,4 +151,15 @@ fn slow_medium_and_fast_freehand_strokes_have_distinct_widths() {
     assert!(fast_h < 6.0, "fast={fast_h}");
     assert!(slow_h > med_h + 2.5, "slow={slow_h} med={med_h}");
     assert!(med_h > fast_h + 2.0, "med={med_h} fast={fast_h}");
+}
+
+#[test]
+fn stroke_width_clamps_within_bounds() {
+    let mut state = AppState::new(vec![]);
+    state.handle_event(AppEvent::AdjustStrokeWidth(200.0));
+    assert_eq!(state.style.stroke_width, MAX_STROKE_WIDTH);
+    assert!(MAX_STROKE_WIDTH >= 72.0);
+
+    state.handle_event(AppEvent::AdjustStrokeWidth(-500.0));
+    assert_eq!(state.style.stroke_width, MIN_STROKE_WIDTH);
 }

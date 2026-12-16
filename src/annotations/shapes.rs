@@ -112,7 +112,10 @@ pub fn arrow_geometry(start: Point, end: Point, stroke_width: f32) -> Option<Arr
     let px = -uy;
     let py = ux;
 
-    let head_len = (stroke_width * 4.0).clamp(12.0, 40.0).min(len * 0.85);
+    let head_len = (stroke_width * 4.0)
+        .clamp(12.0, 40.0)
+        .max(stroke_width * 2.2)
+        .min(len * 0.85);
     let head_half_width = head_len * 0.42;
 
     let base_x = end.x - ux * head_len;

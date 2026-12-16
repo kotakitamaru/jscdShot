@@ -14,7 +14,7 @@ use crate::blur::BlurPreview;
 use crate::geometry::{Point, Rect};
 
 pub const MIN_STROKE_WIDTH: f32 = 1.0;
-pub const MAX_STROKE_WIDTH: f32 = 32.0;
+pub const MAX_STROKE_WIDTH: f32 = 96.0;
 pub const STROKE_PRESETS: [f32; 4] = [2.0, 4.0, 8.0, 14.0];
 
 pub const COLOR_PALETTE: [[u8; 4]; 8] = [
