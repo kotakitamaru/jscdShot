@@ -1,34 +1,14 @@
+mod common;
+
+use common::{drag, monitor};
 use iced::mouse::Button;
-use image::{Rgba, RgbaImage};
 use jscd_shot::annotations::{Annotation, Style, ToolKind, badge};
 use jscd_shot::app::{AppEvent, AppState};
 use jscd_shot::export::export_selection_png;
 use jscd_shot::geometry::{Point, Rect};
-use jscd_shot::capture::MonitorCapture;
 
 const SCREEN: Rect = Rect::new(0.0, 0.0, 400.0, 200.0);
-
-fn monitor() -> MonitorCapture {
-    MonitorCapture {
-        name: "DP-1".to_string(),
-        logical_rect: SCREEN,
-        scale: 1.0,
-        rgba: RgbaImage::from_pixel(400, 200, Rgba([120, 120, 120, 255])),
-    }
-}
-
-fn drag(state: &mut AppState, from: Point, to: Point) {
-    state.handle_event(AppEvent::PointerDown {
-        monitor_idx: 0,
-        local: from,
-        button: Button::Left,
-    });
-    state.handle_event(AppEvent::PointerUp {
-        monitor_idx: 0,
-        local: Some(to),
-        button: Button::Left,
-    });
-}
+const GRAY: [u8; 4] = [120, 120, 120, 255];
 
 fn numbers(state: &AppState) -> Vec<(u32, Point)> {
     state
@@ -44,8 +24,8 @@ fn numbers(state: &AppState) -> Vec<(u32, Point)> {
 
 #[test]
 fn clicks_place_increasing_numbers_and_undo_frees_the_last() {
-    let mut state = AppState::new(vec![monitor()]);
-    drag(&mut state, Point::new(0.0, 0.0), Point::new(400.0, 200.0));
+    let mut state = AppState::new(vec![monitor(SCREEN, 1.0, GRAY)]);
+    drag(&mut state, Point::new(0.0, 0.0), Point::new(400.0, 200.0), Button::Left);
     state.handle_event(AppEvent::SelectTool(ToolKind::Number));
 
     let (a, b, c) = (
@@ -53,12 +33,12 @@ fn clicks_place_increasing_numbers_and_undo_frees_the_last() {
         Point::new(100.0, 50.0),
         Point::new(150.0, 60.0),
     );
-    drag(&mut state, a, a);
-    drag(&mut state, b, c);
+    drag(&mut state, a, a, Button::Left);
+    drag(&mut state, b, c, Button::Left);
     assert_eq!(numbers(&state), [(1, a), (2, c)]);
 
     state.handle_event(AppEvent::Undo);
-    drag(&mut state, b, b);
+    drag(&mut state, b, b, Button::Left);
     assert_eq!(numbers(&state), [(1, a), (2, b)]);
 }
 
@@ -81,12 +61,12 @@ fn badge_is_filled_with_readable_digits() {
                 value,
                 style,
             };
-            let png = export_selection_png(&[monitor()], SCREEN, &[number]).unwrap();
+            let png = export_selection_png(&[monitor(SCREEN, 1.0, GRAY)], SCREEN, &[number]).unwrap();
             let img = image::load_from_memory(&png).unwrap().into_rgba8();
 
             let r = badge::radius(style.stroke_width);
             assert_eq!(img.get_pixel(100, (100.0 - r + 2.0) as u32).0, color);
-            assert_eq!(img.get_pixel(100, (100.0 - r - 2.0) as u32).0, [120, 120, 120, 255]);
+            assert_eq!(img.get_pixel(100, (100.0 - r - 2.0) as u32).0, GRAY);
             let digits: Vec<_> = img.enumerate_pixels().filter(|(_, _, p)| p.0 == digit).collect();
             assert!(digits.len() > 20, "{value}");
             assert!(digits.iter().all(|(x, y, _)| {

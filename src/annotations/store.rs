@@ -72,12 +72,12 @@ impl AnnotationStore {
         self.committed.iter().chain(self.active())
     }
 
-    pub fn begin_draw(&mut self, tool: ToolKind, start: Point, mut style: Style) -> bool {
+    pub fn begin_draw(&mut self, tool: ToolKind, start: Point, mut style: Style) {
         style.seed = self.next_seed;
         self.next_seed = self.next_seed.wrapping_add(1).max(1);
 
         let annotation = match tool {
-            ToolKind::Select => return false,
+            ToolKind::Select => return,
             ToolKind::Freehand => Annotation::Freehand {
                 points: vec![start],
                 times_ms: vec![0.0],
@@ -123,7 +123,6 @@ impl AnnotationStore {
             started_at: Instant::now(),
             annotation,
         });
-        true
     }
 
     fn next_number(&self) -> u32 {
@@ -172,52 +171,21 @@ impl AnnotationStore {
         }
     }
 
-    pub fn finish_draw(&mut self, maybe_end: Option<Point>, constrain: bool) {
-        if let Some(end) = maybe_end {
-            self.update_draw(end, constrain);
-        }
-        let Some(draft) = self.draft.take() else {
-            return;
-        };
-        if draft.annotation.is_meaningful() {
+    /// Keeps the annotation unless it is too small to see.
+    pub fn finish_draw(&mut self) {
+        if let Some(draft) = self.draft.take()
+            && draft.annotation.is_meaningful()
+        {
             self.committed.push(draft.annotation);
             self.redo_stack.clear();
         }
     }
 
-    pub fn set_active_stroke_width(&mut self, width: f32) {
-        if let Some(draft) = self.draft.as_mut() {
-            draft.annotation.style_mut().stroke_width = width;
-        }
+    pub fn undo(&mut self) {
+        self.redo_stack.extend(self.committed.pop());
     }
 
-    pub fn set_active_color(&mut self, color: [u8; 4]) {
-        if let Some(draft) = self.draft.as_mut() {
-            draft.annotation.style_mut().color = color;
-        }
-    }
-
-    pub fn set_active_sketchy(&mut self, sketchy: bool) {
-        if let Some(draft) = self.draft.as_mut() {
-            draft.annotation.style_mut().sketchy = sketchy;
-        }
-    }
-
-    pub fn undo(&mut self) -> bool {
-        if let Some(last) = self.committed.pop() {
-            self.redo_stack.push(last);
-            true
-        } else {
-            false
-        }
-    }
-
-    pub fn redo(&mut self) -> bool {
-        if let Some(next) = self.redo_stack.pop() {
-            self.committed.push(next);
-            true
-        } else {
-            false
-        }
+    pub fn redo(&mut self) {
+        self.committed.extend(self.redo_stack.pop());
     }
 }

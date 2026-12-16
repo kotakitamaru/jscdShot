@@ -39,18 +39,22 @@ impl ToolKind {
         }
     }
 
-    pub const fn shortcut(self) -> &'static str {
+    pub const fn shortcut(self) -> char {
         match self {
-            ToolKind::Select => "V",
-            ToolKind::Freehand => "P",
-            ToolKind::Arrow => "A",
-            ToolKind::Line => "L",
-            ToolKind::Rect => "R",
-            ToolKind::Ellipse => "O",
-            ToolKind::Blur => "B",
-            ToolKind::Text => "T",
-            ToolKind::Number => "N",
+            ToolKind::Select => 'V',
+            ToolKind::Freehand => 'P',
+            ToolKind::Arrow => 'A',
+            ToolKind::Line => 'L',
+            ToolKind::Rect => 'R',
+            ToolKind::Ellipse => 'O',
+            ToolKind::Blur => 'B',
+            ToolKind::Text => 'T',
+            ToolKind::Number => 'N',
         }
+    }
+
+    pub fn from_shortcut(letter: char) -> Option<Self> {
+        Self::ALL.into_iter().find(|tool| tool.shortcut() == letter)
     }
 
     pub const fn is_drawing(self) -> bool {

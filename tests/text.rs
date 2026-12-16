@@ -1,37 +1,21 @@
+mod common;
+
+use common::{drag, monitor};
 use iced::keyboard::key::{Code, Named, Physical};
 use iced::keyboard::{Key, Modifiers};
 use iced::mouse::Button;
-use image::{Rgba, RgbaImage};
 use jscd_shot::annotations::{Annotation, Style, ToolKind, text};
 use jscd_shot::app::{AppCommand, AppEvent, AppState};
 use jscd_shot::export::export_selection_png;
 use jscd_shot::geometry::{Point, Rect};
-use jscd_shot::capture::MonitorCapture;
 use jscd_shot::shortcuts::map_text_key;
 
 const SCREEN: Rect = Rect::new(0.0, 0.0, 400.0, 200.0);
-
-fn monitor() -> MonitorCapture {
-    MonitorCapture {
-        name: "DP-1".to_string(),
-        logical_rect: SCREEN,
-        scale: 1.0,
-        rgba: RgbaImage::from_pixel(400, 200, Rgba([255, 255, 255, 255])),
-    }
-}
+const WHITE: [u8; 4] = [255, 255, 255, 255];
 
 fn click(state: &mut AppState, x: f32, y: f32) {
-    let local = Point::new(x, y);
-    state.handle_event(AppEvent::PointerDown {
-        monitor_idx: 0,
-        local,
-        button: Button::Left,
-    });
-    state.handle_event(AppEvent::PointerUp {
-        monitor_idx: 0,
-        local: Some(local),
-        button: Button::Left,
-    });
+    let at = Point::new(x, y);
+    drag(state, at, at, Button::Left);
 }
 
 fn type_text(state: &mut AppState, content: &str) {
@@ -41,17 +25,9 @@ fn type_text(state: &mut AppState, content: &str) {
 }
 
 fn editing_state() -> AppState {
-    let mut state = AppState::new(vec![monitor()]);
-    state.handle_event(AppEvent::PointerDown {
-        monitor_idx: 0,
-        local: Point::new(0.0, 0.0),
-        button: Button::Left,
-    });
-    state.handle_event(AppEvent::PointerUp {
-        monitor_idx: 0,
-        local: Some(Point::new(400.0, 200.0)),
-        button: Button::Left,
-    });
+    let mut state = AppState::new(vec![monitor(SCREEN, 1.0, WHITE)]);
+    let (start, end) = (Point::new(0.0, 0.0), Point::new(400.0, 200.0));
+    drag(&mut state, start, end, Button::Left);
     state.handle_event(AppEvent::SelectTool(ToolKind::Text));
     click(&mut state, 50.0, 60.0);
     state
@@ -116,7 +92,7 @@ fn style_changes_apply_while_typing() {
     let mut state = editing_state();
     type_text(&mut state, "a");
     state.handle_event(AppEvent::SetColor([1, 2, 3, 255]));
-    state.handle_event(AppEvent::SetStrokeWidth(10.0));
+    state.handle_event(AppEvent::AdjustStrokeWidth(6.0));
     state.handle_event(AppEvent::FinishText);
     assert!(matches!(
         state.annotations.committed(),
@@ -174,7 +150,7 @@ fn text_is_rendered_into_export() {
         content: "Hi".to_string(),
         style: Style::default(),
     };
-    let png = export_selection_png(&[monitor()], SCREEN, &[text]).unwrap();
+    let png = export_selection_png(&[monitor(SCREEN, 1.0, WHITE)], SCREEN, &[text]).unwrap();
     let img = image::load_from_memory(&png).unwrap().into_rgba8();
     let red: Vec<_> = img
         .enumerate_pixels()

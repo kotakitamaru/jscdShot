@@ -1,11 +1,14 @@
 pub mod canvas;
 pub mod icons;
+pub mod placement;
+mod theme;
 pub mod toolbar;
 
 use iced::widget::{canvas as iced_canvas, column, image as iced_image, row, space, stack};
 use iced::{ContentFit, Element, Length};
 
 use crate::app::{AppEvent, AppState};
+use crate::geometry::Point;
 use crate::ui::canvas::{BlurCanvas, OverlayCanvas};
 use crate::ui::toolbar::{
     STYLE_BAR_WIDTH, TOOLS_BAR_HEIGHT, TOOLS_BAR_WIDTH, style_bar_height, view_style_bar,
@@ -19,7 +22,7 @@ pub fn view_monitor<'a, Message: Clone + 'a>(
     map_event: fn(AppEvent) -> Message,
 ) -> Element<'a, Message> {
     let monitor = &state.monitors[monitor_idx];
-    let show_badge = state.badge_monitor_index() == Some(monitor_idx);
+    let show_size_label = placement::size_label_monitor(state) == Some(monitor_idx);
 
     let background = iced_image::Image::new(image_handle)
         .width(Length::Fill)
@@ -41,7 +44,7 @@ pub fn view_monitor<'a, Message: Clone + 'a>(
         active_tool: state.active_tool,
         pointer_active: state.is_pointer_active(),
         modifiers: state.modifiers,
-        show_badge,
+        show_size_label,
         map_event,
     })
     .width(Length::Fill)
@@ -49,32 +52,29 @@ pub fn view_monitor<'a, Message: Clone + 'a>(
 
     let mut layers: Vec<Element<'a, Message>> = vec![background.into(), blur.into(), overlay.into()];
 
-    if let Some((tb_mon, pos)) = state.tools_bar_placement(TOOLS_BAR_WIDTH, TOOLS_BAR_HEIGHT)
-        && tb_mon == monitor_idx
+    if let Some((bar_monitor, position)) =
+        placement::tools_bar(state, TOOLS_BAR_WIDTH, TOOLS_BAR_HEIGHT)
+        && bar_monitor == monitor_idx
     {
-        let bar = view_tools_bar(state, map_event);
-        let positioned = column![
-            space().height(Length::Fixed(pos.y)),
-            row![space().width(Length::Fixed(pos.x)), bar],
-        ]
-        .width(Length::Fill)
-        .height(Length::Fill);
-        layers.push(positioned.into());
+        layers.push(at(position, view_tools_bar(state, map_event)));
     }
 
-    if let Some(bar_h) = style_bar_height(state.active_tool)
-        && let Some((sb_mon, pos)) = state.style_bar_placement(STYLE_BAR_WIDTH, bar_h)
-        && sb_mon == monitor_idx
+    if let Some(height) = style_bar_height(state.active_tool)
+        && let Some((bar_monitor, position)) = placement::style_bar(state, STYLE_BAR_WIDTH, height)
+        && bar_monitor == monitor_idx
     {
-        let bar = view_style_bar(state, map_event);
-        let positioned = column![
-            space().height(Length::Fixed(pos.y)),
-            row![space().width(Length::Fixed(pos.x)), bar],
-        ]
-        .width(Length::Fill)
-        .height(Length::Fill);
-        layers.push(positioned.into());
+        layers.push(at(position, view_style_bar(state, map_event)));
     }
 
     stack(layers).into()
+}
+
+fn at<'a, Message: 'a>(position: Point, content: Element<'a, Message>) -> Element<'a, Message> {
+    column![
+        space().height(Length::Fixed(position.y)),
+        row![space().width(Length::Fixed(position.x)), content],
+    ]
+    .width(Length::Fill)
+    .height(Length::Fill)
+    .into()
 }

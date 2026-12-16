@@ -28,21 +28,21 @@ fn draw_commit_undo_redo_cycle() {
     let mut store = AnnotationStore::default();
     let style = Style::default();
 
-    assert!(store.begin_draw(ToolKind::Arrow, Point::new(10.0, 10.0), style));
+    store.begin_draw(ToolKind::Arrow, Point::new(10.0, 10.0), style);
     store.update_draw(Point::new(100.0, 50.0), false);
     assert!(store.is_drawing());
-    store.finish_draw(None, false);
+    store.finish_draw();
 
     assert!(!store.is_drawing());
     assert_eq!(store.committed().len(), 1);
     assert!(store.can_undo());
     assert!(!store.can_redo());
 
-    assert!(store.undo());
+    store.undo();
     assert_eq!(store.committed().len(), 0);
     assert!(store.can_redo());
 
-    assert!(store.redo());
+    store.redo();
     assert_eq!(store.committed().len(), 1);
     assert!(!store.can_redo());
 }
@@ -53,12 +53,14 @@ fn new_stroke_clears_redo_stack() {
     let style = Style::default();
 
     store.begin_draw(ToolKind::Line, Point::new(0.0, 0.0), style);
-    store.finish_draw(Some(Point::new(50.0, 50.0)), false);
+    store.update_draw(Point::new(50.0, 50.0), false);
+    store.finish_draw();
     store.undo();
     assert!(store.can_redo());
 
     store.begin_draw(ToolKind::Rect, Point::new(0.0, 0.0), style);
-    store.finish_draw(Some(Point::new(30.0, 40.0)), false);
+    store.update_draw(Point::new(30.0, 40.0), false);
+    store.finish_draw();
     assert!(!store.can_redo());
     assert_eq!(store.committed().len(), 1);
 }
@@ -68,8 +70,8 @@ fn adjusting_stroke_width_updates_active_draft() {
     let mut store = AnnotationStore::default();
     store.begin_draw(ToolKind::Rect, Point::new(0.0, 0.0), Style::default());
     store.update_draw(Point::new(40.0, 40.0), false);
-    store.set_active_stroke_width(12.0);
-    store.finish_draw(None, false);
+    store.active_mut().unwrap().style_mut().stroke_width = 12.0;
+    store.finish_draw();
 
     match &store.committed()[0] {
         jscd_shot::annotations::Annotation::Rect { style, .. } => {

@@ -62,60 +62,64 @@ impl Selection {
         }
     }
 
-    pub fn begin_drag(&mut self, global: Point, allow_move: bool, bounds: &Rect) -> bool {
+    /// Resizes from a handle, moves from inside, or creates the first selection.
+    pub fn begin_drag(&mut self, global: Point, bounds: &Rect) {
         let p = bounds.clamp_point(global);
-        self.last_pointer = Some(p);
-
-        match self.hit_test(p) {
-            SelectionHit::Handle(handle) => {
-                if let Some(start_rect) = self.rect {
-                    self.drag = Some(DragMode::Resizing {
+        match (self.hit_test(p), self.rect) {
+            (SelectionHit::Handle(handle), Some(rect)) => {
+                self.start_drag(
+                    p,
+                    DragMode::Resizing {
                         handle,
-                        start_rect,
+                        start_rect: rect,
                         grab: Point::default(),
-                    });
-                    return true;
-                }
+                    },
+                );
             }
-            SelectionHit::Inside if allow_move => return self.begin_move(p, bounds),
-            SelectionHit::Outside if self.rect.is_none() => {
-                self.drag = Some(DragMode::Creating { anchor: p });
+            (SelectionHit::Inside, _) => self.begin_move(p, bounds),
+            (_, None) => {
+                self.start_drag(p, DragMode::Creating { anchor: p });
                 self.rect = Some(Rect::from_points(p, p));
-                return true;
             }
             _ => {}
         }
-
-        false
     }
 
-    pub fn begin_move(&mut self, global: Point, bounds: &Rect) -> bool {
+    pub fn begin_move(&mut self, global: Point, bounds: &Rect) {
         let Some(rect) = self.rect else {
-            return false;
+            return;
         };
         let p = bounds.clamp_point(global);
-        self.last_pointer = Some(p);
-        self.drag = Some(DragMode::Moving {
-            offset: Point::new(p.x - rect.x, p.y - rect.y),
-            size: (rect.width, rect.height),
-        });
-        true
+        self.start_drag(
+            p,
+            DragMode::Moving {
+                offset: Point::new(p.x - rect.x, p.y - rect.y),
+                size: (rect.width, rect.height),
+            },
+        );
     }
 
-    pub fn begin_resize(&mut self, global: Point, bounds: &Rect) -> bool {
+    /// Resizes the nearest side or corner without moving it to the pointer.
+    pub fn begin_resize(&mut self, global: Point, bounds: &Rect) {
         let Some(rect) = self.rect else {
-            return false;
+            return;
         };
         let p = bounds.clamp_point(global);
         let handle = rect.nearest_handle(p);
         let edge = rect.handle_position(handle);
-        self.last_pointer = Some(p);
-        self.drag = Some(DragMode::Resizing {
-            handle,
-            start_rect: rect,
-            grab: Point::new(p.x - edge.x, p.y - edge.y),
-        });
-        true
+        self.start_drag(
+            p,
+            DragMode::Resizing {
+                handle,
+                start_rect: rect,
+                grab: Point::new(p.x - edge.x, p.y - edge.y),
+            },
+        );
+    }
+
+    fn start_drag(&mut self, pointer: Point, mode: DragMode) {
+        self.last_pointer = Some(pointer);
+        self.drag = Some(mode);
     }
 
     pub fn update_drag(&mut self, global: Point, bounds: &Rect) {
@@ -176,41 +180,19 @@ impl Selection {
 }
 
 fn resize_rect(start: Rect, handle: ResizeHandle, p: Point) -> Rect {
-    let mut x0 = start.x;
-    let mut y0 = start.y;
-    let mut x1 = start.right();
-    let mut y1 = start.bottom();
+    use ResizeHandle::*;
 
+    let (mut x0, mut y0) = (start.x, start.y);
+    let (mut x1, mut y1) = (start.right(), start.bottom());
     match handle {
-        ResizeHandle::NorthWest => {
-            x0 = p.x;
-            y0 = p.y;
-        }
-        ResizeHandle::North => {
-            y0 = p.y;
-        }
-        ResizeHandle::NorthEast => {
-            x1 = p.x;
-            y0 = p.y;
-        }
-        ResizeHandle::East => {
-            x1 = p.x;
-        }
-        ResizeHandle::SouthEast => {
-            x1 = p.x;
-            y1 = p.y;
-        }
-        ResizeHandle::South => {
-            y1 = p.y;
-        }
-        ResizeHandle::SouthWest => {
-            x0 = p.x;
-            y1 = p.y;
-        }
-        ResizeHandle::West => {
-            x0 = p.x;
-        }
+        NorthWest | West | SouthWest => x0 = p.x,
+        NorthEast | East | SouthEast => x1 = p.x,
+        North | South => {}
     }
-
+    match handle {
+        NorthWest | North | NorthEast => y0 = p.y,
+        SouthWest | South | SouthEast => y1 = p.y,
+        East | West => {}
+    }
     Rect::from_points(Point::new(x0, y0), Point::new(x1, y1))
 }

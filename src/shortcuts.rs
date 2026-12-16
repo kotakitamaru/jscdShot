@@ -46,74 +46,53 @@ pub fn map_key_shortcut(
     physical_key: Physical,
     modifiers: Modifiers,
 ) -> Option<AppEvent> {
-    if matches!(key.as_ref(), Key::Named(Named::Escape))
+    if matches!(key, Key::Named(Named::Escape))
         || matches!(physical_key, Physical::Code(Code::Escape))
     {
         return Some(AppEvent::Cancel);
     }
 
-    if let Physical::Code(code) = physical_key {
-        if modifiers.control() {
-            return match code {
-                Code::KeyC => Some(AppEvent::CopySelection),
-                Code::KeyS => Some(AppEvent::SaveSelection),
-                Code::KeyZ if modifiers.shift() => Some(AppEvent::Redo),
-                Code::KeyZ => Some(AppEvent::Undo),
-                Code::KeyY => Some(AppEvent::Redo),
-                _ => None,
-            };
-        }
-        if !modifiers.alt() {
-            return match code {
-                Code::KeyV => Some(AppEvent::SelectTool(ToolKind::Select)),
-                Code::KeyP => Some(AppEvent::SelectTool(ToolKind::Freehand)),
-                Code::KeyA => Some(AppEvent::SelectTool(ToolKind::Arrow)),
-                Code::KeyL => Some(AppEvent::SelectTool(ToolKind::Line)),
-                Code::KeyR => Some(AppEvent::SelectTool(ToolKind::Rect)),
-                Code::KeyO => Some(AppEvent::SelectTool(ToolKind::Ellipse)),
-                Code::KeyB => Some(AppEvent::SelectTool(ToolKind::Blur)),
-                Code::KeyT => Some(AppEvent::SelectTool(ToolKind::Text)),
-                Code::KeyN => Some(AppEvent::SelectTool(ToolKind::Number)),
-                Code::KeyS => Some(AppEvent::ToggleSketchy),
-                _ => None,
-            };
-        }
-        return None;
+    let letter = shortcut_letter(key, physical_key)?;
+    if modifiers.control() {
+        return match letter {
+            'C' => Some(AppEvent::CopySelection),
+            'S' => Some(AppEvent::SaveSelection),
+            'Z' if modifiers.shift() => Some(AppEvent::Redo),
+            'Z' => Some(AppEvent::Undo),
+            'Y' => Some(AppEvent::Redo),
+            _ => None,
+        };
     }
+    match letter {
+        _ if modifiers.alt() => None,
+        'S' => Some(AppEvent::ToggleSketchy),
+        _ => ToolKind::from_shortcut(letter).map(AppEvent::SelectTool),
+    }
+}
 
-    match key.as_ref() {
-        Key::Character(c) if modifiers.control() => {
-            if c.eq_ignore_ascii_case("c") {
-                Some(AppEvent::CopySelection)
-            } else if c.eq_ignore_ascii_case("s") {
-                Some(AppEvent::SaveSelection)
-            } else if c.eq_ignore_ascii_case("z") {
-                if modifiers.shift() {
-                    Some(AppEvent::Redo)
-                } else {
-                    Some(AppEvent::Undo)
-                }
-            } else if c.eq_ignore_ascii_case("y") {
-                Some(AppEvent::Redo)
-            } else {
-                None
-            }
-        }
-        Key::Character(c) if !modifiers.control() && !modifiers.alt() => {
-            match c.to_ascii_lowercase().as_str() {
-                "v" => Some(AppEvent::SelectTool(ToolKind::Select)),
-                "p" => Some(AppEvent::SelectTool(ToolKind::Freehand)),
-                "a" => Some(AppEvent::SelectTool(ToolKind::Arrow)),
-                "l" => Some(AppEvent::SelectTool(ToolKind::Line)),
-                "r" => Some(AppEvent::SelectTool(ToolKind::Rect)),
-                "o" => Some(AppEvent::SelectTool(ToolKind::Ellipse)),
-                "b" => Some(AppEvent::SelectTool(ToolKind::Blur)),
-                "t" => Some(AppEvent::SelectTool(ToolKind::Text)),
-                "n" => Some(AppEvent::SelectTool(ToolKind::Number)),
-                "s" => Some(AppEvent::ToggleSketchy),
-                _ => None,
-            }
-        }
+/// Uses the key position so shortcuts work on every layout, and the typed character only when the
+/// position is unknown.
+fn shortcut_letter(key: &Key, physical_key: Physical) -> Option<char> {
+    let Physical::Code(code) = physical_key else {
+        let Key::Character(typed) = key else {
+            return None;
+        };
+        return typed.chars().next().map(|c| c.to_ascii_uppercase());
+    };
+    match code {
+        Code::KeyA => Some('A'),
+        Code::KeyB => Some('B'),
+        Code::KeyC => Some('C'),
+        Code::KeyL => Some('L'),
+        Code::KeyN => Some('N'),
+        Code::KeyO => Some('O'),
+        Code::KeyP => Some('P'),
+        Code::KeyR => Some('R'),
+        Code::KeyS => Some('S'),
+        Code::KeyT => Some('T'),
+        Code::KeyV => Some('V'),
+        Code::KeyY => Some('Y'),
+        Code::KeyZ => Some('Z'),
         _ => None,
     }
 }

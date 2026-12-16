@@ -10,15 +10,11 @@ const SCREEN: Rect = Rect::new(0.0, 0.0, 200.0, 200.0);
 const BLURRED: Rect = Rect::new(50.0, 50.0, 100.0, 100.0);
 
 fn striped_monitor(stripe: u32) -> MonitorCapture {
-    MonitorCapture {
-        name: "DP-1".to_string(),
-        logical_rect: SCREEN,
-        scale: 1.0,
-        rgba: RgbaImage::from_fn(200, 200, |x, _| {
-            let v = if x / stripe % 2 == 0 { 0 } else { 255 };
-            Rgba([v, v, v, 255])
-        }),
-    }
+    let rgba = RgbaImage::from_fn(200, 200, |x, _| {
+        let v = if (x / stripe).is_multiple_of(2) { 0 } else { 255 };
+        Rgba([v, v, v, 255])
+    });
+    MonitorCapture::new("DP-1".to_string(), SCREEN, rgba)
 }
 
 fn blur(stroke_width: f32) -> Annotation {

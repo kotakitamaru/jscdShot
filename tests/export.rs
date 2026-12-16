@@ -1,26 +1,15 @@
-use image::{Rgba, RgbaImage};
+mod common;
+
+use common::monitor;
 use jscd_shot::annotations::{Annotation, Style};
 use jscd_shot::capture::composite;
 use jscd_shot::export::{export_selection_png, rasterize_annotations};
 use jscd_shot::geometry::{Point, Rect};
-use jscd_shot::capture::MonitorCapture;
-
-fn solid_monitor(name: &str, logical: Rect, scale: f32, color: [u8; 4]) -> MonitorCapture {
-    let pw = (logical.width * scale).round() as u32;
-    let ph = (logical.height * scale).round() as u32;
-    let rgba = RgbaImage::from_pixel(pw, ph, Rgba(color));
-    MonitorCapture {
-        name: name.to_string(),
-        logical_rect: logical,
-        scale,
-        rgba,
-    }
-}
 
 #[test]
 fn stitches_two_monitors_with_different_sizes_and_scales() {
-    let left = solid_monitor("DP-1", Rect::new(0.0, 0.0, 100.0, 100.0), 1.0, [255, 0, 0, 255]);
-    let right = solid_monitor("DP-2", Rect::new(100.0, 20.0, 100.0, 80.0), 2.0, [0, 0, 255, 255]);
+    let left = monitor(Rect::new(0.0, 0.0, 100.0, 100.0), 1.0, [255, 0, 0, 255]);
+    let right = monitor(Rect::new(100.0, 20.0, 100.0, 80.0), 2.0, [0, 0, 255, 255]);
 
     let sel = Rect::new(80.0, 0.0, 40.0, 60.0);
     let (stitched, scale) = composite(&[left, right], sel).unwrap();
@@ -33,7 +22,7 @@ fn stitches_two_monitors_with_different_sizes_and_scales() {
 
 #[test]
 fn rasterizes_line_annotation_onto_exported_image() {
-    let mon = solid_monitor("DP-1", Rect::new(0.0, 0.0, 100.0, 100.0), 1.0, [0, 0, 0, 255]);
+    let mon = monitor(Rect::new(0.0, 0.0, 100.0, 100.0), 1.0, [0, 0, 0, 255]);
     let sel = Rect::new(10.0, 10.0, 80.0, 80.0);
     let line = Annotation::Line {
         start: Point::new(20.0, 50.0),
@@ -45,8 +34,8 @@ fn rasterizes_line_annotation_onto_exported_image() {
         },
     };
 
-    let (mut img, scale) = composite(&[mon.clone()], sel).unwrap();
-    rasterize_annotations(&mut img, sel, scale, &[line.clone()]).unwrap();
+    let (mut img, scale) = composite(std::slice::from_ref(&mon), sel).unwrap();
+    rasterize_annotations(&mut img, sel, scale, std::slice::from_ref(&line)).unwrap();
 
     assert_eq!(img.get_pixel(40, 40).0, [255, 0, 0, 255]);
     assert_eq!(img.get_pixel(5, 5).0, [0, 0, 0, 255]);
@@ -57,7 +46,7 @@ fn rasterizes_line_annotation_onto_exported_image() {
 
 #[test]
 fn rasterizes_sketchy_rect_and_arrow_without_error() {
-    let mon = solid_monitor("DP-1", Rect::new(0.0, 0.0, 200.0, 200.0), 1.0, [0, 0, 0, 255]);
+    let mon = monitor(Rect::new(0.0, 0.0, 200.0, 200.0), 1.0, [0, 0, 0, 255]);
     let sel = Rect::new(0.0, 0.0, 200.0, 200.0);
     let style = Style {
         color: [0, 255, 0, 255],

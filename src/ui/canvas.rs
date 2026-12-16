@@ -8,10 +8,10 @@ use crate::annotations::shapes::PathSegment;
 use crate::annotations::{Annotation, AnnotationStore, ToolKind, text};
 use crate::app::AppEvent;
 use crate::capture::MonitorCapture;
-use crate::geometry::{Point, ResizeHandle};
+use crate::geometry::{Point, Rect, ResizeHandle};
 use crate::selection::{Selection, SelectionHit};
+use crate::ui::theme::{self, ACCENT, PANEL_BG, PANEL_BORDER, PANEL_TEXT};
 
-const ACCENT: Color = Color::from_rgb(0.22, 0.74, 0.97);
 const SCRIM: Color = Color::from_rgba(0.0, 0.0, 0.0, 0.45);
 const HANDLE_RADIUS: f32 = 5.0;
 
@@ -66,7 +66,7 @@ pub struct OverlayCanvas<'a, Message> {
     pub active_tool: ToolKind,
     pub pointer_active: bool,
     pub modifiers: Modifiers,
-    pub show_badge: bool,
+    pub show_size_label: bool,
     pub map_event: fn(AppEvent) -> Message,
 }
 
@@ -149,8 +149,6 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
         _cursor: mouse::Cursor,
     ) -> Vec<canvas::Geometry> {
         let mut frame = canvas::Frame::new(renderer, bounds.size());
-        let w = bounds.width;
-        let h = bounds.height;
 
         frame.with_save(|frame| {
             frame.translate(iced::Vector::new(
@@ -181,101 +179,11 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
             }
         });
 
-        match self
-            .selection
-            .rect()
-            .and_then(|sel| sel.intersect(&self.monitor.logical_rect))
-            .map(|inter| inter.to_local(&self.monitor.logical_rect))
-        {
-            Some(local) => {
-                let x0 = local.x.clamp(0.0, w);
-                let y0 = local.y.clamp(0.0, h);
-                let x1 = local.right().clamp(0.0, w);
-                let y1 = local.bottom().clamp(0.0, h);
-
-                if y0 > 0.0 {
-                    frame.fill_rectangle(iced::Point::new(0.0, 0.0), iced::Size::new(w, y0), SCRIM);
-                }
-                if y1 < h {
-                    frame.fill_rectangle(
-                        iced::Point::new(0.0, y1),
-                        iced::Size::new(w, h - y1),
-                        SCRIM,
-                    );
-                }
-                if x0 > 0.0 && y1 > y0 {
-                    frame.fill_rectangle(
-                        iced::Point::new(0.0, y0),
-                        iced::Size::new(x0, y1 - y0),
-                        SCRIM,
-                    );
-                }
-                if x1 < w && y1 > y0 {
-                    frame.fill_rectangle(
-                        iced::Point::new(x1, y0),
-                        iced::Size::new(w - x1, y1 - y0),
-                        SCRIM,
-                    );
-                }
-            }
-            None => {
-                frame.fill_rectangle(iced::Point::ORIGIN, bounds.size(), SCRIM);
-            }
-        }
-
-        if let Some(sel) = self.selection.rect() {
-            let local = sel.to_local(&self.monitor.logical_rect);
-            let border = Path::rectangle(
-                iced::Point::new(local.x, local.y),
-                iced::Size::new(local.width, local.height),
-            );
-            frame.stroke(&border, Stroke::default().with_color(ACCENT).with_width(1.8));
-
-            for handle in ResizeHandle::ALL {
-                let p = self.monitor.global_to_local(sel.handle_position(handle));
-                if p.x >= -HANDLE_RADIUS
-                    && p.x <= w + HANDLE_RADIUS
-                    && p.y >= -HANDLE_RADIUS
-                    && p.y <= h + HANDLE_RADIUS
-                {
-                    let circle = Path::circle(iced::Point::new(p.x, p.y), HANDLE_RADIUS);
-                    frame.fill(&circle, Color::WHITE);
-                    frame.stroke(&circle, Stroke::default().with_color(ACCENT).with_width(1.4));
-                }
-            }
-
-            if self.show_badge && sel.width >= 1.0 && sel.height >= 1.0 {
-                let label = format!("{:.0} × {:.0}", sel.width, sel.height);
-                let badge_w = (label.len() as f32 * 7.2 + 16.0).max(74.0);
-                let badge_h = 24.0;
-                let margin = 8.0;
-
-                let bx = local.x.clamp(margin, (w - badge_w - margin).max(margin));
-                let by = if local.y - badge_h - margin >= margin {
-                    local.y - badge_h - margin
-                } else {
-                    (local.y + margin).clamp(margin, (h - badge_h - margin).max(margin))
-                };
-
-                let bg = Path::rounded_rectangle(
-                    iced::Point::new(bx, by),
-                    iced::Size::new(badge_w, badge_h),
-                    6.0.into(),
-                );
-                frame.fill(&bg, Color::from_rgba(0.13, 0.145, 0.175, 0.88));
-                frame.stroke(
-                    &bg,
-                    Stroke::default()
-                        .with_color(Color::from_rgba(1.0, 1.0, 1.0, 0.14))
-                        .with_width(1.0),
-                );
-                frame.fill_text(canvas::Text {
-                    content: label,
-                    position: iced::Point::new(bx + 9.0, by + 5.0),
-                    color: Color::from_rgba(0.92, 0.94, 0.97, 0.95),
-                    size: iced::Pixels(12.0),
-                    ..Default::default()
-                });
+        self.draw_scrim(&mut frame);
+        if let Some(selection) = self.selection.rect() {
+            self.draw_selection(&mut frame, selection);
+            if self.show_size_label && selection.width >= 1.0 && selection.height >= 1.0 {
+                self.draw_size_label(&mut frame, selection);
             }
         }
 
@@ -310,11 +218,88 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
     }
 }
 
-fn to_iced_color(rgba: [u8; 4]) -> Color {
-    Color::from_rgba8(rgba[0], rgba[1], rgba[2], rgba[3] as f32 / 255.0)
+impl<Message> OverlayCanvas<'_, Message> {
+    fn draw_scrim(&self, frame: &mut canvas::Frame) {
+        let monitor = &self.monitor.logical_rect;
+        let mut fill = |x: f32, y: f32, width: f32, height: f32| {
+            if width > 0.0 && height > 0.0 {
+                let size = iced::Size::new(width, height);
+                frame.fill_rectangle(iced::Point::new(x, y), size, SCRIM);
+            }
+        };
+
+        let (w, h) = (monitor.width, monitor.height);
+        let Some(hole) = self.selection.rect().and_then(|s| s.intersect(monitor)) else {
+            return fill(0.0, 0.0, w, h);
+        };
+        let hole = hole.to_local(monitor);
+        fill(0.0, 0.0, w, hole.y);
+        fill(0.0, hole.bottom(), w, h - hole.bottom());
+        fill(0.0, hole.y, hole.x, hole.height);
+        fill(hole.right(), hole.y, w - hole.right(), hole.height);
+    }
+
+    fn draw_selection(&self, frame: &mut canvas::Frame, selection: Rect) {
+        let local = to_iced_rect(selection.to_local(&self.monitor.logical_rect));
+        frame.stroke(
+            &Path::rectangle(local.position(), local.size()),
+            Stroke::default().with_color(ACCENT).with_width(1.8),
+        );
+        for handle in ResizeHandle::ALL {
+            let center = self
+                .monitor
+                .global_to_local(selection.handle_position(handle));
+            let circle = Path::circle(to_iced_point(center), HANDLE_RADIUS);
+            frame.fill(&circle, Color::WHITE);
+            frame.stroke(
+                &circle,
+                Stroke::default().with_color(ACCENT).with_width(1.4),
+            );
+        }
+    }
+
+    fn draw_size_label(&self, frame: &mut canvas::Frame, selection: Rect) {
+        const HEIGHT: f32 = 24.0;
+        const MARGIN: f32 = 8.0;
+
+        let label = format!("{:.0} × {:.0}", selection.width, selection.height);
+        let width = (label.len() as f32 * 7.2 + 16.0).max(74.0);
+        let monitor = &self.monitor.logical_rect;
+        let local = selection.to_local(monitor);
+
+        let max_x = (monitor.width - width - MARGIN).max(MARGIN);
+        let max_y = (monitor.height - HEIGHT - MARGIN).max(MARGIN);
+        let above = local.y - HEIGHT - MARGIN;
+        let x = local.x.clamp(MARGIN, max_x);
+        let y = if above >= MARGIN {
+            above
+        } else {
+            (local.y + MARGIN).clamp(MARGIN, max_y)
+        };
+
+        let background = Path::rounded_rectangle(
+            iced::Point::new(x, y),
+            iced::Size::new(width, HEIGHT),
+            6.0.into(),
+        );
+        frame.fill(&background, PANEL_BG);
+        frame.stroke(
+            &background,
+            Stroke::default().with_color(PANEL_BORDER).with_width(1.0),
+        );
+        frame.fill_text(canvas::Text {
+            content: label,
+            position: iced::Point::new(x + width * 0.5, y + HEIGHT * 0.5),
+            color: PANEL_TEXT,
+            size: iced::Pixels(12.0),
+            align_x: iced::advanced::text::Alignment::Center,
+            align_y: iced::alignment::Vertical::Center,
+            ..Default::default()
+        });
+    }
 }
 
-fn to_iced_rect(r: crate::geometry::Rect) -> Rectangle {
+fn to_iced_rect(r: Rect) -> Rectangle {
     Rectangle::new(
         iced::Point::new(r.x, r.y),
         iced::Size::new(r.width, r.height),
@@ -340,7 +325,7 @@ fn draw_shape(frame: &mut canvas::Frame, shape: &Shape) {
         }
     });
 
-    let color = to_iced_color(shape.color);
+    let color = theme::from_rgba(shape.color);
     match shape.paint {
         Paint::Fill => frame.fill(&path, color),
         Paint::Stroke(width) => frame.stroke(

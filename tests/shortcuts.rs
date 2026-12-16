@@ -1,4 +1,4 @@
-use iced::keyboard::key::{Code, Physical};
+use iced::keyboard::key::{Code, NativeCode, Physical};
 use iced::keyboard::{Key, Modifiers};
 use jscd_shot::annotations::ToolKind;
 use jscd_shot::app::AppEvent;
@@ -51,4 +51,16 @@ fn ctrl_s_saves_while_plain_s_toggles_style() {
         map_key_shortcut(&key, physical, Modifiers::empty()),
         Some(AppEvent::ToggleSketchy)
     ));
+}
+
+#[test]
+fn every_tool_is_selected_by_its_own_shortcut() {
+    for tool in ToolKind::ALL {
+        let key = Key::Character(tool.shortcut().to_string().into());
+        let physical = Physical::Unidentified(NativeCode::Unidentified);
+        assert!(matches!(
+            map_key_shortcut(&key, physical, Modifiers::empty()),
+            Some(AppEvent::SelectTool(selected)) if selected == tool
+        ));
+    }
 }

@@ -4,6 +4,7 @@ use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Shado
 use crate::annotations::{COLOR_PALETTE, ToolKind};
 use crate::app::{AppEvent, AppState};
 use crate::ui::icons::{IconKind, icon};
+use crate::ui::theme::{self, ACCENT, PANEL_BG, PANEL_BORDER, PANEL_TEXT};
 
 pub const TOOLS_BAR_WIDTH: f32 = 554.0;
 pub const TOOLS_BAR_HEIGHT: f32 = 42.0;
@@ -27,15 +28,11 @@ const STROKE_BUTTON_HEIGHT: f32 = 42.0;
 const STYLE_BAR_PADDING: f32 = 9.0;
 const STYLE_BAR_SPACING: f32 = 7.0;
 
-const PANEL_BG: Color = Color::from_rgb(0.125, 0.145, 0.176);
-const PANEL_BORDER: Color = Color::from_rgb(0.27, 0.30, 0.34);
 const DIVIDER: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.16);
-const ACCENT: Color = Color::from_rgb(0.22, 0.71, 0.96);
 const ACCENT_HOVER: Color = Color::from_rgb(0.32, 0.78, 0.99);
 const ON_ACCENT: Color = Color::from_rgb(0.02, 0.125, 0.18);
 const ACTIVE_BG: Color = Color::from_rgb(0.247, 0.373, 0.49);
 const BTN_HOVER: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.09);
-const ICON_IDLE: Color = Color::from_rgb(0.89, 0.91, 0.94);
 const ICON_DISABLED: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.28);
 
 /// `None` when the tool has no style settings to show.
@@ -214,7 +211,7 @@ fn color_swatch<'a, Message: Clone + 'a>(
     selected: bool,
     on_press: Message,
 ) -> Element<'a, Message> {
-    let fill = Color::from_rgba8(rgba[0], rgba[1], rgba[2], rgba[3] as f32 / 255.0);
+    let fill = theme::from_rgba(rgba);
     let dot = container(text(""))
         .width(Length::Fill)
         .height(Length::Fill)
@@ -268,8 +265,8 @@ fn stroke_button<'a, Message: Clone + 'a>(
 
     let btn = button(
         column![
-            icon(IconKind::Dot(dot_radius), ICON_IDLE),
-            text(format!("{width:.0}")).size(12).color(ICON_IDLE),
+            icon(IconKind::Dot(dot_radius), PANEL_TEXT),
+            text(format!("{width:.0}")).size(12).color(PANEL_TEXT),
         ]
         .width(Length::Fill)
         .align_x(Alignment::Center),
@@ -354,7 +351,7 @@ fn icon_button<'a, Message: Clone + 'a>(
 ) -> Element<'a, Message> {
     let color = match tone {
         _ if on_press.is_none() => ICON_DISABLED,
-        ButtonTone::Normal => ICON_IDLE,
+        ButtonTone::Normal => PANEL_TEXT,
         ButtonTone::Active => Color::WHITE,
         ButtonTone::Primary => ON_ACCENT,
     };

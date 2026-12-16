@@ -1,39 +1,21 @@
+mod common;
+
+use common::{monitor, press, release};
 use iced::keyboard::Modifiers;
 use iced::mouse::Button;
-use image::RgbaImage;
 use jscd_shot::annotations::ToolKind;
 use jscd_shot::app::{AppEvent, AppState};
 use jscd_shot::geometry::{Point, Rect, ResizeHandle};
-use jscd_shot::capture::MonitorCapture;
 
-fn down(state: &mut AppState, x: f32, y: f32, button: Button) {
-    state.handle_event(AppEvent::PointerDown {
-        monitor_idx: 0,
-        local: Point::new(x, y),
-        button,
-    });
-}
-
-fn up(state: &mut AppState, x: f32, y: f32, button: Button) {
-    state.handle_event(AppEvent::PointerUp {
-        monitor_idx: 0,
-        local: Some(Point::new(x, y)),
-        button,
-    });
-}
+const SCREEN: Rect = Rect::new(0.0, 0.0, 1920.0, 1080.0);
 
 fn drag(state: &mut AppState, from: (f32, f32), to: (f32, f32), button: Button) {
-    down(state, from.0, from.1, button);
-    up(state, to.0, to.1, button);
+    let (from, to) = (Point::new(from.0, from.1), Point::new(to.0, to.1));
+    common::drag(state, from, to, button);
 }
 
 fn state_with_pen_and_selection() -> AppState {
-    let mut state = AppState::new(vec![MonitorCapture {
-        name: "DP-1".to_string(),
-        logical_rect: Rect::new(0.0, 0.0, 1920.0, 1080.0),
-        scale: 1.0,
-        rgba: RgbaImage::new(1, 1),
-    }]);
+    let mut state = AppState::new(vec![monitor(SCREEN, 1.0, [0; 4])]);
     drag(&mut state, (300.0, 300.0), (600.0, 600.0), Button::Left);
     state.handle_event(AppEvent::SelectTool(ToolKind::Freehand));
     state
@@ -80,10 +62,10 @@ fn right_button_without_alt_does_nothing() {
 fn other_button_does_not_interrupt_drag() {
     let mut state = state_with_pen_and_selection();
     hold_alt(&mut state);
-    down(&mut state, 550.0, 550.0, Button::Right);
+    press(&mut state, Point::new(550.0, 550.0), Button::Right);
     drag(&mut state, (560.0, 560.0), (560.0, 560.0), Button::Left);
     assert!(state.selection.is_dragging());
-    up(&mut state, 600.0, 600.0, Button::Right);
+    release(&mut state, Point::new(600.0, 600.0), Button::Right);
     assert!(!state.selection.is_dragging());
     assert_eq!(state.selection.rect(), Some(Rect::new(300.0, 300.0, 350.0, 350.0)));
 }
