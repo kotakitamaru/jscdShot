@@ -44,6 +44,8 @@ echo "Installed ${INSTALL_DIR}/${NAME}"
 # Releases up to v0.2.0 do not include the icon.
 if [ -f "$ICON" ]; then
     install -Dm644 "$ICON" "${ICONS_DIR}/${NAME}.svg"
+    # Makes desktops ignore an icon cache written before this install.
+    touch "${DATA_DIR}/icons/hicolor"
     echo "Installed ${ICONS_DIR}/${NAME}.svg"
 fi
 
