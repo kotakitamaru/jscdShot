@@ -36,6 +36,7 @@ pub fn map_key_shortcut(
         if modifiers.control() {
             return match code {
                 Code::KeyC => Some(AppEvent::CopySelection),
+                Code::KeyS => Some(AppEvent::SaveSelection),
                 Code::KeyZ if modifiers.shift() => Some(AppEvent::Redo),
                 Code::KeyZ => Some(AppEvent::Undo),
                 Code::KeyY => Some(AppEvent::Redo),
@@ -61,6 +62,8 @@ pub fn map_key_shortcut(
         Key::Character(c) if modifiers.control() => {
             if c.eq_ignore_ascii_case("c") {
                 Some(AppEvent::CopySelection)
+            } else if c.eq_ignore_ascii_case("s") {
+                Some(AppEvent::SaveSelection)
             } else if c.eq_ignore_ascii_case("z") {
                 if modifiers.shift() {
                     Some(AppEvent::Redo)

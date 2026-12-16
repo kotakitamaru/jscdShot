@@ -7,6 +7,7 @@ use crate::annotations::{
 use crate::export;
 use crate::geometry::{Point, Rect};
 use crate::platform::{self, MonitorCapture};
+use crate::save;
 use crate::selection::{Selection, SelectionHit};
 use crate::shortcuts::{PointerAction, map_pointer_shortcut};
 
@@ -33,6 +34,7 @@ pub enum AppEvent {
     Redo,
     ModifiersChanged(Modifiers),
     CopySelection,
+    SaveSelection,
     Cancel,
 }
 
@@ -209,21 +211,30 @@ impl AppState {
                 AppCommand::None
             }
             AppEvent::CopySelection => {
-                if let Some(sel) = self.selection.rect() {
-                    match export::export_selection_png(
-                        &self.monitors,
-                        sel,
-                        self.annotations.committed(),
-                    )
-                    .and_then(|png| platform::copy_png(&png))
-                    {
-                        Ok(()) => return AppCommand::Exit,
-                        Err(err) => eprintln!("jscdShot copy error: {err}"),
-                    }
-                }
+                self.export_with(|png| platform::copy_png(&png))
+            }
+            AppEvent::SaveSelection => self.export_with(|png| {
+                let path = save::save_png(&save::screenshots_dir()?, &png)?;
+                println!("{}", path.display());
+                platform::notify::notify_saved(&path);
+                Ok(())
+            }),
+            AppEvent::Cancel => AppCommand::Exit,
+        }
+    }
+
+    fn export_with(&self, output: impl FnOnce(Vec<u8>) -> Result<(), String>) -> AppCommand {
+        let Some(sel) = self.selection.rect() else {
+            return AppCommand::None;
+        };
+        match export::export_selection_png(&self.monitors, sel, self.annotations.committed())
+            .and_then(output)
+        {
+            Ok(()) => AppCommand::Exit,
+            Err(err) => {
+                eprintln!("jscdShot export error: {err}");
                 AppCommand::None
             }
-            AppEvent::Cancel => AppCommand::Exit,
         }
     }
 

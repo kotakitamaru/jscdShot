@@ -65,11 +65,20 @@ Each milestone ends in a runnable, testable state on Hyprland. Keep each step fo
 
 ---
 
+## Milestone 5 — v0.3.0 Tools & Output
+
+- [x] Save to file (`Ctrl+S`).
+- [ ] Blur / pixelate tool.
+- [ ] Text tool.
+- [ ] Numbered step badges.
+
+---
+
 ## Future Extensions (Post-v1)
 
 Because annotations and platform seams stay decoupled, these can be added incrementally without rewrites:
 
 - **More tools**: Text annotations, Blur / Pixelate redaction, Highlighter (translucent stroke), Numbered step badges, Fill toggle.
-- **More outputs**: Save to file (`Ctrl+S`), configurable output directory/filename template, CLI flags (`--output`, `--delay`).
+- **More outputs**: Configurable output directory/filename template, CLI flags (`--output`, `--delay`).
 - **Broader Wayland**: Add an `xdg-desktop-portal` capture fallback and a non-layer-shell overlay in `platform/` for GNOME.
 - **X11 / Windows**: Add `xcap` capture + `arboard` clipboard + standard `iced::daemon` fullscreen overlay backend in `platform/`.

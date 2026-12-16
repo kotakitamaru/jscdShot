@@ -5,7 +5,7 @@ use crate::annotations::{COLOR_PALETTE, ToolKind};
 use crate::app::{AppEvent, AppState};
 use crate::ui::icons::{IconKind, icon};
 
-pub const TOOLS_BAR_WIDTH: f32 = 468.0;
+pub const TOOLS_BAR_WIDTH: f32 = 505.0;
 pub const TOOLS_BAR_HEIGHT: f32 = 46.0;
 pub const STYLE_BAR_WIDTH: f32 = 40.0;
 pub const STYLE_BAR_HEIGHT: f32 = 296.0;
@@ -91,6 +91,12 @@ pub fn view_tools_bar<'a, Message: Clone + 'a>(
             "Copy to clipboard (Ctrl+C)".to_string(),
             ButtonTone::PrimaryAction,
             Some(map_event(AppEvent::CopySelection)),
+        ),
+        icon_button(
+            IconKind::Save,
+            "Save to file (Ctrl+S)".to_string(),
+            ButtonTone::Normal,
+            Some(map_event(AppEvent::SaveSelection)),
         ),
         icon_button(
             IconKind::Close,

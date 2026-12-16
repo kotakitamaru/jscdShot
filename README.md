@@ -11,7 +11,8 @@ A lightweight, Flameshot-inspired screenshot and quick-annotation tool written i
    - **Styles**: 8 preset colors, adjustable stroke width (`1–32px`), Undo/Redo
    - **Excalidraw-style Hand-Drawn Mode (`S`, on by default)**: Toggle between clean vectors and sketchy double-pass shapes + velocity-sensitive calligraphic freehand ink
 4. Press **`Ctrl+C`** to composite the cropped, annotated PNG into the Wayland clipboard and exit immediately (a tiny background helper keeps the image pasteable until another app overwrites the clipboard).
-5. Press **`Esc`** at any time to cancel and exit.
+5. Or press **`Ctrl+S`** to save it as a PNG in `Pictures/Screenshots` and exit, with a desktop notification if `notify-send` is installed.
+6. Press **`Esc`** at any time to cancel and exit.
 
 ## Where It Works (and Where It Doesn't)
 
@@ -26,7 +27,7 @@ A lightweight, Flameshot-inspired screenshot and quick-annotation tool written i
 
 ## Current Limitations
 
-- **Clipboard-only output**: `Ctrl+C` copies to clipboard; saving directly to a file (`Ctrl+S`), CLI flags, and config files are not implemented yet.
+- **No configuration yet**: the save folder and file name are fixed, and there are no CLI flags or config file.
 - **Basic toolset**: Text, blur/pixelate redaction, highlighter, and post-draw shape editing are not implemented yet.
 - **GPU renderer**: Uses `wgpu` for smooth multi-monitor overlays, so a working Vulkan or OpenGL driver is required.
 - **Prebuilt binaries**: GitHub Releases currently publish Linux `x86_64` binaries only; other Linux architectures need to build from source.
@@ -108,6 +109,7 @@ All shortcuts match physical key positions, so they work identically on non-Lati
 | Shortcut | Action |
 | :--- | :--- |
 | `Ctrl+C` | Copy annotated selection to clipboard & exit |
+| `Ctrl+S` | Save annotated selection to `Pictures/Screenshots` & exit |
 | `Esc` | Cancel & exit |
 | `Ctrl+Z` / `Ctrl+Shift+Z` or `Ctrl+Y` | Undo / Redo |
 | `V` `P` `A` `L` `R` `O` | Move, Pen, Arrow, Line, Rectangle, Circle |

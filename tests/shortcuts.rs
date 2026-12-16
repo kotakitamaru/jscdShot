@@ -38,3 +38,17 @@ fn shortcuts_work_on_non_latin_keyboard_layouts() {
         Some(AppEvent::ToggleSketchy)
     ));
 }
+
+#[test]
+fn ctrl_s_saves_while_plain_s_toggles_style() {
+    let key = Key::Character("і".into());
+    let physical = Physical::Code(Code::KeyS);
+    assert!(matches!(
+        map_key_shortcut(&key, physical, Modifiers::CTRL),
+        Some(AppEvent::SaveSelection)
+    ));
+    assert!(matches!(
+        map_key_shortcut(&key, physical, Modifiers::empty()),
+        Some(AppEvent::ToggleSketchy)
+    ));
+}

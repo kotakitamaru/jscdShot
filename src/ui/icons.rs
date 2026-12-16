@@ -9,6 +9,7 @@ pub enum IconKind {
     Undo,
     Redo,
     Copy,
+    Save,
     Close,
     Sketch,
     Dot(f32),
@@ -153,6 +154,22 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                     b.line_to(Point::new(6.2, 13.2));
                 });
                 frame.stroke(&back, stroke);
+            }
+            IconKind::Save => {
+                let path = Path::new(|b| {
+                    b.move_to(Point::new(10.0, 2.8));
+                    b.line_to(Point::new(10.0, 12.4));
+
+                    b.move_to(Point::new(6.2, 8.8));
+                    b.line_to(Point::new(10.0, 12.6));
+                    b.line_to(Point::new(13.8, 8.8));
+
+                    b.move_to(Point::new(3.0, 12.8));
+                    b.line_to(Point::new(3.0, 17.0));
+                    b.line_to(Point::new(17.0, 17.0));
+                    b.line_to(Point::new(17.0, 12.8));
+                });
+                frame.stroke(&path, stroke);
             }
             IconKind::Close => {
                 frame.stroke(&Path::line(Point::new(4.2, 4.2), Point::new(15.8, 15.8)), stroke);

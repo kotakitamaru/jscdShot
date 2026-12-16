@@ -3,6 +3,7 @@ pub mod app;
 pub mod export;
 pub mod geometry;
 pub mod platform;
+pub mod save;
 pub mod selection;
 pub mod shortcuts;
 pub mod ui;

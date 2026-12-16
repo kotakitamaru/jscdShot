@@ -1,6 +1,7 @@
 pub mod capture_kwin;
 pub mod capture_wlr;
 pub mod clipboard_wl;
+pub mod notify;
 pub mod shell_wl;
 
 use crate::geometry::{Point, Rect};
