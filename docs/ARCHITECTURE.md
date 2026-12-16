@@ -8,7 +8,7 @@ Target: lightweight, fast-starting, pure-Rust codebase built around **`iced`**, 
 | :--- | :--- | :--- | :--- |
 | **GUI & Canvas** | `iced` (`default-features = false`, `features = ["wgpu", "canvas", "image", "smol", "wayland", "advanced"]`) | Pure Rust, cross-platform. Using `wgpu` uploads each monitor's frozen bitmap to VRAM once for full-refresh-rate dragging across high-res multi-monitor setups (CPU `tiny-skia` capped at ~10 FPS on large screens). | Same `iced` UI runs natively on X11 and Windows. |
 | **Wayland Overlay Windows** | `iced_exwlshell` (`default-features = false`, `features = ["macros"]`) | Extends `iced` to `zwlr_layer_shell_v1` with multi-output daemon support (`Layer::Overlay` per monitor). Disabling `linux-theme-detection` avoids a 200ms blocking startup check. | On X11/Windows, swap the thin entry-point shell to standard `iced::daemon` borderless fullscreen windows. |
-| **Screen Capture** | `libwayshot` (parallel per-output threads) | Uses `zwlr_screencopy_manager_v1` / `ext-image-copy` + `xdg-output-v1`: fast, zero-popup capture of all monitors with exact logical layout, transforms & scale metadata. | Behind `platform::capture`: KDE uses KWin's `ScreenShot2` D-Bus API (`zbus`); add `xdg-desktop-portal` (GNOME) or `xcap` (X11/Windows). |
+| **Screen Capture** | `libwayshot`, or `zbus` on KDE Plasma (parallel per-output threads) | Uses `zwlr_screencopy_manager_v1` / `ext-image-copy` + `xdg-output-v1`: fast, zero-popup capture of all monitors with exact logical layout, transforms & scale metadata. | Behind `platform::capture`: KDE uses KWin's `ScreenShot2` D-Bus API (`zbus`); add `xdg-desktop-portal` (GNOME) or `xcap` (X11/Windows). |
 | **Export Rasterization** | `tiny-skia` + `image` | Pure-Rust CPU rasterizer for compositing multi-monitor crops and baking vector annotations directly to PNG bytes. | 100% platform-agnostic. |
 | **Clipboard** | `wl-clipboard-rs` | Pure Rust `zwlr_data_control` / `ext-data-control` PNG clipboard without requiring external CLI binaries. | Behind `platform::clipboard`: swap to `arboard` on X11/Windows. |
 
@@ -53,7 +53,7 @@ Only `src/platform/` knows about Wayland or Hyprland. Everything else operates o
 On Wayland, a single `zwlr_layer_shell_v1` surface can only bind to **one** `wl_output`. You cannot span one surface across multiple monitors.
 
 Startup sequence:
-1. **Capture first (before opening any window)**: Call `platform::capture::capture_all_monitors()`. This captures every output via `zwlr_screencopy_manager_v1` before any overlay appears, returning a `Vec<MonitorCapture>`:
+1. **Capture first (before opening any window)**: Call `platform::capture::capture_all_monitors()`. This captures every output (via `zwlr_screencopy_manager_v1`, or KWin's `ScreenShot2` D-Bus API on KDE Plasma) before any overlay appears, returning a `Vec<MonitorCapture>`:
    ```rust
    pub struct MonitorCapture {
        pub name: String,         // e.g. "DP-1", "HDMI-A-1"

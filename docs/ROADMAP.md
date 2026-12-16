@@ -60,7 +60,8 @@ Each milestone ends in a runnable, testable state on Hyprland. Keep each step fo
 
 - [x] Capture through KWin's `ScreenShot2` D-Bus API in `platform::capture_kwin`, selected via `XDG_CURRENT_DESKTOP`.
 - [x] Install a desktop entry granting screenshot access on older Plasma 6 versions.
-- [ ] Verify on physical multi-monitor hardware, including rotated and HDR outputs.
+- [x] Verify on a real Plasma 6.8 desktop.
+- [ ] Verify rotated and HDR outputs, and older Plasma 6 versions.
 
 ---
 

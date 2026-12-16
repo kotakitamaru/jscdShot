@@ -64,6 +64,8 @@ cargo build --release --locked
 install -Dm755 target/release/jscdShot ~/.local/bin/jscdShot
 ```
 
+On KDE Plasma, also add the desktop entry from [KDE Plasma Setup](#kde-plasma-setup).
+
 ## Hyprland Setup
 
 Add to `hyprland.conf`:
