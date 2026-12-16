@@ -1,0 +1,73 @@
+use iced::keyboard::key::{Code, Named, Physical};
+use iced::keyboard::{Key, Modifiers};
+
+use crate::annotations::ToolKind;
+use crate::app::AppEvent;
+
+pub fn map_key_shortcut(
+    key: &Key,
+    physical_key: Physical,
+    modifiers: Modifiers,
+) -> Option<AppEvent> {
+    if matches!(key.as_ref(), Key::Named(Named::Escape))
+        || matches!(physical_key, Physical::Code(Code::Escape))
+    {
+        return Some(AppEvent::Cancel);
+    }
+
+    if let Physical::Code(code) = physical_key {
+        if modifiers.control() {
+            return match code {
+                Code::KeyC => Some(AppEvent::CopySelection),
+                Code::KeyZ if modifiers.shift() => Some(AppEvent::Redo),
+                Code::KeyZ => Some(AppEvent::Undo),
+                Code::KeyY => Some(AppEvent::Redo),
+                _ => None,
+            };
+        }
+        if !modifiers.alt() {
+            return match code {
+                Code::KeyV => Some(AppEvent::SelectTool(ToolKind::Select)),
+                Code::KeyP => Some(AppEvent::SelectTool(ToolKind::Freehand)),
+                Code::KeyA => Some(AppEvent::SelectTool(ToolKind::Arrow)),
+                Code::KeyL => Some(AppEvent::SelectTool(ToolKind::Line)),
+                Code::KeyR => Some(AppEvent::SelectTool(ToolKind::Rect)),
+                Code::KeyO => Some(AppEvent::SelectTool(ToolKind::Ellipse)),
+                Code::KeyS => Some(AppEvent::ToggleSketchy),
+                _ => None,
+            };
+        }
+        return None;
+    }
+
+    match key.as_ref() {
+        Key::Character(c) if modifiers.control() => {
+            if c.eq_ignore_ascii_case("c") {
+                Some(AppEvent::CopySelection)
+            } else if c.eq_ignore_ascii_case("z") {
+                if modifiers.shift() {
+                    Some(AppEvent::Redo)
+                } else {
+                    Some(AppEvent::Undo)
+                }
+            } else if c.eq_ignore_ascii_case("y") {
+                Some(AppEvent::Redo)
+            } else {
+                None
+            }
+        }
+        Key::Character(c) if !modifiers.control() && !modifiers.alt() => {
+            match c.to_ascii_lowercase().as_str() {
+                "v" => Some(AppEvent::SelectTool(ToolKind::Select)),
+                "p" => Some(AppEvent::SelectTool(ToolKind::Freehand)),
+                "a" => Some(AppEvent::SelectTool(ToolKind::Arrow)),
+                "l" => Some(AppEvent::SelectTool(ToolKind::Line)),
+                "r" => Some(AppEvent::SelectTool(ToolKind::Rect)),
+                "o" => Some(AppEvent::SelectTool(ToolKind::Ellipse)),
+                "s" => Some(AppEvent::ToggleSketchy),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}

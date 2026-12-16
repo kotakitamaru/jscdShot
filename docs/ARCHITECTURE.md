@@ -26,6 +26,7 @@ src/
 ├── main.rs              # CLI/entry point (also handles `--serve-clipboard` mode)
 ├── geometry.rs          # Global/local Rect & Point math, handle hit-testing, clamping
 ├── selection.rs         # Selection box state: create, move, 8-handle resize
+├── shortcuts.rs         # All keyboard & mouse shortcut mappings
 ├── annotations/
 │   ├── mod.rs           # Annotation enum, ToolKind, Style, History (undo/redo)
 │   └── shapes.rs        # Pure geometry helpers (freehand smoothing, arrow head, bounds)
