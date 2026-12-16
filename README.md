@@ -9,7 +9,7 @@ A lightweight, Flameshot-inspired screenshot and quick-annotation tool written i
 3. Adjust the selection freely (move or resize via 8 handles) while annotating with a compact **Split Dual-Pill** toolbar:
    - **Tools**: Move, Freehand Pen, Arrow, Line, Rectangle, Circle/Ellipse
    - **Styles**: 8 preset colors, adjustable stroke width (`1–32px`), Undo/Redo
-   - **Excalidraw-style Hand-Drawn Mode (`S`)**: Toggle between clean vectors and sketchy double-pass shapes + velocity-sensitive calligraphic freehand ink
+   - **Excalidraw-style Hand-Drawn Mode (`S`, on by default)**: Toggle between clean vectors and sketchy double-pass shapes + velocity-sensitive calligraphic freehand ink
 4. Press **`Ctrl+C`** to composite the cropped, annotated PNG into the Wayland clipboard and exit immediately (a tiny background helper keeps the image pasteable until another app overwrites the clipboard).
 5. Press **`Esc`** at any time to cancel and exit.
 

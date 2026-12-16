@@ -83,7 +83,7 @@ impl Default for Style {
         Self {
             color: COLOR_PALETTE[0],
             stroke_width: 4.0,
-            sketchy: false,
+            sketchy: true,
             seed: 1,
         }
     }
