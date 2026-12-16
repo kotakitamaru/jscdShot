@@ -62,11 +62,11 @@ fn alt_right_drag_resizes_corner_relative_to_pointer() {
 }
 
 #[test]
-fn alt_right_drag_resizes_single_edge() {
+fn alt_right_drag_near_edge_resizes_both_axes() {
     let mut state = state_with_pen_and_selection();
     hold_alt(&mut state);
     drag(&mut state, (320.0, 450.0), (270.0, 500.0), Button::Right);
-    assert_eq!(state.selection.rect(), Some(Rect::new(250.0, 300.0, 350.0, 300.0)));
+    assert_eq!(state.selection.rect(), Some(Rect::new(250.0, 300.0, 350.0, 350.0)));
 }
 
 #[test]
@@ -90,20 +90,15 @@ fn other_button_does_not_interrupt_drag() {
 }
 
 #[test]
-fn nearest_handle_splits_rect_into_thirds() {
+fn nearest_corner_splits_rect_into_quadrants() {
     let rect = Rect::new(0.0, 0.0, 300.0, 300.0);
-    for (x, y, handle) in [
-        (10.0, 10.0, ResizeHandle::NorthWest),
-        (150.0, 10.0, ResizeHandle::North),
-        (290.0, 10.0, ResizeHandle::NorthEast),
-        (290.0, 150.0, ResizeHandle::East),
-        (290.0, 290.0, ResizeHandle::SouthEast),
-        (150.0, 290.0, ResizeHandle::South),
-        (10.0, 290.0, ResizeHandle::SouthWest),
-        (10.0, 150.0, ResizeHandle::West),
-        (150.0, 140.0, ResizeHandle::North),
-        (150.0, 160.0, ResizeHandle::South),
+    for (x, y, corner) in [
+        (140.0, 140.0, ResizeHandle::NorthWest),
+        (160.0, 140.0, ResizeHandle::NorthEast),
+        (140.0, 160.0, ResizeHandle::SouthWest),
+        (160.0, 160.0, ResizeHandle::SouthEast),
+        (-50.0, 400.0, ResizeHandle::SouthWest),
     ] {
-        assert_eq!(rect.nearest_handle(Point::new(x, y)), handle, "at {x},{y}");
+        assert_eq!(rect.nearest_corner(Point::new(x, y)), corner, "at {x},{y}");
     }
 }

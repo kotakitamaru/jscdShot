@@ -43,7 +43,7 @@ The user must be able to keep adjusting the capture rectangle at any time until 
     - Dragging any of the **8 resize handles** still resizes the selection immediately (just like Flameshot — no need to switch tools just to tweak an edge!).
 - **Modifier Drags** (work with any tool, from anywhere on screen):
   - `Alt` + left-drag moves the selection.
-  - `Alt` + right-drag resizes it like a window manager: the selection is split into thirds, and the third under the pointer picks the edge or corner. The edge moves with the pointer instead of jumping to it.
+  - `Alt` + right-drag resizes width and height together from the corner nearest to the pointer. The corner moves with the pointer instead of jumping to it.
 - **Annotations stay anchored to global screen coordinates**: Resizing the selection reveals/clips more or less of the frozen screen and any annotations already drawn, without shifting or distorting existing strokes.
 
 ---
@@ -98,5 +98,5 @@ Because monitors can have different sizes and offsets (creating non-rectangular 
 | `R` | Rectangle tool |
 | `O` | Circle / Ellipse tool |
 | `Alt` + left-drag | Move the selection with any tool active |
-| `Alt` + right-drag | Resize the selection from the nearest edge or corner |
+| `Alt` + right-drag | Resize the selection from the nearest corner |
 | `Scroll Wheel` *(optional)* | Adjust stroke width when a drawing tool is active |
