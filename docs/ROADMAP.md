@@ -56,11 +56,19 @@ Each milestone ends in a runnable, testable state on Hyprland. Keep each step fo
 
 ---
 
+## Milestone 4 — KDE Plasma Wayland
+
+- [x] Capture through KWin's `ScreenShot2` D-Bus API in `platform::capture_kwin`, selected via `XDG_CURRENT_DESKTOP`.
+- [x] Install a desktop entry granting screenshot access on older Plasma 6 versions.
+- [ ] Verify on physical multi-monitor hardware, including rotated and HDR outputs.
+
+---
+
 ## Future Extensions (Post-v1)
 
 Because annotations and platform seams stay decoupled, these can be added incrementally without rewrites:
 
 - **More tools**: Text annotations, Blur / Pixelate redaction, Highlighter (translucent stroke), Numbered step badges, Fill toggle.
 - **More outputs**: Save to file (`Ctrl+S`), configurable output directory/filename template, CLI flags (`--output`, `--delay`).
-- **Broader Wayland**: Add `ext-image-copy-capture` / `xdg-desktop-portal` capture fallback in `platform/` for GNOME & KDE Plasma.
+- **Broader Wayland**: Add an `xdg-desktop-portal` capture fallback and a non-layer-shell overlay in `platform/` for GNOME.
 - **X11 / Windows**: Add `xcap` capture + `arboard` clipboard + standard `iced::daemon` fullscreen overlay backend in `platform/`.

@@ -1,10 +1,10 @@
 # jscdShot
 
-A lightweight, Flameshot-inspired screenshot and quick-annotation tool written in Rust, built first for **Hyprland** multi-monitor setups (including mixed resolutions, orientations, and DPI scales).
+A lightweight, Flameshot-inspired screenshot and quick-annotation tool written in Rust, built for **Hyprland** and **KDE Plasma** (Wayland) multi-monitor setups (including mixed resolutions, orientations, and DPI scales).
 
 ## What It Does
 
-1. Launch `jscdShot` (e.g., via a Hyprland keybind) — **all monitors freeze immediately**.
+1. Launch `jscdShot` (e.g., via a compositor keybind) — **all monitors freeze immediately**.
 2. Click and drag to select a capture region, including **across multiple monitors**.
 3. Adjust the selection freely (move or resize via 8 handles) while annotating with a compact **Split Dual-Pill** toolbar:
    - **Tools**: Move, Freehand Pen, Arrow, Line, Rectangle, Circle/Ellipse
@@ -17,10 +17,11 @@ A lightweight, Flameshot-inspired screenshot and quick-annotation tool written i
 
 ### Supported
 - **Hyprland** *(primary tested target — including multi-monitor setups with different sizes/scales)*
+- **KDE Plasma 6 on Wayland** *(tested on 6.8; captures through KWin's `ScreenShot2` D-Bus API)*
 - Other wlroots-compatible Wayland compositors implementing `zwlr_layer_shell_v1`, `zwlr_screencopy_manager_v1` (or `ext-image-copy-capture`), and `zwlr_data_control_v1` / `ext-data-control` (such as Sway, River, Niri, Wayfire)
 
 ### Not Currently Supported
-- **GNOME / KDE Plasma on Wayland** (do not expose `wlr-layer-shell` / `wlr-screencopy`)
+- **GNOME on Wayland** (does not expose `wlr-layer-shell` / `wlr-screencopy`)
 - **X11**, **Windows**, and **macOS** *(platform-specific code is isolated in `src/platform/` for future ports)*
 
 ## Current Limitations
@@ -33,7 +34,7 @@ A lightweight, Flameshot-inspired screenshot and quick-annotation tool written i
 ## Dependencies
 
 ### Runtime (prebuilt binary)
-- Linux Wayland session (Hyprland / wlroots compositor)
+- Linux Wayland session (Hyprland, KDE Plasma, or a wlroots compositor)
 - Standard system libraries: `wayland`, `libxkbcommon`, and Vulkan/OpenGL drivers
 - No external screenshot or clipboard CLI tools (`grim`, `slurp`, `wl-copy`) are required
 
@@ -41,6 +42,7 @@ A lightweight, Flameshot-inspired screenshot and quick-annotation tool written i
 - Rust toolchain (`cargo`, Rust 2024 edition) and `git`
 - System dev libraries:
   - **Arch Linux**: `base-devel wayland libxkbcommon pkgconf`
+  - **Fedora**: `gcc wayland-devel libxkbcommon-devel pkgconf-pkg-config`
   - **Debian / Ubuntu**: `build-essential libwayland-dev libxkbcommon-dev pkg-config`
 
 ## Installation
@@ -51,7 +53,7 @@ A lightweight, Flameshot-inspired screenshot and quick-annotation tool written i
 curl -fsSL https://raw.githubusercontent.com/kotakitamaru/jscdShot/main/install.sh | sh
 ```
 
-Downloads the latest prebuilt `x86_64` Linux binary into `~/.local/bin/jscdShot` (no Rust toolchain required). On unsupported architectures it exits cleanly and points you to the source build steps below. Set `INSTALL_DIR=/path/to/bin` to customize the destination.
+Downloads the latest prebuilt `x86_64` Linux binary into `~/.local/bin/jscdShot` (no Rust toolchain required) and adds a `jscdShot.desktop` entry. On unsupported architectures it exits cleanly and points you to the source build steps below. Set `INSTALL_DIR=/path/to/bin` to customize the destination.
 
 ### Build from Source
 
@@ -73,6 +75,29 @@ layerrule = no_anim on, match:namespace ^jscdShot$
 # Example keybind
 bind = , Print, exec, ~/.local/bin/jscdShot
 ```
+
+## KDE Plasma Setup
+
+`install.sh` creates the desktop entry for you. If you built from source, add it manually. Older Plasma 6 versions deny screenshot access without it:
+
+```sh
+mkdir -p ~/.local/share/applications
+cat > ~/.local/share/applications/jscdShot.desktop <<EOF
+[Desktop Entry]
+Type=Application
+Name=jscdShot
+Comment=Screenshot and annotation tool
+Exec=$HOME/.local/bin/jscdShot
+Icon=applets-screenshooter
+Categories=Utility;
+StartupNotify=false
+X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2
+EOF
+```
+
+`Exec` must be the absolute path of the installed binary.
+
+To bind a key, open **System Settings → Keyboard → Shortcuts**, add jscdShot as an application, and assign a shortcut. `Print` belongs to Spectacle by default, so reassign it there first if you want to use it.
 
 ## Shortcuts
 

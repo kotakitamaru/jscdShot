@@ -41,6 +41,22 @@ install -m 755 "${TMP_DIR}/${BIN_NAME}" "${INSTALL_DIR}/${BIN_NAME}"
 
 echo "Installed ${BIN_NAME} to ${INSTALL_DIR}/${BIN_NAME}"
 
+# Older Plasma 6 versions (6.4 and earlier at least) only grant screenshot access to binaries whose desktop file requests it.
+APPS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+mkdir -p "$APPS_DIR"
+cat > "${APPS_DIR}/${BIN_NAME}.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=${BIN_NAME}
+Comment=Screenshot and annotation tool
+Exec=$(cd "$INSTALL_DIR" && pwd -P)/${BIN_NAME}
+Icon=applets-screenshooter
+Categories=Utility;
+StartupNotify=false
+X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2
+EOF
+echo "Installed desktop entry to ${APPS_DIR}/${BIN_NAME}.desktop"
+
 case ":${PATH}:" in
     *":${INSTALL_DIR}:"*) ;;
     *)

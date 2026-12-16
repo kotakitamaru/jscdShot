@@ -2,13 +2,13 @@
 
 ## 1. Tech Stack & Rationale
 
-Target: lightweight, fast-starting, pure-Rust codebase built around **`iced`**, starting with Hyprland (wlroots-compatible Wayland protocols) and cleanly portable to other Wayland compositors, X11, and Windows.
+Target: lightweight, fast-starting, pure-Rust codebase built around **`iced`**, supporting Hyprland (wlroots-compatible Wayland protocols) and KDE Plasma, and cleanly portable to other Wayland compositors, X11, and Windows.
 
 | Concern | Recommended Crate (v1: Hyprland) | Why | Future Portability Path |
 | :--- | :--- | :--- | :--- |
 | **GUI & Canvas** | `iced` (`default-features = false`, `features = ["wgpu", "canvas", "image", "smol", "wayland", "advanced"]`) | Pure Rust, cross-platform. Using `wgpu` uploads each monitor's frozen bitmap to VRAM once for full-refresh-rate dragging across high-res multi-monitor setups (CPU `tiny-skia` capped at ~10 FPS on large screens). | Same `iced` UI runs natively on X11 and Windows. |
 | **Wayland Overlay Windows** | `iced_exwlshell` (`default-features = false`, `features = ["macros"]`) | Extends `iced` to `zwlr_layer_shell_v1` with multi-output daemon support (`Layer::Overlay` per monitor). Disabling `linux-theme-detection` avoids a 200ms blocking startup check. | On X11/Windows, swap the thin entry-point shell to standard `iced::daemon` borderless fullscreen windows. |
-| **Screen Capture** | `libwayshot` (parallel per-output threads) | Uses `zwlr_screencopy_manager_v1` / `ext-image-copy` + `xdg-output-v1`: fast, zero-popup capture of all monitors with exact logical layout, transforms & scale metadata. | Behind `platform::capture`: add `xdg-desktop-portal` (GNOME/KDE) or `xcap` (X11/Windows). |
+| **Screen Capture** | `libwayshot` (parallel per-output threads) | Uses `zwlr_screencopy_manager_v1` / `ext-image-copy` + `xdg-output-v1`: fast, zero-popup capture of all monitors with exact logical layout, transforms & scale metadata. | Behind `platform::capture`: KDE uses KWin's `ScreenShot2` D-Bus API (`zbus`); add `xdg-desktop-portal` (GNOME) or `xcap` (X11/Windows). |
 | **Export Rasterization** | `tiny-skia` + `image` | Pure-Rust CPU rasterizer for compositing multi-monitor crops and baking vector annotations directly to PNG bytes. | 100% platform-agnostic. |
 | **Clipboard** | `wl-clipboard-rs` | Pure Rust `zwlr_data_control` / `ext-data-control` PNG clipboard without requiring external CLI binaries. | Behind `platform::clipboard`: swap to `arboard` on X11/Windows. |
 
@@ -37,6 +37,7 @@ src/
 │   └── toolbar.rs       # Floating drawing controls (tools, colors, stroke size, undo/redo)
 └── platform/
     ├── mod.rs           # Thin traits / cfg dispatch for capture, clipboard, windowing
+    ├── capture_kwin.rs  # KDE Plasma capture via KWin ScreenShot2 D-Bus
     ├── capture_wlr.rs   # Hyprland/wlroots capture via libwayshot
     ├── clipboard_wl.rs  # Wayland clipboard copy + detached background server
     └── shell_wl.rs      # iced_exwlshell multi-output overlay launcher
@@ -159,7 +160,9 @@ Only **3 small interfaces** isolate OS/compositor specifics:
 3. **`platform::shell`**
    - Opens one fullscreen overlay surface per `MonitorCapture`, passes surface ID ↔ monitor mapping to `AppState`, and handles clean shutdown.
 
-Future targets (GNOME/KDE via `ext-image-copy-capture` or `xdg-desktop-portal`, X11, Windows) only need implementations for these three files — zero changes to `app.rs`, `selection.rs`, `annotations/`, `ui/`, or `export.rs`.
+KDE Plasma only needed its own capture: KWin supports layer-shell and data-control but not screencopy. `capture_kwin.rs` reads monitor geometry over Wayland and pixels over a D-Bus pipe, and is selected when `XDG_CURRENT_DESKTOP` contains `KDE`.
+
+Future targets (GNOME via `xdg-desktop-portal`, X11, Windows) only need implementations for these three files — zero changes to `app.rs`, `selection.rs`, `annotations/`, `ui/`, or `export.rs`.
 
 ---
 
