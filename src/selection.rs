@@ -14,6 +14,7 @@ pub enum SelectionHit {
 enum DragMode {
     Creating {
         anchor: Point,
+        previous: Option<Rect>,
     },
     Moving {
         offset: Point,
@@ -67,7 +68,7 @@ impl Selection {
         }
     }
 
-    /// Resizes from a handle, moves from inside, or creates the first selection.
+    /// Resizes from a handle, moves from inside, or creates a new selection from outside.
     pub fn begin_drag(&mut self, global: Point, bounds: &Rect) {
         let p = bounds.clamp_point(global);
         match (self.hit_test(p), self.rect) {
@@ -82,11 +83,15 @@ impl Selection {
                 );
             }
             (SelectionHit::Inside, _) => self.begin_move(p, bounds),
-            (_, None) => {
-                self.start_drag(p, DragMode::Creating { anchor: p });
-                self.rect = Some(Rect::from_points(p, p));
+            (_, previous) => {
+                self.start_drag(
+                    p,
+                    DragMode::Creating {
+                        anchor: p,
+                        previous,
+                    },
+                );
             }
-            _ => {}
         }
     }
 
@@ -153,7 +158,7 @@ impl Selection {
             && (r.width < MIN_SELECTION_SIZE || r.height < MIN_SELECTION_SIZE)
         {
             match mode {
-                DragMode::Creating { .. } => self.rect = None,
+                DragMode::Creating { previous, .. } => self.rect = previous,
                 DragMode::Resizing { start_rect, .. } => self.rect = Some(start_rect),
                 DragMode::Moving { .. } => {}
             }
@@ -162,7 +167,7 @@ impl Selection {
 
     fn apply_drag(&mut self, mode: DragMode, p: Point, bounds: &Rect) {
         match mode {
-            DragMode::Creating { anchor } => {
+            DragMode::Creating { anchor, .. } => {
                 self.rect = Some(Rect::from_points(anchor, p));
             }
             DragMode::Moving {

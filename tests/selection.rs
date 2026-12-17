@@ -30,3 +30,26 @@ fn tiny_initial_click_discards_selection() {
     sel.finish_drag(Some(Point::new(501.0, 502.0)), &DESKTOP);
     assert_eq!(sel.rect(), None);
 }
+
+#[test]
+fn dragging_outside_replaces_selection() {
+    let mut sel = Selection::default();
+    sel.begin_drag(Point::new(100.0, 100.0), &DESKTOP);
+    sel.finish_drag(Some(Point::new(300.0, 250.0)), &DESKTOP);
+
+    sel.begin_drag(Point::new(900.0, 700.0), &DESKTOP);
+    sel.update_drag(Point::new(700.0, 600.0), &DESKTOP);
+    sel.finish_drag(None, &DESKTOP);
+    assert_eq!(sel.rect(), Some(Rect::new(700.0, 600.0, 200.0, 100.0)));
+}
+
+#[test]
+fn click_outside_keeps_selection() {
+    let mut sel = Selection::default();
+    sel.begin_drag(Point::new(100.0, 100.0), &DESKTOP);
+    sel.finish_drag(Some(Point::new(300.0, 250.0)), &DESKTOP);
+
+    sel.begin_drag(Point::new(900.0, 700.0), &DESKTOP);
+    sel.finish_drag(Some(Point::new(901.0, 702.0)), &DESKTOP);
+    assert_eq!(sel.rect(), Some(Rect::new(100.0, 100.0, 200.0, 150.0)));
+}

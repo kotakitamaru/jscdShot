@@ -17,7 +17,7 @@ Saved screenshots go to `Pictures/Screenshots`. Click the notification to open t
 
 | Key | Tool | |
 | :--- | :--- | :--- |
-| `V` | Move | Drag inside the selection to move it |
+| `V` | Move | Drag inside the selection to move it, or outside to select a new area |
 | `P` | Pen | |
 | `A` | Arrow | `Shift` snaps to 45° |
 | `L` | Line | `Shift` snaps to 45° |
