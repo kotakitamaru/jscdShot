@@ -6,8 +6,9 @@ pub mod shortcuts;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use iced::animation::Easing;
 use iced::keyboard::Modifiers;
-use iced::mouse;
+use iced::{Animation, mouse};
 
 use crate::annotations::{
     Annotation, AnnotationStore, MAX_STROKE_WIDTH, MIN_STROKE_WIDTH, STROKE_PRESETS, Style,
@@ -27,6 +28,7 @@ use crate::render::blur::{BlurPreview, Mosaic};
 use crate::render::export;
 use crate::save;
 
+const SETTINGS_MOTION: Duration = Duration::from_millis(200);
 const BLUR_PREVIEW_INTERVAL: Duration = Duration::from_millis(16);
 
 #[derive(Debug, Clone)]
@@ -172,6 +174,7 @@ pub struct AppState {
     pub pick_key_held: bool,
     hovered_window: Option<Rect>,
     pub settings_open: bool,
+    settings_motion: Animation<bool>,
     pub keymap: Keymap,
     pub rebinding: Option<Action>,
     pub confirming_reset: bool,
@@ -209,6 +212,9 @@ impl AppState {
             pick_key_held: false,
             hovered_window: None,
             settings_open: false,
+            settings_motion: Animation::new(false)
+                .duration(SETTINGS_MOTION)
+                .easing(Easing::EaseOutCubic),
             keymap: config.keymap,
             rebinding: None,
             confirming_reset: false,
@@ -238,6 +244,20 @@ impl AppState {
         self.check_updates = config.check_updates;
         self.save_folder = config.save_folder;
         self.save_folder_problem = None;
+    }
+
+    fn show_settings(&mut self, open: bool) {
+        self.settings_open = open;
+        self.settings_motion.go_mut(open, Instant::now());
+    }
+
+    pub fn are_settings_moving(&self) -> bool {
+        self.settings_motion.is_animating(Instant::now())
+    }
+
+    /// From 0 for closed to 1 for open.
+    pub fn settings_progress(&self) -> f32 {
+        self.settings_motion.interpolate(0.0, 1.0, Instant::now())
     }
 
     pub fn is_pointer_active(&self) -> bool {
@@ -400,13 +420,13 @@ impl AppState {
                     Ok(())
                 });
                 if command == AppCommand::None && self.selection.rect().is_some() {
-                    self.settings_open = true;
+                    self.show_settings(true);
                     self.save_folder_problem = Some("Cannot save to this folder");
                 }
                 return command;
             }
             AppEvent::ToggleSettings => {
-                self.settings_open = !self.settings_open && self.selection.rect().is_some();
+                self.show_settings(!self.settings_open && self.selection.rect().is_some());
             }
             AppEvent::StartRebinding(action) => self.rebinding = Some(action),
             AppEvent::Rebind(shortcut) => {
@@ -454,7 +474,7 @@ impl AppState {
                 }
             }
             AppEvent::Dismiss if self.rebinding.is_some() => self.rebinding = None,
-            AppEvent::Dismiss if self.settings_open => self.settings_open = false,
+            AppEvent::Dismiss if self.settings_open => self.show_settings(false),
             AppEvent::Dismiss | AppEvent::Cancel => return AppCommand::Exit,
         }
         AppCommand::None

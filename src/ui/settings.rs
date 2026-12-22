@@ -1,6 +1,8 @@
 use std::sync::LazyLock;
 
-use iced::widget::{button, column, container, opaque, row, space, text, text_input, toggler};
+use iced::widget::{
+    button, column, container, opaque, row, scrollable, space, text, text_input, toggler,
+};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Size};
 
 use crate::app::keymap::Action;
@@ -47,9 +49,9 @@ const ACTIONS: [(IconKind, Action); 5] = [
     (IconKind::Redo, Action::Redo),
 ];
 
-/// Monitor index and area of the open settings, and whether the style bar is on their right side.
+/// Monitor index and area of the fully open settings, and whether the style bar is on their right side.
 pub fn place(state: &AppState, tools_bar: Option<(usize, Rect)>) -> Option<(usize, Rect, bool)> {
-    if !state.settings_open {
+    if !state.settings_open && !state.are_settings_moving() {
         return None;
     }
     let bar = Size::new(STYLE_BAR_WIDTH, FULL_STYLE_BAR_HEIGHT);
@@ -65,12 +67,14 @@ fn height(state: &AppState) -> f32 {
     FULL_STYLE_BAR_HEIGHT + UPDATES_HEIGHT + banner + VERSION_HEIGHT
 }
 
+/// `area` is smaller than the content while the settings open or close, and shows only a part.
 pub fn view<'a, Message: Clone + 'a>(
     state: &'a AppState,
+    area: Rect,
     grows_left: bool,
     map_event: fn(AppEvent) -> Message,
 ) -> Element<'a, Message> {
-    let buttons = style_buttons(state, map_event);
+    let buttons = style_buttons(state, true, map_event);
     let names = names(state, grows_left, map_event);
     let keys = keys(state, map_event);
     let top = if grows_left {
@@ -94,12 +98,25 @@ pub fn view<'a, Message: Clone + 'a>(
         updates(state, map_event),
     ]
     .push(banner(state, map_event))
-    .push(bottom);
+    .push(bottom)
+    .width(Length::Fixed(WIDTH))
+    .height(Length::Fixed(height(state)));
 
+    // Unlike a container, this does not squeeze content that is larger than itself.
+    let hidden = scrollable::Scrollbar::hidden();
+    let window = scrollable(content).direction(scrollable::Direction::Both {
+        vertical: hidden,
+        horizontal: hidden,
+    });
+    let window = if grows_left {
+        window.anchor_right()
+    } else {
+        window
+    };
     opaque(
-        container(content)
-            .width(Length::Fixed(WIDTH))
-            .height(Length::Fixed(height(state)))
+        container(window)
+            .width(Length::Fixed(area.width))
+            .height(Length::Fixed(area.height))
             .style(|_theme| panel_style(STYLE_BAR_WIDTH * 0.5)),
     )
 }

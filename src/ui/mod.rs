@@ -31,11 +31,13 @@ pub fn view_monitor<'a, Message: Clone + 'a>(
     let tools_bar = tools_bar.filter(|(tools_idx, tools)| {
         settings.is_none_or(|(idx, pane, _)| idx != *tools_idx || pane.intersect(tools).is_none())
     });
-    let style_bar = if let Some((idx, pane, _)) = settings {
-        Some((idx, pane))
-    } else {
-        let height = style_bar_height(state.active_tool);
-        placement::style_bar(state, STYLE_BAR_WIDTH, height, tools_bar)
+    let height = style_bar_height(state.active_tool);
+    let closed_bar = placement::style_bar(state, STYLE_BAR_WIDTH, height, tools_bar);
+    let style_bar = match (closed_bar, settings) {
+        (Some((_, bar)), Some((idx, pane, _))) => {
+            Some((idx, bar.towards(&pane, state.settings_progress())))
+        }
+        _ => closed_bar,
     };
     let bars: Vec<(usize, Rect)> = tools_bar.into_iter().chain(style_bar).collect();
     let size_label = state.selection.rect().and_then(|selection| {
@@ -83,7 +85,7 @@ pub fn view_monitor<'a, Message: Clone + 'a>(
     }
     if let Some(area) = on_this_monitor(style_bar) {
         let content = match settings {
-            Some((_, _, grows_left)) => settings::view(state, grows_left, map_event),
+            Some((_, _, grows_left)) => settings::view(state, area, grows_left, map_event),
             None => view_style_bar(state, map_event),
         };
         layers.push(at(area, content));

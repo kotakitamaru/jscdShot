@@ -72,6 +72,8 @@ enum Message {
         result: Result<iced_image::Allocation, iced_image::Error>,
     },
     PollImages,
+    /// Draws the next frame of an animation.
+    Animate,
     App(AppEvent),
     KeyPressed(KeyPress),
     KeyReleased(Key, Physical),
@@ -237,7 +239,12 @@ fn subscription(state: &ShellState) -> Subscription<Message> {
     } else {
         iced::time::every(Duration::from_millis(8)).map(|_| Message::PollImages)
     };
-    Subscription::batch([events, key_repeat, key_release, image_poll])
+    let settings_motion = if state.app.are_settings_moving() {
+        window::frames().map(|_| Message::Animate)
+    } else {
+        Subscription::none()
+    };
+    Subscription::batch([events, key_repeat, key_release, image_poll, settings_motion])
 }
 
 fn update(state: &mut ShellState, message: Message) -> Task<Message> {

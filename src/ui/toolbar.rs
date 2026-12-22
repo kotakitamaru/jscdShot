@@ -172,7 +172,7 @@ pub fn view_style_bar<'a, Message: Clone + 'a>(
     state: &'a AppState,
     map_event: fn(AppEvent) -> Message,
 ) -> Element<'a, Message> {
-    let bar = container(style_buttons(state, map_event))
+    let bar = container(style_buttons(state, false, map_event))
         .style(|_theme| panel_style(STYLE_BAR_WIDTH * 0.5));
     opaque(bar)
 }
@@ -180,10 +180,10 @@ pub fn view_style_bar<'a, Message: Clone + 'a>(
 /// The content of the style bar, which stays in place when the settings open around it.
 pub(super) fn style_buttons<'a, Message: Clone + 'a>(
     state: &'a AppState,
+    show_all: bool,
     map_event: fn(AppEvent) -> Message,
 ) -> Element<'a, Message> {
     let tool = state.active_tool;
-    let show_all = state.settings_open;
     let mut buttons = column![]
         .width(Length::Fill)
         .spacing(STYLE_BAR_SPACING)

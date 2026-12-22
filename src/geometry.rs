@@ -104,6 +104,17 @@ impl Rect {
         }
     }
 
+    /// The rect on the way from this one to `other`, for `progress` from 0 to 1.
+    pub fn towards(&self, other: &Rect, progress: f32) -> Rect {
+        let mix = |from: f32, to: f32| from + (to - from) * progress;
+        Rect::new(
+            mix(self.x, other.x),
+            mix(self.y, other.y),
+            mix(self.width, other.width),
+            mix(self.height, other.height),
+        )
+    }
+
     pub fn to_local(&self, origin_rect: &Rect) -> Rect {
         Rect::new(
             self.x - origin_rect.x,
