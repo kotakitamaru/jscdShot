@@ -27,7 +27,7 @@ Saved screenshots go to `Pictures/Screenshots`, or to the folder you choose in t
 | `N` | Number | Places 1, 2, 3… with each click |
 | `B` | Blur | `Shift` makes a square |
 
-The bar next to the selection sets the color, size, hand-drawn style, shadow and fill. Size means line width, text size or blur strength, depending on the tool. Every color can be changed: click the gear below it, then pick a new one or paste its code. All of this is remembered between runs in `~/.config/jscdShot/config.toml`.
+The bar next to the selection sets the color, size, hand-drawn style, shadow and fill. Size means line width, text or number size, or blur strength, depending on the tool. Your choices are remembered between runs.
 
 ### Shortcuts
 
@@ -48,9 +48,18 @@ The bar next to the selection sets the color, size, hand-drawn style, shadow and
 | `Alt` + left-drag | Move the selection with any tool |
 | `Alt` + right-drag | Resize the selection from the nearest side or corner |
 
-To change a key, open the settings, click the key and press a new one. If another action uses it, the two swap. `Esc`, the arrow keys, scrolling and the mouse shortcuts cannot be changed.
+These are the default keys, and you can change them in the settings. Shortcuts follow key positions, so they also work on non-Latin layouts such as Ukrainian.
 
-Shortcuts follow key positions, so they also work on non-Latin layouts such as Ukrainian.
+### Settings
+
+Click the gear next to the selection, or press `Ctrl` + `,`.
+
+- **Colors**: select a color, then pick a new one or paste its code.
+- **Keys**: click a key and press a new one. If another action uses it, the two swap. The arrow next to a changed key brings back the default. `Esc`, the arrow keys, scrolling and the mouse shortcuts cannot be changed.
+- **Save folder**: type a path or choose a folder.
+- **Updates**: turn the daily check on or off, or check now.
+
+Everything is stored in `~/.config/jscdShot/config.toml`.
 
 ## Installation
 
@@ -62,9 +71,9 @@ This installs the latest `x86_64` release to `~/.local/bin`, with an icon and a 
 
 ### Updates
 
-Once a day, after you close the app, it asks GitHub for the newest version. If there is one, a notification lets you update, wait until tomorrow or skip that version. You can also check, update or turn this off in the settings: click the gear next to the selection or press `Ctrl` + `,`.
+Once a day, after you close the app, it asks GitHub for the newest version. If there is one, a notification lets you update, wait until tomorrow or skip that version. You can also check and update in the settings, or turn the daily check off there.
 
-Only copies installed with `install.sh` check for updates.
+Only copies installed with `install.sh` check daily and can update themselves.
 
 ### Build from source
 
@@ -98,7 +107,7 @@ Open **System Settings → Keyboard → Shortcuts**, add jscdShot as an applicat
 
 ## Compatibility
 
-- **Hyprland** and **KDE Plasma 6** (tested on 6.8) are supported.
+- **Hyprland** and **KDE Plasma 6** (tested on 6.8) are supported. Window selection and the settings are not tested on Hyprland yet.
 - **Other wlroots-style compositors**, such as Sway, River, Niri and Wayfire, should work but are not tested. `W` + click does not select windows there.
 - **GNOME**, X11, Windows and macOS are not supported.
 

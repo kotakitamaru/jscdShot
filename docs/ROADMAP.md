@@ -27,10 +27,11 @@
 
 - [x] Selecting a window with `W` + click
 - [x] Settings: updates, colors, shortcuts and save folder
+- [x] Animated settings and style bar
 
 ## To verify
 
-- [ ] Hyprland with the v0.3.0 changes
+- [ ] Hyprland with everything since v0.3.0, such as window selection and the settings
 - [ ] Plasma 6 versions older than 6.8
 - [ ] Rotated and HDR monitors
 - [ ] Startup on AMD, NVIDIA and two-GPU machines

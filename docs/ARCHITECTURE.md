@@ -5,7 +5,7 @@
 1. `main.rs` captures every monitor before any window opens, so the screen looks frozen. Fonts, the GPU driver and the list of windows load in the background meanwhile.
 2. `platform/shell_wl.rs` opens one fullscreen overlay per monitor. A Wayland surface cannot span monitors.
 3. `AppState` (`app/mod.rs`) handles every event. All overlays draw the same state.
-4. `export.rs` renders the selection to PNG, which goes to the clipboard or a file, and the app exits.
+4. `render/export.rs` renders the selection to PNG, which goes to the clipboard or a file, and the app exits.
 
 ## Modules
 
@@ -26,7 +26,7 @@ src/
 │   └── palette.rs   The colors to choose from, and changing them
 ├── annotations/
 │   ├── mod.rs       Annotation and Style
-│   ├── tool.rs      ToolKind: names and default keys
+│   ├── tool.rs      ToolKind: names, default keys and options
 │   ├── store.rs     Drawing in progress, undo and redo
 │   ├── paint.rs     Turns an annotation into shapes to draw
 │   ├── shapes.rs    Paths for clean shapes, Shift constraints
@@ -67,7 +67,7 @@ src/
     └── update.rs        Checks for and installs new versions
 ```
 
-Only `platform/` talks to Wayland or D-Bus. Tests live in `tests/`.
+Only `platform/` talks to Wayland or D-Bus. Tests live in `tests/`. GitHub checks formatting, lint and tests on every push.
 
 ## Coordinates
 
@@ -89,7 +89,6 @@ Shadows are small blurred images made in `shadow.rs` from the same shapes. They 
 2. Create and update it in `AnnotationStore` (`store.rs`).
 3. Describe how it looks in `shapes_of` (`paint.rs`).
 4. Give it an icon (`icons.rs`) and a place in `TOOL_GROUPS` (`toolbar.rs`).
-
 5. Add it to `Action::ALL` (`keymap.rs`), so that its key works and can be changed.
 
 ## Background helpers
@@ -112,6 +111,7 @@ The overlay covers every window, including the system's folder dialog. While the
 - **Loading every installed GPU driver** takes about 100 ms. `gpu.rs` keeps only the Vulkan drivers for the GPUs in the machine. If none of them works, the app restarts itself with all drivers and OpenGL. Setting `WGPU_BACKEND` or `VK_DRIVER_FILES` turns this selection off.
 - **Textures over 2 MB** load asynchronously in `iced_wgpu`, and `iced_exwlshell` 0.21 ignores the redraw that follows. `shell_wl.rs` requests redraws until all screenshots are visible.
 - **Holding a key** does nothing on KWin with `iced_exwlshell` 0.21, which ignores the "repeated" key events KWin sends. `shell_wl.rs` repeats held keys itself.
+- **Pasting into text fields** does not work by itself, because the app turns iced's clipboard off. `shell_wl.rs` handles `Ctrl+V` and reads the clipboard itself.
 - **Images in an iced canvas** render above its strokes, so blurs and shadows have a separate canvas underneath.
 - **Transparency** is blended in linear light by iced but in sRGB by the export. `canvas.rs` adjusts shadows so both look the same.
 - **Releasing the button on another monitor** may come without a position. The last known one is used.
