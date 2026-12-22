@@ -2,7 +2,7 @@
 
 ## Flow
 
-1. `main.rs` captures every monitor before any window opens, so the screen looks frozen. Fonts and the GPU driver load in the background meanwhile.
+1. `main.rs` captures every monitor before any window opens, so the screen looks frozen. Fonts, the GPU driver and the list of windows load in the background meanwhile.
 2. `platform/shell_wl.rs` opens one fullscreen overlay per monitor. A Wayland surface cannot span monitors.
 3. `AppState` (`app.rs`) handles every event. All overlays draw the same state.
 4. `export.rs` renders the selection to PNG, which goes to the clipboard or a file, and the app exits.
@@ -47,7 +47,10 @@ src/
     ├── gpu.rs           Picks and preloads the GPU driver
     ├── notify.rs        Notifications
     ├── shell_wl.rs      Overlay windows and keyboard input
-    └── update.rs        Checks for and installs new versions
+    ├── update.rs        Checks for and installs new versions
+    ├── windows.rs       Lists visible windows, so that `Ctrl` + click can select one
+    ├── windows_hyprland.rs  Hyprland, through its socket
+    └── windows_kwin.rs  KDE Plasma, through a KWin script
 ```
 
 Only `platform/` talks to Wayland or D-Bus. Tests live in `tests/`.

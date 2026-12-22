@@ -5,6 +5,9 @@ pub mod gpu;
 pub mod notify;
 pub mod shell_wl;
 pub mod update;
+pub mod windows;
+pub mod windows_hyprland;
+pub mod windows_kwin;
 
 use std::ffi::OsStr;
 use std::process::{Command, Stdio};

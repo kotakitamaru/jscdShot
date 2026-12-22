@@ -15,6 +15,7 @@ use iced_exwlshell::to_exwlshell_message;
 use crate::app::{AppCommand, AppEvent, AppState};
 use crate::capture::MonitorCapture;
 use crate::config::Config;
+use crate::geometry::Rect;
 use crate::platform;
 use crate::shortcuts::{map_key_shortcut, map_text_key, repeats_while_held};
 use crate::ui;
@@ -71,10 +72,10 @@ enum Message {
     WindowClosed(window::Id),
 }
 
-pub fn run_overlay(monitors: Vec<MonitorCapture>) -> Result<(), String> {
+pub fn run_overlay(monitors: Vec<MonitorCapture>, windows: Vec<Rect>) -> Result<(), String> {
     iced_exwlshell::disable_clipboard();
 
-    let initial_monitors = Mutex::new(Some(monitors));
+    let initial = Mutex::new(Some((monitors, windows)));
 
     let wl_settings = ExWlSettings {
         layer_settings: LayerShellSettings {
@@ -92,12 +93,12 @@ pub fn run_overlay(monitors: Vec<MonitorCapture>) -> Result<(), String> {
 
     iced_exwlshell::daemon(
         move || {
-            let captures = initial_monitors
+            let (captures, windows) = initial
                 .lock()
-                .expect("initial_monitors lock poisoned")
+                .expect("initial lock poisoned")
                 .take()
                 .unwrap_or_default();
-            boot(captures)
+            boot(captures, windows)
         },
         NAMESPACE,
         update,
@@ -114,7 +115,7 @@ pub fn run_overlay(monitors: Vec<MonitorCapture>) -> Result<(), String> {
     .map_err(|e| format!("Failed to run Wayland overlay: {e}"))
 }
 
-fn boot(captures: Vec<MonitorCapture>) -> (ShellState, Task<Message>) {
+fn boot(captures: Vec<MonitorCapture>, windows: Vec<Rect>) -> (ShellState, Task<Message>) {
     let mut surfaces = Vec::with_capacity(captures.len());
     let mut window_to_monitor = HashMap::with_capacity(captures.len());
     let mut open_tasks = Vec::with_capacity(captures.len());
@@ -151,8 +152,10 @@ fn boot(captures: Vec<MonitorCapture>) -> (ShellState, Task<Message>) {
     }
 
     let config = Config::load();
+    let mut app = AppState::with_config(captures, config);
+    app.windows = windows;
     let state = ShellState {
-        app: AppState::with_config(captures, config),
+        app,
         saved_config: config,
         surfaces,
         window_to_monitor,

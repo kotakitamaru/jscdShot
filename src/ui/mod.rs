@@ -40,6 +40,8 @@ pub fn view_monitor<'a, Message: Clone + 'a>(
         monitor_idx,
         monitor,
         selection: &state.selection,
+        hovered_window: state.hovered_window(),
+        picking_window: state.is_picking_window(),
         annotations: &state.annotations,
         active_tool: state.active_tool,
         pointer_active: state.is_pointer_active(),

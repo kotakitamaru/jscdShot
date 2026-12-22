@@ -13,10 +13,12 @@ pub enum PointerAction {
     UseTool,
     MoveSelection,
     ResizeSelection,
+    PickWindow,
 }
 
 pub fn map_pointer_shortcut(button: mouse::Button, modifiers: Modifiers) -> Option<PointerAction> {
     match button {
+        mouse::Button::Left if modifiers.control() => Some(PointerAction::PickWindow),
         mouse::Button::Left if modifiers.alt() => Some(PointerAction::MoveSelection),
         mouse::Button::Left => Some(PointerAction::UseTool),
         mouse::Button::Right if modifiers.alt() => Some(PointerAction::ResizeSelection),

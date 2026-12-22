@@ -43,6 +43,7 @@ The bar next to the selection sets the color, size, hand-drawn style, shadow and
 | `F` | Fill new rectangles and circles, which also hides what is behind them |
 | Scroll | Change the size |
 | Arrow keys | Move the selection by 1 pixel, or by 10 with `Shift` |
+| `Ctrl` + click | Select the window under the pointer |
 | `Alt` + left-drag | Move the selection with any tool |
 | `Alt` + right-drag | Resize the selection from the nearest side or corner |
 
@@ -95,7 +96,7 @@ Open **System Settings → Keyboard → Shortcuts**, add jscdShot as an applicat
 ## Compatibility
 
 - **Hyprland** and **KDE Plasma 6** (tested on 6.8) are supported.
-- **Other wlroots-style compositors**, such as Sway, River, Niri and Wayfire, should work but are not tested.
+- **Other wlroots-style compositors**, such as Sway, River, Niri and Wayfire, should work but are not tested. `Ctrl` + click does not select windows there.
 - **GNOME**, X11, Windows and macOS are not supported.
 
 A working Vulkan or OpenGL driver is required. `grim`, `slurp` and `wl-copy` are not.

@@ -65,6 +65,8 @@ pub enum AppCommand {
 
 pub struct AppState {
     pub monitors: Vec<MonitorCapture>,
+    /// Front to back. Empty if the desktop does not tell where windows are.
+    pub windows: Vec<Rect>,
     pub desktop_bounds: Rect,
     pub selection: Selection,
     pub active_tool: ToolKind,
@@ -73,6 +75,7 @@ pub struct AppState {
     pub modifiers: Modifiers,
     drag_button: Option<mouse::Button>,
     blur_preview_at: Option<Instant>,
+    hovered_window: Option<Rect>,
 }
 
 impl AppState {
@@ -87,6 +90,7 @@ impl AppState {
         config.apply_to(&mut style);
         Self {
             monitors,
+            windows: Vec::new(),
             desktop_bounds,
             selection: Selection::default(),
             active_tool: ToolKind::Select,
@@ -95,11 +99,29 @@ impl AppState {
             modifiers: Modifiers::default(),
             drag_button: None,
             blur_preview_at: None,
+            hovered_window: None,
         }
     }
 
     pub fn is_pointer_active(&self) -> bool {
         self.selection.is_dragging() || self.annotations.is_drawing()
+    }
+
+    pub fn is_picking_window(&self) -> bool {
+        self.modifiers.control() && !self.windows.is_empty() && !self.is_pointer_active()
+    }
+
+    /// The window that a click would select.
+    pub fn hovered_window(&self) -> Option<Rect> {
+        self.hovered_window.filter(|_| self.is_picking_window())
+    }
+
+    fn hover(&mut self, global: Point) {
+        self.hovered_window = self
+            .windows
+            .iter()
+            .find(|window| window.contains(global))
+            .and_then(|window| window.intersect(&self.desktop_bounds));
     }
 
     pub fn handle_event(&mut self, event: AppEvent) -> AppCommand {
@@ -164,7 +186,11 @@ impl AppState {
             }
             AppEvent::Undo => self.annotations.undo(),
             AppEvent::Redo => self.annotations.redo(),
-            AppEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers,
+            AppEvent::ModifiersChanged(modifiers) => {
+                self.modifiers = modifiers;
+                // Shown again when the pointer moves, so shortcuts such as Ctrl+C do not flash it.
+                self.hovered_window = None;
+            }
             AppEvent::CopySelection => {
                 return self.export_with(|png| platform::clipboard_wl::copy_png(&png));
             }
@@ -192,6 +218,13 @@ impl AppState {
             return;
         };
         if action == PointerAction::UseTool && self.finish_text() {
+            return;
+        }
+        if action == PointerAction::PickWindow {
+            self.hover(global);
+            if let Some(window) = self.hovered_window.take() {
+                self.selection.select(window);
+            }
             return;
         }
         self.drag_button = Some(button);
@@ -228,6 +261,8 @@ impl AppState {
             {
                 self.refresh_blur_preview();
             }
+        } else if self.is_picking_window() {
+            self.hover(global);
         }
     }
 

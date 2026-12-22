@@ -114,6 +114,8 @@ pub struct OverlayCanvas<'a, Message> {
     pub monitor_idx: usize,
     pub monitor: &'a MonitorCapture,
     pub selection: &'a Selection,
+    pub hovered_window: Option<Rect>,
+    pub picking_window: bool,
     pub annotations: &'a AnnotationStore,
     pub active_tool: ToolKind,
     pub pointer_active: bool,
@@ -146,12 +148,16 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
                     .and_capture(),
                 )
             }
-            Event::Mouse(mouse::Event::CursorMoved { position }) if self.pointer_active => Some(
-                canvas::Action::publish((self.map_event)(AppEvent::PointerMoved {
-                    monitor_idx: self.monitor_idx,
-                    local: Point::new(position.x, position.y),
-                })),
-            ),
+            Event::Mouse(mouse::Event::CursorMoved { position })
+                if self.pointer_active || self.picking_window =>
+            {
+                Some(canvas::Action::publish((self.map_event)(
+                    AppEvent::PointerMoved {
+                        monitor_idx: self.monitor_idx,
+                        local: Point::new(position.x, position.y),
+                    },
+                )))
+            }
             Event::Mouse(mouse::Event::ButtonReleased(
                 button @ (mouse::Button::Left | mouse::Button::Right),
             )) if self.pointer_active => {
@@ -229,7 +235,9 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
         });
 
         self.draw_scrim(&mut frame);
-        if let Some(selection) = self.selection.rect() {
+        if let Some(window) = self.hovered_window {
+            self.draw_outline(&mut frame, window);
+        } else if let Some(selection) = self.selection.rect() {
             self.draw_selection(&mut frame, selection);
             if self.show_size_label && selection.width >= 1.0 && selection.height >= 1.0 {
                 self.draw_size_label(&mut frame, selection);
@@ -250,6 +258,9 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
         }
         if let Some(handle) = self.selection.resizing_handle() {
             return handle_cursor(handle);
+        }
+        if self.hovered_window.is_some() {
+            return mouse::Interaction::Pointer;
         }
         if self.modifiers.alt() && self.selection.rect().is_some() && !self.pointer_active {
             return mouse::Interaction::Grab;
@@ -278,7 +289,8 @@ impl<Message> OverlayCanvas<'_, Message> {
         };
 
         let (w, h) = (monitor.width, monitor.height);
-        let Some(hole) = self.selection.rect().and_then(|s| s.intersect(monitor)) else {
+        let bright = self.hovered_window.or(self.selection.rect());
+        let Some(hole) = bright.and_then(|area| area.intersect(monitor)) else {
             return fill(0.0, 0.0, w, h);
         };
         let hole = hole.to_local(monitor);
@@ -288,12 +300,16 @@ impl<Message> OverlayCanvas<'_, Message> {
         fill(hole.right(), hole.y, w - hole.right(), hole.height);
     }
 
-    fn draw_selection(&self, frame: &mut canvas::Frame, selection: Rect) {
-        let local = to_iced_rect(selection.to_local(&self.monitor.logical_rect));
+    fn draw_outline(&self, frame: &mut canvas::Frame, area: Rect) {
+        let local = to_iced_rect(area.to_local(&self.monitor.logical_rect));
         frame.stroke(
             &Path::rectangle(local.position(), local.size()),
             Stroke::default().with_color(ACCENT).with_width(1.8),
         );
+    }
+
+    fn draw_selection(&self, frame: &mut canvas::Frame, selection: Rect) {
+        self.draw_outline(frame, selection);
         for handle in ResizeHandle::ALL {
             let center = self
                 .monitor

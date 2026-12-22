@@ -39,6 +39,10 @@ impl Selection {
         self.rect
     }
 
+    pub fn select(&mut self, rect: Rect) {
+        self.rect = Some(rect);
+    }
+
     pub fn is_dragging(&self) -> bool {
         self.drag.is_some()
     }
