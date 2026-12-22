@@ -6,7 +6,7 @@ use iced::mouse::Button;
 use jscd_shot::annotations::ToolKind;
 use jscd_shot::app::{AppEvent, AppState};
 use jscd_shot::geometry::{Point, Rect};
-use jscd_shot::platform::{windows_hyprland, windows_kwin};
+use jscd_shot::platform::windows::{hyprland, kwin};
 
 const SCREEN: Rect = Rect::new(0.0, 0.0, 1920.0, 1080.0);
 const FRONT: Rect = Rect::new(100.0, 100.0, 400.0, 300.0);
@@ -86,13 +86,13 @@ fn without_the_key_windows_do_not_matter() {
 #[test]
 fn reads_windows_from_kwin() {
     assert_eq!(
-        windows_kwin::parse("0 20 1920 1060\n-55.5 710.25 373 210"),
+        kwin::parse("0 20 1920 1060\n-55.5 710.25 373 210"),
         [
             Rect::new(0.0, 20.0, 1920.0, 1060.0),
             Rect::new(-55.5, 710.25, 373.0, 210.0),
         ]
     );
-    assert!(windows_kwin::parse("").is_empty());
+    assert!(kwin::parse("").is_empty());
 }
 
 #[test]
@@ -118,9 +118,9 @@ fn reads_visible_windows_from_hyprland_front_to_back() {
         window(7, "1", r#""floating": false, "fullscreen": false"#),
     ];
     let clients = format!("[{}]", clients.join(","));
-    let found = windows_hyprland::parse(monitors, &clients).unwrap();
+    let found = hyprland::parse(monitors, &clients).unwrap();
     let order: Vec<f32> = found.iter().map(|w| w.x).collect();
     assert_eq!(order, [3.0, 4.0, 1.0, 7.0, 2.0]);
 
-    assert!(windows_hyprland::parse("unknown request", "[]").is_err());
+    assert!(hyprland::parse("unknown request", "[]").is_err());
 }

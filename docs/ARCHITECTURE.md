@@ -41,17 +41,20 @@ src/
 │   ├── icons.rs     Toolbar icons
 │   └── theme.rs     Shared colors
 └── platform/
-    ├── mod.rs           Picks the capture backend, starts the background helpers
-    ├── capture_kwin.rs  KDE Plasma, through KWin's D-Bus API
-    ├── capture_wlr.rs   Hyprland and other wlroots compositors
+    ├── mod.rs           Desktop detection, starts the background helpers
+    ├── capture/
+    │   ├── mod.rs       Captures all monitors at once
+    │   ├── kwin.rs      KDE Plasma, through KWin's D-Bus API
+    │   └── wlr.rs       Hyprland and other wlroots compositors
+    ├── windows/
+    │   ├── mod.rs       Lists visible windows, so that `W` + click can select one
+    │   ├── kwin.rs      KDE Plasma, through a KWin script
+    │   └── hyprland.rs  Hyprland, through its socket
     ├── clipboard_wl.rs  Clipboard helper
     ├── gpu.rs           Picks and preloads the GPU driver
     ├── notify.rs        Notifications
     ├── shell_wl.rs      Overlay windows and keyboard input
-    ├── update.rs        Checks for and installs new versions
-    ├── windows.rs       Lists visible windows, so that `W` + click can select one
-    ├── windows_hyprland.rs  Hyprland, through its socket
-    └── windows_kwin.rs  KDE Plasma, through a KWin script
+    └── update.rs        Checks for and installs new versions
 ```
 
 Only `platform/` talks to Wayland or D-Bus. Tests live in `tests/`.

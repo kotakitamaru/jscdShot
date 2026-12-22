@@ -2,7 +2,7 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::time::Duration;
 
-use jscd_shot::platform::{self, clipboard_wl, gpu, notify, shell_wl, update, windows};
+use jscd_shot::platform::{capture, clipboard_wl, gpu, notify, shell_wl, update, windows};
 
 /// Extra time after the screenshots are ready. The list normally arrives before them.
 const WINDOWS_TIMEOUT: Duration = Duration::from_millis(50);
@@ -38,7 +38,7 @@ fn run() -> Result<(), String> {
             unsafe { gpu::select_drivers() };
             let warm_up = gpu::warm_up();
             let windows = windows::list_in_background();
-            let monitors = platform::capture_all_monitors()?;
+            let monitors = capture::all_monitors()?;
             let windows = windows.recv_timeout(WINDOWS_TIMEOUT).unwrap_or_default();
             // Kept alive so the driver stays loaded until the overlay uses it.
             let _instance = warm_up.join();

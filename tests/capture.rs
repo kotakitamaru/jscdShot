@@ -1,4 +1,4 @@
-use jscd_shot::platform::capture_kwin::decode_pixels;
+use jscd_shot::platform::capture::decode_pixels;
 use jscd_shot::platform::names_kde;
 
 const RGB32: u32 = 4;
