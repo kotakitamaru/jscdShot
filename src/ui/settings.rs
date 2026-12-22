@@ -1,11 +1,10 @@
 use std::sync::LazyLock;
 
-use iced::widget::{
-    button, column, container, opaque, row, scrollable, space, text, text_input, toggler,
-};
+use iced::widget::{button, column, container, opaque, row, space, text, text_input, toggler};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Size};
 
 use crate::app::keymap::Action;
+use crate::app::motion::StyleParts;
 use crate::app::{AppEvent, AppState, UpdateStatus};
 use crate::geometry::Rect;
 use crate::save;
@@ -14,7 +13,7 @@ use crate::ui::theme::{ACCENT, PANEL_BORDER, PANEL_TEXT};
 use crate::ui::toolbar::{
     ACCENT_HOVER, BUTTON_SIZE, DIVIDER, FULL_STYLE_BAR_HEIGHT, ON_ACCENT, STROKE_BUTTON_HEIGHT,
     STYLE_BAR_PADDING, STYLE_BAR_SPACING, STYLE_BAR_WIDTH, SWATCHES_HEIGHT, TOGGLE_SPACING,
-    TOOL_GROUPS, button_style, hover_background, panel_style, style_buttons, with_tip,
+    TOOL_GROUPS, button_style, hover_background, panel_style, style_buttons, window, with_tip,
 };
 use crate::ui::{picker, placement};
 
@@ -51,7 +50,7 @@ const ACTIONS: [(IconKind, Action); 5] = [
 
 /// Monitor index and area of the fully open settings, and whether the style bar is on their right side.
 pub fn place(state: &AppState, tools_bar: Option<(usize, Rect)>) -> Option<(usize, Rect, bool)> {
-    if !state.settings_open && !state.are_settings_moving() {
+    if !state.settings_open && !state.motion.are_settings_moving() {
         return None;
     }
     let bar = Size::new(STYLE_BAR_WIDTH, FULL_STYLE_BAR_HEIGHT);
@@ -74,7 +73,7 @@ pub fn view<'a, Message: Clone + 'a>(
     grows_left: bool,
     map_event: fn(AppEvent) -> Message,
 ) -> Element<'a, Message> {
-    let buttons = style_buttons(state, true, map_event);
+    let buttons = style_buttons(state, StyleParts::ALL, map_event);
     let names = names(state, grows_left, map_event);
     let keys = keys(state, map_event);
     let top = if grows_left {
@@ -102,12 +101,7 @@ pub fn view<'a, Message: Clone + 'a>(
     .width(Length::Fixed(WIDTH))
     .height(Length::Fixed(height(state)));
 
-    // Unlike a container, this does not squeeze content that is larger than itself.
-    let hidden = scrollable::Scrollbar::hidden();
-    let window = scrollable(content).direction(scrollable::Direction::Both {
-        vertical: hidden,
-        horizontal: hidden,
-    });
+    let window = window(content);
     let window = if grows_left {
         window.anchor_right()
     } else {

@@ -21,6 +21,7 @@ src/
 │   ├── mod.rs       AppState and AppEvent: everything the user can do
 │   ├── selection.rs Creating, moving and resizing the selection
 │   ├── keymap.rs    Actions and their shortcuts, which can be changed
+│   ├── motion.rs    Animations of the settings and the style bar
 │   ├── shortcuts.rs Turns key presses and mouse buttons into events
 │   └── palette.rs   The colors to choose from, and changing them
 ├── annotations/

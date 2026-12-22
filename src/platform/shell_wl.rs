@@ -239,12 +239,12 @@ fn subscription(state: &ShellState) -> Subscription<Message> {
     } else {
         iced::time::every(Duration::from_millis(8)).map(|_| Message::PollImages)
     };
-    let settings_motion = if state.app.are_settings_moving() {
+    let motion = if state.app.motion.is_active() {
         window::frames().map(|_| Message::Animate)
     } else {
         Subscription::none()
     };
-    Subscription::batch([events, key_repeat, key_release, image_poll, settings_motion])
+    Subscription::batch([events, key_repeat, key_release, image_poll, motion])
 }
 
 fn update(state: &mut ShellState, message: Message) -> Task<Message> {

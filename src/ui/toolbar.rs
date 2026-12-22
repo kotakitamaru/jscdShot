@@ -1,8 +1,12 @@
-use iced::widget::{button, column, container, mouse_area, opaque, row, text, tooltip};
+use iced::widget::scrollable::{Direction, Scrollable, Scrollbar};
+use iced::widget::{
+    button, column, container, mouse_area, opaque, row, scrollable, space, text, tooltip,
+};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Shadow, Vector, mouse};
 
 use crate::annotations::{COLOR_PALETTE, ToolKind};
 use crate::app::keymap::Action;
+use crate::app::motion::StyleParts;
 use crate::app::{AppEvent, AppState, UpdateStatus};
 use crate::ui::icons::{IconKind, icon};
 use crate::ui::theme::{self, ACCENT, PANEL_BG, PANEL_BORDER, PANEL_TEXT};
@@ -38,28 +42,20 @@ const ACTIVE_BG: Color = Color::from_rgb(0.247, 0.373, 0.49);
 const BTN_HOVER: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.09);
 const ICON_DISABLED: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.28);
 
+const DIVIDER_HEIGHT: f32 = 1.0 + STYLE_BAR_SPACING * 2.0;
+const COLORS_HEIGHT: f32 = SWATCHES_HEIGHT + DIVIDER_HEIGHT;
+const TOGGLES_HEIGHT: f32 = STYLE_BAR_SPACING + BUTTON_SIZE * 2.0 + TOGGLE_SPACING;
+const FILLED_HEIGHT: f32 = TOGGLE_SPACING + BUTTON_SIZE;
+
 /// The settings pane shows the style bar with everything in it, whatever the tool.
-pub const FULL_STYLE_BAR_HEIGHT: f32 = bar_height(true, 3);
+pub const FULL_STYLE_BAR_HEIGHT: f32 = style_bar_height(StyleParts::ALL);
 
-pub fn style_bar_height(tool: ToolKind) -> f32 {
-    match tool {
-        ToolKind::Select => STYLE_BAR_PADDING * 2.0 + BUTTON_SIZE,
-        ToolKind::Blur => bar_height(false, 0),
-        _ => bar_height(true, if tool.can_fill() { 3 } else { 2 }),
-    }
-}
-
-const fn bar_height(has_colors: bool, toggle_count: u8) -> f32 {
-    let divider = 1.0 + STYLE_BAR_SPACING * 2.0;
-    let mut height = STYLE_BAR_PADDING * 2.0 + STROKE_BUTTON_HEIGHT + divider + BUTTON_SIZE;
-    if has_colors {
-        height += SWATCHES_HEIGHT + divider;
-    }
-    if toggle_count > 0 {
-        let count = toggle_count as f32;
-        height += STYLE_BAR_SPACING + BUTTON_SIZE * count + TOGGLE_SPACING * (count - 1.0);
-    }
-    height
+pub const fn style_bar_height(parts: StyleParts) -> f32 {
+    STYLE_BAR_PADDING * 2.0
+        + BUTTON_SIZE
+        + (COLORS_HEIGHT + TOGGLES_HEIGHT) * parts.colors
+        + (STROKE_BUTTON_HEIGHT + DIVIDER_HEIGHT) * parts.size
+        + FILLED_HEIGHT * parts.filled
 }
 
 fn panel_shadow() -> Shadow {
@@ -170,9 +166,10 @@ pub fn view_tools_bar<'a, Message: Clone + 'a>(
 
 pub fn view_style_bar<'a, Message: Clone + 'a>(
     state: &'a AppState,
+    parts: StyleParts,
     map_event: fn(AppEvent) -> Message,
 ) -> Element<'a, Message> {
-    let bar = container(style_buttons(state, false, map_event))
+    let bar = container(style_buttons(state, parts, map_event))
         .style(|_theme| panel_style(STYLE_BAR_WIDTH * 0.5));
     opaque(bar)
 }
@@ -180,41 +177,25 @@ pub fn view_style_bar<'a, Message: Clone + 'a>(
 /// The content of the style bar, which stays in place when the settings open around it.
 pub(super) fn style_buttons<'a, Message: Clone + 'a>(
     state: &'a AppState,
-    show_all: bool,
+    parts: StyleParts,
     map_event: fn(AppEvent) -> Message,
 ) -> Element<'a, Message> {
-    let tool = state.active_tool;
-    let mut buttons = column![]
-        .width(Length::Fill)
-        .spacing(STYLE_BAR_SPACING)
-        .align_x(Alignment::Center);
-
-    if show_all || !matches!(tool, ToolKind::Select | ToolKind::Blur) {
-        let swatches = column(
-            state
-                .palette
-                .colors()
-                .into_iter()
-                .enumerate()
-                .map(|(idx, rgba)| {
-                    color_swatch(
-                        rgba,
-                        state.palette.selected() == Some(idx),
-                        map_event(AppEvent::SelectColor(idx)),
-                    )
-                }),
-        );
-        buttons = buttons
-            .push(swatches)
-            .push(h_divider())
-            .push(stroke_button(state, map_event))
-            .push(style_toggles(state, show_all || tool.can_fill(), map_event))
-            .push(h_divider());
-    } else if tool == ToolKind::Blur {
-        buttons = buttons
-            .push(stroke_button(state, map_event))
-            .push(h_divider());
-    }
+    let swatches = state.palette.colors().into_iter().enumerate();
+    let swatches = column(swatches.map(|(idx, rgba)| {
+        color_swatch(
+            rgba,
+            state.palette.selected() == Some(idx),
+            map_event(AppEvent::SelectColor(idx)),
+        )
+    }));
+    let toggle = |kind, action, on| style_toggle(state, kind, action, on, map_event);
+    let style = &state.style;
+    let toggles = column![
+        toggle(IconKind::Sketch, Action::HandDrawn, style.sketchy),
+        toggle(IconKind::Shadow, Action::Shadow, style.shadow),
+    ]
+    .spacing(TOGGLE_SPACING);
+    let filled = toggle(IconKind::Filled, Action::Filled, style.filled);
 
     let has_update = matches!(state.update_status, UpdateStatus::Available(_));
     let gear = icon_button(
@@ -231,7 +212,37 @@ pub(super) fn style_buttons<'a, Message: Clone + 'a>(
         Some(map_event(AppEvent::ToggleSettings)),
     );
 
-    let content = container(buttons.push(gear))
+    let buttons = column![]
+        .push(part(
+            column![swatches, space().height(STYLE_BAR_SPACING), h_divider()]
+                .align_x(Alignment::Center),
+            COLORS_HEIGHT,
+            parts.colors,
+        ))
+        .push(part(
+            stroke_button(state, map_event),
+            STROKE_BUTTON_HEIGHT,
+            parts.size,
+        ))
+        .push(part(
+            column![space().height(STYLE_BAR_SPACING), toggles],
+            TOGGLES_HEIGHT,
+            parts.colors,
+        ))
+        .push(part(
+            column![space().height(TOGGLE_SPACING), filled],
+            FILLED_HEIGHT,
+            parts.filled,
+        ))
+        .push(part(
+            column![space().height(STYLE_BAR_SPACING), h_divider()],
+            DIVIDER_HEIGHT,
+            parts.size,
+        ))
+        .push(gear)
+        .width(Length::Fill)
+        .align_x(Alignment::Center);
+    let content = container(buttons)
         .width(Length::Fixed(STYLE_BAR_WIDTH))
         .padding(Padding::from([STYLE_BAR_PADDING, 0.0]));
     mouse_area(content)
@@ -246,38 +257,55 @@ pub(super) fn style_buttons<'a, Message: Clone + 'a>(
         .into()
 }
 
-fn style_toggles<'a, Message: Clone + 'a>(
+/// Cuts off the part of the style bar that does not show yet.
+fn part<'a, Message: 'a>(
+    content: impl Into<Element<'a, Message>>,
+    height: f32,
+    share: f32,
+) -> Option<Element<'a, Message>> {
+    let content = container(content)
+        .center_x(Length::Fixed(STYLE_BAR_WIDTH))
+        .height(Length::Fixed(height));
+    if share <= 0.0 {
+        None
+    } else if share < 1.0 {
+        Some(window(content).height(Length::Fixed(height * share)).into())
+    } else {
+        Some(content.into())
+    }
+}
+
+/// Unlike a container, this does not squeeze content that is larger than itself.
+pub(super) fn window<'a, Message: 'a>(
+    content: impl Into<Element<'a, Message>>,
+) -> Scrollable<'a, Message> {
+    let hidden = Scrollbar::hidden();
+    scrollable(content).direction(Direction::Both {
+        vertical: hidden,
+        horizontal: hidden,
+    })
+}
+
+fn style_toggle<'a, Message: Clone + 'a>(
     state: &'a AppState,
-    show_filled: bool,
+    kind: IconKind,
+    action: Action,
+    on: bool,
     map_event: fn(AppEvent) -> Message,
 ) -> Element<'a, Message> {
-    let toggle = |kind, action: Action, on: bool| {
-        icon_button(
-            kind,
-            format!(
-                "{}: {} ({})",
-                action.label(),
-                if on { "On" } else { "Off" },
-                state.keymap.shortcut(action)
-            ),
-            if on {
-                ButtonTone::Active
-            } else {
-                ButtonTone::Normal
-            },
-            tooltip::Position::Left,
-            Some(map_event(action.event())),
-        )
+    let tone = if on {
+        ButtonTone::Active
+    } else {
+        ButtonTone::Normal
     };
-    let style = &state.style;
-    let filled = show_filled.then(|| toggle(IconKind::Filled, Action::Filled, style.filled));
-    column![
-        toggle(IconKind::Sketch, Action::HandDrawn, style.sketchy,),
-        toggle(IconKind::Shadow, Action::Shadow, style.shadow,),
-    ]
-    .push(filled)
-    .spacing(TOGGLE_SPACING)
-    .into()
+    let tip = format!(
+        "{}: {} ({})",
+        action.label(),
+        if on { "On" } else { "Off" },
+        state.keymap.shortcut(action)
+    );
+    let event = Some(map_event(action.event()));
+    icon_button(kind, tip, tone, tooltip::Position::Left, event)
 }
 
 fn color_swatch<'a, Message: Clone + 'a>(

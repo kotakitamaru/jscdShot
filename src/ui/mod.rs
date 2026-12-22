@@ -31,11 +31,12 @@ pub fn view_monitor<'a, Message: Clone + 'a>(
     let tools_bar = tools_bar.filter(|(tools_idx, tools)| {
         settings.is_none_or(|(idx, pane, _)| idx != *tools_idx || pane.intersect(tools).is_none())
     });
-    let height = style_bar_height(state.active_tool);
+    let parts = state.motion.style_parts();
+    let height = style_bar_height(parts);
     let closed_bar = placement::style_bar(state, STYLE_BAR_WIDTH, height, tools_bar);
     let style_bar = match (closed_bar, settings) {
         (Some((_, bar)), Some((idx, pane, _))) => {
-            Some((idx, bar.towards(&pane, state.settings_progress())))
+            Some((idx, bar.towards(&pane, state.motion.settings())))
         }
         _ => closed_bar,
     };
@@ -86,7 +87,7 @@ pub fn view_monitor<'a, Message: Clone + 'a>(
     if let Some(area) = on_this_monitor(style_bar) {
         let content = match settings {
             Some((_, _, grows_left)) => settings::view(state, area, grows_left, map_event),
-            None => view_style_bar(state, map_event),
+            None => view_style_bar(state, parts, map_event),
         };
         layers.push(at(area, content));
     }

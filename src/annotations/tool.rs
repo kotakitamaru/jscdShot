@@ -53,6 +53,10 @@ impl ToolKind {
         }
     }
 
+    pub const fn has_color(self) -> bool {
+        !matches!(self, ToolKind::Select | ToolKind::Blur)
+    }
+
     pub const fn can_fill(self) -> bool {
         matches!(self, ToolKind::Rect | ToolKind::Ellipse)
     }

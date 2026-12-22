@@ -1,4 +1,5 @@
 pub mod keymap;
+pub mod motion;
 pub mod palette;
 pub mod selection;
 pub mod shortcuts;
@@ -6,15 +7,15 @@ pub mod shortcuts;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use iced::animation::Easing;
 use iced::keyboard::Modifiers;
-use iced::{Animation, mouse};
+use iced::mouse;
 
 use crate::annotations::{
     Annotation, AnnotationStore, MAX_STROKE_WIDTH, MIN_STROKE_WIDTH, STROKE_PRESETS, Style,
     ToolKind,
 };
 use crate::app::keymap::{Action, Keymap, Shortcut};
+use crate::app::motion::Motion;
 use crate::app::palette::Palette;
 use crate::app::selection::{Selection, SelectionHit};
 use crate::app::shortcuts::{PointerAction, map_pointer_shortcut};
@@ -28,7 +29,6 @@ use crate::render::blur::{BlurPreview, Mosaic};
 use crate::render::export;
 use crate::save;
 
-const SETTINGS_MOTION: Duration = Duration::from_millis(200);
 const BLUR_PREVIEW_INTERVAL: Duration = Duration::from_millis(16);
 
 #[derive(Debug, Clone)]
@@ -174,7 +174,7 @@ pub struct AppState {
     pub pick_key_held: bool,
     hovered_window: Option<Rect>,
     pub settings_open: bool,
-    settings_motion: Animation<bool>,
+    pub motion: Motion,
     pub keymap: Keymap,
     pub rebinding: Option<Action>,
     pub confirming_reset: bool,
@@ -212,9 +212,7 @@ impl AppState {
             pick_key_held: false,
             hovered_window: None,
             settings_open: false,
-            settings_motion: Animation::new(false)
-                .duration(SETTINGS_MOTION)
-                .easing(Easing::EaseOutCubic),
+            motion: Motion::new(ToolKind::Select),
             keymap: config.keymap,
             rebinding: None,
             confirming_reset: false,
@@ -248,16 +246,7 @@ impl AppState {
 
     fn show_settings(&mut self, open: bool) {
         self.settings_open = open;
-        self.settings_motion.go_mut(open, Instant::now());
-    }
-
-    pub fn are_settings_moving(&self) -> bool {
-        self.settings_motion.is_animating(Instant::now())
-    }
-
-    /// From 0 for closed to 1 for open.
-    pub fn settings_progress(&self) -> f32 {
-        self.settings_motion.interpolate(0.0, 1.0, Instant::now())
+        self.motion.show_settings(open);
     }
 
     pub fn is_pointer_active(&self) -> bool {
@@ -317,7 +306,10 @@ impl AppState {
             AppEvent::NudgeSelection { dx, dy } => {
                 self.selection.nudge(dx, dy, &self.desktop_bounds);
             }
-            AppEvent::SelectTool(tool) => self.active_tool = tool,
+            AppEvent::SelectTool(tool) => {
+                self.active_tool = tool;
+                self.motion.show_tool(tool);
+            }
             AppEvent::SelectColor(idx) => {
                 let color = self.palette.select(idx);
                 self.set_color(color);

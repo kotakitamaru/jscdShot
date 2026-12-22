@@ -3,6 +3,7 @@ mod common;
 use common::{drag, monitor};
 use iced::mouse::Button;
 use jscd_shot::annotations::ToolKind;
+use jscd_shot::app::motion::StyleParts;
 use jscd_shot::app::{AppEvent, AppState};
 use jscd_shot::geometry::{Point, Rect};
 use jscd_shot::ui::canvas::SIZE_LABEL_HEIGHT;
@@ -86,7 +87,7 @@ fn drawing_tool_can_start_outside_selection_box() {
 #[test]
 fn bars_and_size_label_never_overlap_or_leave_the_screen() {
     let (tools_width, tools_height) = (TOOLS_BAR_WIDTH, TOOLS_BAR_HEIGHT);
-    let style_height = style_bar_height(ToolKind::Rect);
+    let style_height = style_bar_height(StyleParts::of(ToolKind::Rect));
 
     for screen in [
         SCREEN,
