@@ -5,6 +5,7 @@ use iced::mouse::Button;
 use jscd_shot::annotations::ToolKind;
 use jscd_shot::app::{AppEvent, AppState};
 use jscd_shot::geometry::{Point, Rect};
+use jscd_shot::ui::canvas::SIZE_LABEL_HEIGHT;
 use jscd_shot::ui::placement;
 use jscd_shot::ui::toolbar::{
     STYLE_BAR_WIDTH, TOOLS_BAR_HEIGHT, TOOLS_BAR_WIDTH, style_bar_height,
@@ -83,7 +84,7 @@ fn drawing_tool_can_start_outside_selection_box() {
 }
 
 #[test]
-fn bars_never_overlap_or_leave_the_screen() {
+fn bars_and_size_label_never_overlap_or_leave_the_screen() {
     let (tools_width, tools_height) = (TOOLS_BAR_WIDTH, TOOLS_BAR_HEIGHT);
     let style_height = style_bar_height(ToolKind::Rect).unwrap();
 
@@ -107,25 +108,55 @@ fn bars_never_overlap_or_leave_the_screen() {
                     let area = Rect::new(x, y, size, size).intersect(&screen).unwrap();
                     state.selection.select(area);
 
-                    let (idx, at) =
-                        placement::tools_bar(&state, tools_width, tools_height).unwrap();
-                    let tools = Rect::new(at.x, at.y, tools_width, tools_height);
-                    let (_, at) = placement::style_bar(
-                        &state,
-                        STYLE_BAR_WIDTH,
-                        style_height,
-                        Some((idx, tools)),
-                    )
-                    .unwrap();
-                    let style = Rect::new(at.x, at.y, STYLE_BAR_WIDTH, style_height);
+                    let tools = placement::tools_bar(&state, tools_width, tools_height);
+                    let style = placement::style_bar(&state, STYLE_BAR_WIDTH, style_height, tools);
+                    let bars = [tools.unwrap(), style.unwrap()];
+                    let (_, label) =
+                        placement::size_label(&state, 90.0, SIZE_LABEL_HEIGHT, &bars).unwrap();
+                    let [(_, tools), (_, style)] = bars;
 
-                    assert!(style.intersect(&tools).is_none(), "{area:?} on {screen:?}");
+                    let context = format!("{area:?} on {screen:?}");
+                    assert!(style.intersect(&tools).is_none(), "{context}");
+                    assert!(label.intersect(&tools).is_none(), "{context}");
+                    assert!(label.intersect(&style).is_none(), "{context}");
                     assert!(
-                        is_inside(tools) && is_inside(style),
-                        "{area:?} on {screen:?}"
+                        [tools, style, label].into_iter().all(is_inside),
+                        "{context}"
                     );
                 }
             }
         }
     }
+}
+
+#[test]
+fn size_label_moves_inside_when_the_tools_bar_is_above() {
+    let mut state = AppState::new(vec![monitor(SCREEN, 1.0, [0; 4])]);
+    let label_y = |state: &AppState| {
+        let tools = placement::tools_bar(state, TOOLS_BAR_WIDTH, TOOLS_BAR_HEIGHT).unwrap();
+        placement::size_label(state, 90.0, SIZE_LABEL_HEIGHT, &[tools])
+            .unwrap()
+            .1
+            .y
+    };
+
+    state
+        .selection
+        .select(Rect::new(800.0, 400.0, 200.0, 100.0));
+    assert!(label_y(&state) < 400.0);
+    state
+        .selection
+        .select(Rect::new(800.0, 970.0, 200.0, 100.0));
+    assert!(label_y(&state) > 970.0);
+}
+
+#[test]
+fn size_label_does_not_cover_a_tiny_selection() {
+    let mut state = AppState::new(vec![monitor(SCREEN, 1.0, [0; 4])]);
+    let selection = Rect::new(800.0, 1020.0, 30.0, 50.0);
+    state.selection.select(selection);
+
+    let tools = placement::tools_bar(&state, TOOLS_BAR_WIDTH, TOOLS_BAR_HEIGHT).unwrap();
+    let (_, label) = placement::size_label(&state, 90.0, SIZE_LABEL_HEIGHT, &[tools]).unwrap();
+    assert!(label.intersect(&selection).is_none());
 }

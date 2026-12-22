@@ -3,10 +3,11 @@ use crate::geometry::{Point, Rect};
 
 const GAP: f32 = 12.0;
 const MARGIN: f32 = 10.0;
+const LABEL_GAP: f32 = 8.0;
 
-/// Monitor index and local position of the tools bar: below the selection, else above it, else
+/// Monitor index and local area of the tools bar: below the selection, else above it, else
 /// inside its bottom edge. Hidden while the selection is being dragged.
-pub fn tools_bar(state: &AppState, width: f32, height: f32) -> Option<(usize, Point)> {
+pub fn tools_bar(state: &AppState, width: f32, height: f32) -> Option<(usize, Rect)> {
     let selection = settled_selection(state)?;
     let bottom_center = Point::new(selection.center_x(), selection.bottom() - 1.0);
     let (monitor_idx, monitor, visible) = anchor(state, selection, bottom_center)?;
@@ -21,17 +22,17 @@ pub fn tools_bar(state: &AppState, width: f32, height: f32) -> Option<(usize, Po
         clamp_to(monitor.height, height, visible.bottom() - height - MARGIN)
     };
     let x = clamp_to(monitor.width, width, visible.center_x() - width * 0.5);
-    Some((monitor_idx, Point::new(x, y)))
+    Some((monitor_idx, Rect::new(x, y, width, height)))
 }
 
 /// Like `tools_bar`, but right of the selection, else left, else inside its right edge. Moves away
-/// from `tools`, the monitor index and local area of the tools bar.
+/// from the tools bar.
 pub fn style_bar(
     state: &AppState,
     width: f32,
     height: f32,
     tools: Option<(usize, Rect)>,
-) -> Option<(usize, Point)> {
+) -> Option<(usize, Rect)> {
     let selection = settled_selection(state)?;
     let right_center = Point::new(selection.right() - 1.0, selection.center_y());
     let (monitor_idx, monitor, visible) = anchor(state, selection, right_center)?;
@@ -47,23 +48,23 @@ pub fn style_bar(
     };
     let y = clamp_to(monitor.height, height, visible.center_y() - height * 0.5);
     let bar = Rect::new(x, y, width, height);
-    let position = match tools {
+    let bar = match tools {
         Some((tools_idx, tools)) if tools_idx == monitor_idx => move_clear(bar, tools, monitor),
-        _ => Point::new(x, y),
+        _ => bar,
     };
-    Some((monitor_idx, position))
+    Some((monitor_idx, bar))
 }
 
 /// Moves `bar` up or down until it is clear of `tools`, whichever is closer. Without room for
 /// either, puts it beside `tools`.
-fn move_clear(bar: Rect, tools: Rect, monitor: Rect) -> Point {
+fn move_clear(bar: Rect, tools: Rect, monitor: Rect) -> Rect {
     let left = tools.x - GAP - bar.width;
     let right = tools.right() + GAP;
     let above = tools.y - GAP - bar.height;
     let below = tools.bottom() + GAP;
     let is_clear = bar.x <= left || bar.x >= right || bar.y <= above || bar.y >= below;
     if is_clear {
-        return Point::new(bar.x, bar.y);
+        return bar;
     }
 
     let distance = |y: &f32| (y - bar.y).abs();
@@ -71,17 +72,61 @@ fn move_clear(bar: Rect, tools: Rect, monitor: Rect) -> Point {
         .into_iter()
         .filter(|y| *y >= MARGIN && y + bar.height + MARGIN <= monitor.height)
         .min_by(|a, b| distance(a).total_cmp(&distance(b)));
-    match vertical {
-        Some(y) => Point::new(bar.x, y),
-        None if right + bar.width + MARGIN <= monitor.width => Point::new(right, bar.y),
-        None => Point::new(left.max(MARGIN), bar.y),
-    }
+    let (x, y) = match vertical {
+        Some(y) => (bar.x, y),
+        None if right + bar.width + MARGIN <= monitor.width => (right, bar.y),
+        None => (left.max(MARGIN), bar.y),
+    };
+    Rect::new(x, y, bar.width, bar.height)
 }
 
-/// Index of the monitor that shows the selection size label.
-pub fn size_label_monitor(state: &AppState) -> Option<usize> {
+/// Monitor index and local area of the selection size label: the first place clear of the bars out
+/// of above the selection, inside it if it fits, around it and around the bars.
+pub fn size_label(
+    state: &AppState,
+    width: f32,
+    height: f32,
+    bars: &[(usize, Rect)],
+) -> Option<(usize, Rect)> {
     let selection = state.selection.rect()?;
-    monitor_at(state, selection, Point::new(selection.x, selection.y))
+    let monitor_idx = monitor_at(state, selection, Point::new(selection.x, selection.y))?;
+    let monitor = state.monitors[monitor_idx].logical_rect;
+    let local = selection.to_local(&monitor);
+    let bars: Vec<Rect> = bars
+        .iter()
+        .filter(|(idx, _)| *idx == monitor_idx)
+        .map(|(_, bar)| *bar)
+        .collect();
+
+    let at = |x: f32, y: f32| {
+        let x = x.clamp(
+            LABEL_GAP,
+            (monitor.width - width - LABEL_GAP).max(LABEL_GAP),
+        );
+        Rect::new(x, y, width, height)
+    };
+    let above = |area: &Rect| at(area.x, area.y - height - LABEL_GAP);
+    let around = |area: &Rect| {
+        [
+            above(area),
+            at(area.x - width - LABEL_GAP, area.y),
+            at(area.right() + LABEL_GAP, area.y),
+            at(area.x, area.bottom() + LABEL_GAP),
+        ]
+    };
+    let inside_y = clamp_to(monitor.height, height, local.y + LABEL_GAP);
+    let inside = at(local.x, inside_y);
+    let fits_inside = inside.right() <= local.right() && inside.bottom() <= local.bottom();
+    let place = std::iter::once(above(&local))
+        .chain(fits_inside.then_some(inside))
+        .chain(around(&local))
+        .chain(bars.iter().flat_map(around))
+        .find(|place| {
+            place.y >= LABEL_GAP
+                && place.bottom() + LABEL_GAP <= monitor.height
+                && bars.iter().all(|bar| place.intersect(bar).is_none())
+        });
+    Some((monitor_idx, place.unwrap_or(inside)))
 }
 
 fn settled_selection(state: &AppState) -> Option<Rect> {

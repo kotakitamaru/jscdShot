@@ -110,6 +110,8 @@ impl<Message> canvas::Program<Message> for ImageCanvas<'_> {
     }
 }
 
+pub const SIZE_LABEL_HEIGHT: f32 = 24.0;
+
 pub struct OverlayCanvas<'a, Message> {
     pub monitor_idx: usize,
     pub monitor: &'a MonitorCapture,
@@ -120,7 +122,7 @@ pub struct OverlayCanvas<'a, Message> {
     pub active_tool: ToolKind,
     pub pointer_active: bool,
     pub modifiers: Modifiers,
-    pub show_size_label: bool,
+    pub size_label: Option<Rect>,
     pub map_event: fn(AppEvent) -> Message,
 }
 
@@ -239,8 +241,11 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
             self.draw_outline(&mut frame, window);
         } else if let Some(selection) = self.selection.rect() {
             self.draw_selection(&mut frame, selection);
-            if self.show_size_label && selection.width >= 1.0 && selection.height >= 1.0 {
-                self.draw_size_label(&mut frame, selection);
+            if let Some(area) = self.size_label
+                && selection.width >= 1.0
+                && selection.height >= 1.0
+            {
+                self.draw_size_label(&mut frame, selection, area);
             }
         }
 
@@ -323,28 +328,10 @@ impl<Message> OverlayCanvas<'_, Message> {
         }
     }
 
-    fn draw_size_label(&self, frame: &mut canvas::Frame, selection: Rect) {
-        const HEIGHT: f32 = 24.0;
-        const MARGIN: f32 = 8.0;
-
-        let label = format!("{:.0} × {:.0}", selection.width, selection.height);
-        let width = (label.len() as f32 * 7.2 + 16.0).max(74.0);
-        let monitor = &self.monitor.logical_rect;
-        let local = selection.to_local(monitor);
-
-        let max_x = (monitor.width - width - MARGIN).max(MARGIN);
-        let max_y = (monitor.height - HEIGHT - MARGIN).max(MARGIN);
-        let above = local.y - HEIGHT - MARGIN;
-        let x = local.x.clamp(MARGIN, max_x);
-        let y = if above >= MARGIN {
-            above
-        } else {
-            (local.y + MARGIN).clamp(MARGIN, max_y)
-        };
-
+    fn draw_size_label(&self, frame: &mut canvas::Frame, selection: Rect, area: Rect) {
         let background = Path::rounded_rectangle(
-            iced::Point::new(x, y),
-            iced::Size::new(width, HEIGHT),
+            iced::Point::new(area.x, area.y),
+            iced::Size::new(area.width, area.height),
             6.0.into(),
         );
         frame.fill(&background, PANEL_BG);
@@ -353,8 +340,8 @@ impl<Message> OverlayCanvas<'_, Message> {
             Stroke::default().with_color(PANEL_BORDER).with_width(1.0),
         );
         frame.fill_text(canvas::Text {
-            content: label,
-            position: iced::Point::new(x + width * 0.5, y + HEIGHT * 0.5),
+            content: size_text(selection),
+            position: iced::Point::new(area.center_x(), area.center_y()),
             color: PANEL_TEXT,
             size: iced::Pixels(12.0),
             align_x: iced::advanced::text::Alignment::Center,
@@ -362,6 +349,14 @@ impl<Message> OverlayCanvas<'_, Message> {
             ..Default::default()
         });
     }
+}
+
+fn size_text(selection: Rect) -> String {
+    format!("{:.0} × {:.0}", selection.width, selection.height)
+}
+
+pub fn size_label_width(selection: Rect) -> f32 {
+    (size_text(selection).len() as f32 * 7.2 + 16.0).max(74.0)
 }
 
 fn to_iced_rect(r: Rect) -> Rectangle {
