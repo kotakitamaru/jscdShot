@@ -2,7 +2,7 @@ use iced::keyboard::key::{Code, Named, NativeCode, Physical};
 use iced::keyboard::{Key, Modifiers};
 use jscd_shot::annotations::ToolKind;
 use jscd_shot::app::AppEvent;
-use jscd_shot::shortcuts::{map_key_shortcut, map_text_key, repeats_while_held};
+use jscd_shot::shortcuts::{map_key_release, map_key_shortcut, map_text_key, repeats_while_held};
 
 #[test]
 fn shortcuts_work_on_non_latin_keyboard_layouts() {
@@ -110,4 +110,20 @@ fn every_tool_is_selected_by_its_own_shortcut() {
             Some(AppEvent::SelectTool(selected)) if selected == tool
         ));
     }
+}
+
+#[test]
+fn w_picks_windows_until_released() {
+    let key = Key::Character("ц".into());
+    let physical = Physical::Code(Code::KeyW);
+    assert!(matches!(
+        map_key_shortcut(&key, physical, Modifiers::empty()),
+        Some(AppEvent::PickWindow(true))
+    ));
+    assert!(map_key_shortcut(&key, physical, Modifiers::CTRL).is_none());
+    assert!(matches!(
+        map_key_release(&key, physical),
+        Some(AppEvent::PickWindow(false))
+    ));
+    assert!(map_key_release(&key, Physical::Code(Code::KeyC)).is_none());
 }

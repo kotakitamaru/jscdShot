@@ -46,6 +46,8 @@ pub enum AppEvent {
     ToggleSketchy,
     ToggleShadow,
     ToggleFilled,
+    /// Whether the key for picking windows is held.
+    PickWindow(bool),
     TypeText(String),
     DeleteText,
     FinishText,
@@ -75,6 +77,7 @@ pub struct AppState {
     pub modifiers: Modifiers,
     drag_button: Option<mouse::Button>,
     blur_preview_at: Option<Instant>,
+    pub pick_key_held: bool,
     hovered_window: Option<Rect>,
 }
 
@@ -99,6 +102,7 @@ impl AppState {
             modifiers: Modifiers::default(),
             drag_button: None,
             blur_preview_at: None,
+            pick_key_held: false,
             hovered_window: None,
         }
     }
@@ -108,7 +112,7 @@ impl AppState {
     }
 
     pub fn is_picking_window(&self) -> bool {
-        self.modifiers.control() && !self.windows.is_empty() && !self.is_pointer_active()
+        self.pick_key_held && !self.windows.is_empty() && !self.is_pointer_active()
     }
 
     /// The window that a click would select.
@@ -171,6 +175,12 @@ impl AppState {
                 let filled = !self.style.filled;
                 self.restyle(|style| style.filled = filled);
             }
+            AppEvent::PickWindow(held) => {
+                self.pick_key_held = held;
+                if !held {
+                    self.hovered_window = None;
+                }
+            }
             AppEvent::TypeText(typed) => {
                 if let Some(content) = self.annotations.active_text_mut() {
                     content.push_str(&typed);
@@ -186,11 +196,7 @@ impl AppState {
             }
             AppEvent::Undo => self.annotations.undo(),
             AppEvent::Redo => self.annotations.redo(),
-            AppEvent::ModifiersChanged(modifiers) => {
-                self.modifiers = modifiers;
-                // Shown again when the pointer moves, so shortcuts such as Ctrl+C do not flash it.
-                self.hovered_window = None;
-            }
+            AppEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers,
             AppEvent::CopySelection => {
                 return self.export_with(|png| platform::clipboard_wl::copy_png(&png));
             }
@@ -220,7 +226,7 @@ impl AppState {
         if action == PointerAction::UseTool && self.finish_text() {
             return;
         }
-        if action == PointerAction::PickWindow {
+        if button == mouse::Button::Left && self.is_picking_window() {
             self.hover(global);
             if let Some(window) = self.hovered_window.take() {
                 self.selection.select(window);

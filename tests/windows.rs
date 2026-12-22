@@ -18,8 +18,8 @@ fn state() -> AppState {
     state
 }
 
-fn hold(state: &mut AppState, modifiers: Modifiers) {
-    state.handle_event(AppEvent::ModifiersChanged(modifiers));
+fn hold_key(state: &mut AppState, held: bool) {
+    state.handle_event(AppEvent::PickWindow(held));
 }
 
 fn click(state: &mut AppState, at: Point) {
@@ -36,9 +36,9 @@ fn hover(state: &mut AppState, at: Point) -> Option<Rect> {
 }
 
 #[test]
-fn ctrl_click_selects_the_front_window_even_over_a_selection() {
+fn picking_selects_the_front_window_even_over_a_selection() {
     let mut state = state();
-    hold(&mut state, Modifiers::CTRL);
+    hold_key(&mut state, true);
     click(&mut state, Point::new(350.0, 250.0));
     assert_eq!(state.selection.rect(), Some(FRONT));
 
@@ -53,23 +53,24 @@ fn ctrl_click_selects_the_front_window_even_over_a_selection() {
 }
 
 #[test]
-fn windows_are_highlighted_only_while_ctrl_is_held_and_the_pointer_moves() {
+fn windows_are_highlighted_only_while_the_key_is_held() {
     let mut state = state();
     let (inside, outside) = (Point::new(150.0, 150.0), Point::new(20.0, 20.0));
     assert_eq!(hover(&mut state, inside), None);
+    state.handle_event(AppEvent::ModifiersChanged(Modifiers::CTRL));
+    assert_eq!(hover(&mut state, inside), None);
 
-    hold(&mut state, Modifiers::CTRL);
-    assert_eq!(state.hovered_window(), None);
+    hold_key(&mut state, true);
     assert_eq!(hover(&mut state, inside), Some(FRONT));
     assert_eq!(hover(&mut state, outside), None);
 
     assert_eq!(hover(&mut state, inside), Some(FRONT));
-    hold(&mut state, Modifiers::empty());
+    hold_key(&mut state, false);
     assert_eq!(state.hovered_window(), None);
 }
 
 #[test]
-fn without_ctrl_windows_do_not_matter() {
+fn without_the_key_windows_do_not_matter() {
     let mut state = state();
     click(&mut state, Point::new(150.0, 150.0));
     assert_eq!(state.selection.rect(), None);

@@ -127,15 +127,19 @@ pub struct OverlayCanvas<'a, Message> {
 }
 
 impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
-    type State = ();
+    /// Whether windows were being picked at the last event.
+    type State = bool;
 
     fn update(
         &self,
-        _state: &mut Self::State,
+        was_picking: &mut Self::State,
         event: &Event,
         _bounds: Rectangle,
         cursor: mouse::Cursor,
     ) -> Option<canvas::Action<Message>> {
+        let started_picking = self.picking_window && !*was_picking;
+        *was_picking = self.picking_window;
+
         match event {
             Event::Mouse(mouse::Event::ButtonPressed(
                 button @ (mouse::Button::Left | mouse::Button::Right),
@@ -192,6 +196,16 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
                 } else {
                     None
                 }
+            }
+            // Highlights the window below the pointer before it moves.
+            _ if started_picking => {
+                let pos = cursor.position()?;
+                Some(canvas::Action::publish((self.map_event)(
+                    AppEvent::PointerMoved {
+                        monitor_idx: self.monitor_idx,
+                        local: Point::new(pos.x, pos.y),
+                    },
+                )))
             }
             _ => None,
         }

@@ -25,8 +25,7 @@
 
 ## v0.5.0
 
-- [x] Selecting a window with `Ctrl` + click
-- [ ] Background styles
+- [x] Selecting a window with `W` + click
 
 ## To verify
 

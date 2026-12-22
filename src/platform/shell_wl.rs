@@ -17,7 +17,7 @@ use crate::capture::MonitorCapture;
 use crate::config::Config;
 use crate::geometry::Rect;
 use crate::platform;
-use crate::shortcuts::{map_key_shortcut, map_text_key, repeats_while_held};
+use crate::shortcuts::{map_key_release, map_key_shortcut, map_text_key, repeats_while_held};
 use crate::ui;
 
 const NAMESPACE: &str = "jscdShot";
@@ -26,6 +26,8 @@ const KWIN_NAMESPACE: &str = "utility";
 
 const KEY_REPEAT_DELAY: Duration = Duration::from_millis(400);
 const KEY_REPEAT_INTERVAL: Duration = Duration::from_millis(33);
+/// Focus moves between monitors with the pointer, so held keys survive a short time without it.
+const FOCUS_TIMEOUT: Duration = Duration::from_millis(150);
 
 struct SurfaceSlot {
     window_id: window::Id,
@@ -40,6 +42,7 @@ struct ShellState {
     surfaces: Vec<SurfaceSlot>,
     window_to_monitor: HashMap<window::Id, usize>,
     held_key: Option<HeldKey>,
+    focused_window: Option<window::Id>,
 }
 
 #[derive(Debug, Clone)]
@@ -66,9 +69,11 @@ enum Message {
     PollImages,
     App(AppEvent),
     KeyPressed(KeyPress),
-    KeyReleased(Physical),
+    KeyReleased(Key, Physical),
     RepeatHeldKey,
-    FocusLost,
+    FocusGained(window::Id),
+    FocusLost(window::Id),
+    ReleaseKeys,
     WindowClosed(window::Id),
 }
 
@@ -160,6 +165,7 @@ fn boot(captures: Vec<MonitorCapture>, windows: Vec<Rect>) -> (ShellState, Task<
         surfaces,
         window_to_monitor,
         held_key: None,
+        focused_window: None,
     };
 
     (state, Task::batch(open_tasks))
@@ -180,10 +186,11 @@ fn subscription(state: &ShellState) -> Subscription<Message> {
             modifiers,
             text: text.map(|t| t.to_string()),
         })),
-        Event::Keyboard(keyboard::Event::KeyReleased { physical_key, .. }) => {
-            Some(Message::KeyReleased(physical_key))
-        }
-        Event::Window(window::Event::Unfocused) => Some(Message::FocusLost),
+        Event::Keyboard(keyboard::Event::KeyReleased {
+            key, physical_key, ..
+        }) => Some(Message::KeyReleased(key, physical_key)),
+        Event::Window(window::Event::Focused) => Some(Message::FocusGained(window_id)),
+        Event::Window(window::Event::Unfocused) => Some(Message::FocusLost(window_id)),
         Event::Keyboard(keyboard::Event::ModifiersChanged(mods)) => {
             Some(Message::App(AppEvent::ModifiersChanged(mods)))
         }
@@ -197,6 +204,13 @@ fn subscription(state: &ShellState) -> Subscription<Message> {
         Subscription::none()
     };
 
+    let is_key_held = state.held_key.is_some() || state.app.pick_key_held;
+    let key_release = if is_key_held && state.focused_window.is_none() {
+        iced::time::every(FOCUS_TIMEOUT).map(|_| Message::ReleaseKeys)
+    } else {
+        Subscription::none()
+    };
+
     // Work around iced_exwlshell ignoring iced_wgpu's RedrawAll after async >2MB texture upload:
     // briefly poll redraws until every monitor's screenshot texture is resident in VRAM.
     let all_ready = state.surfaces.iter().all(|s| s.allocation.is_some());
@@ -205,7 +219,7 @@ fn subscription(state: &ShellState) -> Subscription<Message> {
     } else {
         iced::time::every(Duration::from_millis(8)).map(|_| Message::PollImages)
     };
-    Subscription::batch([events, key_repeat, image_poll])
+    Subscription::batch([events, key_repeat, key_release, image_poll])
 }
 
 fn update(state: &mut ShellState, message: Message) -> Task<Message> {
@@ -267,15 +281,27 @@ fn update(state: &mut ShellState, message: Message) -> Task<Message> {
             });
             handle_event(state, event)
         }
-        Message::KeyReleased(physical_key) => {
+        Message::KeyReleased(key, physical_key) => {
             if held_physical_key(state) == Some(physical_key) {
                 state.held_key = None;
             }
+            map_key_release(&key, physical_key)
+                .map_or_else(Task::none, |event| handle_event(state, event))
+        }
+        Message::FocusGained(window_id) => {
+            state.focused_window = Some(window_id);
             Task::none()
         }
-        Message::FocusLost => {
-            state.held_key = None;
+        Message::FocusLost(window_id) => {
+            // The next monitor may have reported its focus first.
+            if state.focused_window == Some(window_id) {
+                state.focused_window = None;
+            }
             Task::none()
+        }
+        Message::ReleaseKeys => {
+            state.held_key = None;
+            handle_event(state, AppEvent::PickWindow(false))
         }
         Message::RepeatHeldKey => {
             let event = state

@@ -7,18 +7,17 @@ use crate::app::AppEvent;
 
 const NUDGE: f32 = 1.0;
 const LARGE_NUDGE: f32 = 10.0;
+const PICK_WINDOW_KEY: char = 'W';
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PointerAction {
     UseTool,
     MoveSelection,
     ResizeSelection,
-    PickWindow,
 }
 
 pub fn map_pointer_shortcut(button: mouse::Button, modifiers: Modifiers) -> Option<PointerAction> {
     match button {
-        mouse::Button::Left if modifiers.control() => Some(PointerAction::PickWindow),
         mouse::Button::Left if modifiers.alt() => Some(PointerAction::MoveSelection),
         mouse::Button::Left => Some(PointerAction::UseTool),
         mouse::Button::Right if modifiers.alt() => Some(PointerAction::ResizeSelection),
@@ -85,8 +84,14 @@ pub fn map_key_shortcut(
         'S' => Some(AppEvent::ToggleSketchy),
         'D' => Some(AppEvent::ToggleShadow),
         'F' => Some(AppEvent::ToggleFilled),
+        PICK_WINDOW_KEY => Some(AppEvent::PickWindow(true)),
         _ => ToolKind::from_shortcut(letter).map(AppEvent::SelectTool),
     }
+}
+
+pub fn map_key_release(key: &Key, physical_key: Physical) -> Option<AppEvent> {
+    let is_pick_key = shortcut_letter(key, physical_key) == Some(PICK_WINDOW_KEY);
+    is_pick_key.then_some(AppEvent::PickWindow(false))
 }
 
 /// Whether holding the key down keeps triggering the event.
@@ -134,6 +139,7 @@ fn shortcut_letter(key: &Key, physical_key: Physical) -> Option<char> {
         Code::KeyS => Some('S'),
         Code::KeyT => Some('T'),
         Code::KeyV => Some('V'),
+        Code::KeyW => Some('W'),
         Code::KeyY => Some('Y'),
         Code::KeyZ => Some('Z'),
         _ => None,

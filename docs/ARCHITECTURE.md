@@ -48,7 +48,7 @@ src/
     ├── notify.rs        Notifications
     ├── shell_wl.rs      Overlay windows and keyboard input
     ├── update.rs        Checks for and installs new versions
-    ├── windows.rs       Lists visible windows, so that `Ctrl` + click can select one
+    ├── windows.rs       Lists visible windows, so that `W` + click can select one
     ├── windows_hyprland.rs  Hyprland, through its socket
     └── windows_kwin.rs  KDE Plasma, through a KWin script
 ```
