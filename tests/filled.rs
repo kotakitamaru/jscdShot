@@ -3,8 +3,8 @@ mod common;
 use common::monitor;
 use jscd_shot::annotations::{Annotation, Style};
 use jscd_shot::capture::composite;
-use jscd_shot::export::rasterize_annotations;
 use jscd_shot::geometry::Rect;
+use jscd_shot::render::export::rasterize_annotations;
 
 const SCREEN: Rect = Rect::new(0.0, 0.0, 200.0, 200.0);
 const AREA: Rect = Rect::new(40.0, 40.0, 120.0, 120.0);

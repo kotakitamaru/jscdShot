@@ -4,7 +4,7 @@
 
 1. `main.rs` captures every monitor before any window opens, so the screen looks frozen. Fonts, the GPU driver and the list of windows load in the background meanwhile.
 2. `platform/shell_wl.rs` opens one fullscreen overlay per monitor. A Wayland surface cannot span monitors.
-3. `AppState` (`app.rs`) handles every event. All overlays draw the same state.
+3. `AppState` (`app/mod.rs`) handles every event. All overlays draw the same state.
 4. `export.rs` renders the selection to PNG, which goes to the clipboard or a file, and the app exits.
 
 ## Modules
@@ -12,19 +12,16 @@
 ```text
 src/
 ├── main.rs          Entry point, also runs the background helpers
-├── app.rs           AppState and AppEvent: everything the user can do
-├── shortcuts.rs     All keyboard and mouse shortcuts
-├── selection.rs     Creating, moving and resizing the selection
-├── palette.rs       The colors to choose from, and changing them
+├── geometry.rs      Point, Rect and resize handles
 ├── color.rs         HSV and color codes
 ├── config.rs        Reading and writing the config file
-├── geometry.rs      Point, Rect and resize handles
 ├── capture.rs       MonitorCapture and stitching monitors into one image
-├── blur.rs          Blur, shared by the preview and the export
-├── shadow.rs        Soft shadows, shared by the preview and the export
-├── raster.rs        Draws shapes with tiny-skia
-├── export.rs        Selection and annotations to PNG
 ├── save.rs          Writing screenshot files
+├── app/
+│   ├── mod.rs       AppState and AppEvent: everything the user can do
+│   ├── selection.rs Creating, moving and resizing the selection
+│   ├── shortcuts.rs All keyboard and mouse shortcuts
+│   └── palette.rs   The colors to choose from, and changing them
 ├── annotations/
 │   ├── mod.rs       Annotation and Style
 │   ├── tool.rs      ToolKind: names and shortcut letters
@@ -35,6 +32,11 @@ src/
 │   ├── freehand.rs  Pen outline that gets thinner with speed
 │   ├── text.rs      Bundled fonts and text layout
 │   └── badge.rs     Number badge size and colors
+├── render/
+│   ├── export.rs    Selection and annotations to PNG
+│   ├── raster.rs    Draws shapes with tiny-skia
+│   ├── blur.rs      Blur, shared by the preview and the export
+│   └── shadow.rs    Soft shadows, shared by the preview and the export
 ├── ui/
 │   ├── mod.rs       Layers of one monitor's overlay
 │   ├── canvas.rs    Scrim, selection and annotations; pointer input

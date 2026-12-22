@@ -4,11 +4,11 @@ use tiny_skia::{FilterQuality, Pixmap, PixmapPaint, PixmapRef, PremultipliedColo
 
 use crate::annotations::Annotation;
 use crate::annotations::paint::shapes_of;
-use crate::blur::Mosaic;
 use crate::capture::{MonitorCapture, composite};
 use crate::geometry::Rect;
-use crate::raster::draw_shape;
-use crate::shadow::Shadow;
+use crate::render::blur::Mosaic;
+use crate::render::raster::draw_shape;
+use crate::render::shadow::Shadow;
 
 pub fn export_selection_png(
     monitors: &[MonitorCapture],

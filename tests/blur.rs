@@ -3,8 +3,8 @@ use image::{Rgba, RgbaImage};
 use jscd_shot::annotations::{Annotation, MAX_STROKE_WIDTH, MIN_STROKE_WIDTH, Style, ToolKind};
 use jscd_shot::app::{AppEvent, AppState};
 use jscd_shot::capture::MonitorCapture;
-use jscd_shot::export::export_selection_png;
 use jscd_shot::geometry::{Point, Rect};
+use jscd_shot::render::export::export_selection_png;
 
 const SCREEN: Rect = Rect::new(0.0, 0.0, 200.0, 200.0);
 const BLURRED: Rect = Rect::new(50.0, 50.0, 100.0, 100.0);

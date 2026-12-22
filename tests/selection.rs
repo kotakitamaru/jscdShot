@@ -1,5 +1,5 @@
+use jscd_shot::app::selection::Selection;
 use jscd_shot::geometry::{Point, Rect};
-use jscd_shot::selection::Selection;
 
 const DESKTOP: Rect = Rect::new(0.0, 0.0, 3840.0, 1440.0);
 

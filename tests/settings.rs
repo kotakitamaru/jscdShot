@@ -3,10 +3,10 @@ mod common;
 use common::monitor;
 use iced::keyboard::key::{Code, Named, Physical};
 use iced::keyboard::{Key, Modifiers};
+use jscd_shot::app::shortcuts::map_key_shortcut;
 use jscd_shot::app::{AppCommand, AppEvent, AppState, UpdateStatus};
 use jscd_shot::geometry::Rect;
 use jscd_shot::platform::update::Version;
-use jscd_shot::shortcuts::map_key_shortcut;
 use jscd_shot::ui::{placement, settings, toolbar};
 
 fn state_with_selection(screen: Rect, selection: Rect) -> AppState {

@@ -5,10 +5,10 @@ use iced::keyboard::key::{Code, Named, Physical};
 use iced::keyboard::{Key, Modifiers};
 use iced::mouse::Button;
 use jscd_shot::annotations::{Annotation, Style, ToolKind, text};
+use jscd_shot::app::shortcuts::map_text_key;
 use jscd_shot::app::{AppCommand, AppEvent, AppState};
-use jscd_shot::export::export_selection_png;
 use jscd_shot::geometry::{Point, Rect};
-use jscd_shot::shortcuts::map_text_key;
+use jscd_shot::render::export::export_selection_png;
 
 const SCREEN: Rect = Rect::new(0.0, 0.0, 400.0, 200.0);
 const WHITE: [u8; 4] = [255, 255, 255, 255];

@@ -1,16 +1,10 @@
 pub mod annotations;
 pub mod app;
-pub mod blur;
 pub mod capture;
 pub mod color;
 pub mod config;
-pub mod export;
 pub mod geometry;
-pub mod palette;
 pub mod platform;
-pub mod raster;
+pub mod render;
 pub mod save;
-pub mod selection;
-pub mod shadow;
-pub mod shortcuts;
 pub mod ui;

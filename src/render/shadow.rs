@@ -5,7 +5,7 @@ use crate::annotations::Annotation;
 use crate::annotations::paint::{Paint, Shape, shapes_of};
 use crate::annotations::shapes;
 use crate::geometry::Rect;
-use crate::raster::draw_shape;
+use crate::render::raster::draw_shape;
 
 const OPACITY: f32 = 0.6;
 /// Blurred images need little detail. This keeps the preview fast while drawing.

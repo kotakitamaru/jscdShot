@@ -1,10 +1,10 @@
 use iced::keyboard::key::{Code, Physical};
 use iced::keyboard::{Key, Modifiers};
 use jscd_shot::annotations::COLOR_PALETTE;
+use jscd_shot::app::shortcuts::is_paste;
 use jscd_shot::app::{AppCommand, AppEvent, AppState};
 use jscd_shot::color::Hsv;
 use jscd_shot::config::Config;
-use jscd_shot::shortcuts::is_paste;
 
 #[test]
 fn colors_survive_conversion_to_hsv_and_back() {

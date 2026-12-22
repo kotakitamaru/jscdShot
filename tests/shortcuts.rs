@@ -2,7 +2,9 @@ use iced::keyboard::key::{Code, Named, NativeCode, Physical};
 use iced::keyboard::{Key, Modifiers};
 use jscd_shot::annotations::ToolKind;
 use jscd_shot::app::AppEvent;
-use jscd_shot::shortcuts::{map_key_release, map_key_shortcut, map_text_key, repeats_while_held};
+use jscd_shot::app::shortcuts::{
+    map_key_release, map_key_shortcut, map_text_key, repeats_while_held,
+};
 
 #[test]
 fn shortcuts_work_on_non_latin_keyboard_layouts() {

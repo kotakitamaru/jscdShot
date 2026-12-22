@@ -12,14 +12,14 @@ use iced_exwlshell::reexport::{
 use iced_exwlshell::settings::{ExWlSettings, LayerShellSettings, StartMode};
 use iced_exwlshell::to_exwlshell_message;
 
+use crate::app::shortcuts::{
+    is_paste, map_key_release, map_key_shortcut, map_text_key, repeats_while_held,
+};
 use crate::app::{AppCommand, AppEvent, AppState, UpdateStatus};
 use crate::capture::MonitorCapture;
 use crate::config::Config;
 use crate::geometry::Rect;
 use crate::platform::{self, clipboard_wl, update as app_update};
-use crate::shortcuts::{
-    is_paste, map_key_release, map_key_shortcut, map_text_key, repeats_while_held,
-};
 use crate::ui;
 
 const NAMESPACE: &str = "jscdShot";

@@ -9,10 +9,10 @@ use crate::annotations::paint::{Paint, Shape, shapes_of};
 use crate::annotations::shapes::PathSegment;
 use crate::annotations::{Annotation, AnnotationStore, ToolKind, text};
 use crate::app::AppEvent;
+use crate::app::selection::{Selection, SelectionHit};
 use crate::capture::MonitorCapture;
 use crate::geometry::{Point, Rect, ResizeHandle};
-use crate::selection::{Selection, SelectionHit};
-use crate::shadow::Shadow;
+use crate::render::shadow::Shadow;
 use crate::ui::theme::{self, ACCENT, PANEL_BG, PANEL_BORDER, PANEL_TEXT};
 
 const SCRIM: Color = Color::from_rgba(0.0, 0.0, 0.0, 0.45);

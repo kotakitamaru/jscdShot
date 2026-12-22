@@ -5,9 +5,9 @@ use iced::mouse::Button;
 use jscd_shot::annotations::{Annotation, Style, ToolKind};
 use jscd_shot::app::{AppEvent, AppState};
 use jscd_shot::capture::composite;
-use jscd_shot::export::rasterize_annotations;
 use jscd_shot::geometry::{Point, Rect};
-use jscd_shot::shadow::Shadow;
+use jscd_shot::render::export::rasterize_annotations;
+use jscd_shot::render::shadow::Shadow;
 
 const SCREEN: Rect = Rect::new(0.0, 0.0, 200.0, 200.0);
 

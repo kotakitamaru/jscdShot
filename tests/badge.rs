@@ -4,8 +4,8 @@ use common::{drag, monitor};
 use iced::mouse::Button;
 use jscd_shot::annotations::{Annotation, Style, ToolKind, badge};
 use jscd_shot::app::{AppEvent, AppState};
-use jscd_shot::export::export_selection_png;
 use jscd_shot::geometry::{Point, Rect};
+use jscd_shot::render::export::export_selection_png;
 
 const SCREEN: Rect = Rect::new(0.0, 0.0, 400.0, 200.0);
 const GRAY: [u8; 4] = [120, 120, 120, 255];

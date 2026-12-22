@@ -3,8 +3,8 @@ mod common;
 use common::monitor;
 use jscd_shot::annotations::{Annotation, Style};
 use jscd_shot::capture::composite;
-use jscd_shot::export::{export_selection_png, rasterize_annotations};
 use jscd_shot::geometry::{Point, Rect};
+use jscd_shot::render::export::{export_selection_png, rasterize_annotations};
 
 #[test]
 fn stitches_two_monitors_with_different_sizes_and_scales() {

@@ -1,3 +1,7 @@
+pub mod palette;
+pub mod selection;
+pub mod shortcuts;
+
 use std::time::{Duration, Instant};
 
 use iced::keyboard::Modifiers;
@@ -7,18 +11,18 @@ use crate::annotations::{
     Annotation, AnnotationStore, MAX_STROKE_WIDTH, MIN_STROKE_WIDTH, STROKE_PRESETS, Style,
     ToolKind,
 };
-use crate::blur::{BlurPreview, Mosaic};
+use crate::app::palette::Palette;
+use crate::app::selection::{Selection, SelectionHit};
+use crate::app::shortcuts::{PointerAction, map_pointer_shortcut};
 use crate::capture::MonitorCapture;
 use crate::color::{Hsv, Rgba};
 use crate::config::Config;
-use crate::export;
 use crate::geometry::{Point, Rect};
-use crate::palette::Palette;
 use crate::platform;
 use crate::platform::update::{self, Version};
+use crate::render::blur::{BlurPreview, Mosaic};
+use crate::render::export;
 use crate::save;
-use crate::selection::{Selection, SelectionHit};
-use crate::shortcuts::{PointerAction, map_pointer_shortcut};
 
 const BLUR_PREVIEW_INTERVAL: Duration = Duration::from_millis(16);
 

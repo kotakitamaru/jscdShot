@@ -10,9 +10,9 @@ mod tool;
 pub use store::AnnotationStore;
 pub use tool::ToolKind;
 
-use crate::blur::BlurPreview;
 use crate::color::Rgba;
 use crate::geometry::{Point, Rect};
+use crate::render::blur::BlurPreview;
 
 pub const MIN_STROKE_WIDTH: f32 = 1.0;
 pub const MAX_STROKE_WIDTH: f32 = 96.0;
