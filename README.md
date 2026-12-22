@@ -48,6 +48,8 @@ The bar next to the selection sets the color, size, hand-drawn style, shadow and
 | `Alt` + left-drag | Move the selection with any tool |
 | `Alt` + right-drag | Resize the selection from the nearest side or corner |
 
+To change a key, open the settings, click the key and press a new one. If another action uses it, the two swap. `Esc`, the arrow keys, scrolling and the mouse shortcuts cannot be changed.
+
 Shortcuts follow key positions, so they also work on non-Latin layouts such as Ukrainian.
 
 ## Installation

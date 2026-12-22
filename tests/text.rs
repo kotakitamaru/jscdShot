@@ -5,6 +5,7 @@ use iced::keyboard::key::{Code, Named, Physical};
 use iced::keyboard::{Key, Modifiers};
 use iced::mouse::Button;
 use jscd_shot::annotations::{Annotation, Style, ToolKind, text};
+use jscd_shot::app::keymap::Keymap;
 use jscd_shot::app::shortcuts::map_text_key;
 use jscd_shot::app::{AppCommand, AppEvent, AppState};
 use jscd_shot::geometry::{Point, Rect};
@@ -112,11 +113,12 @@ fn keys_type_letters_instead_of_triggering_shortcuts() {
     let key = Key::Character("к".into());
     let physical = Physical::Code(Code::KeyR);
     assert!(matches!(
-        map_text_key(&key, physical, Modifiers::empty(), Some("к")),
+        map_text_key(&Keymap::default(), &key, physical, Modifiers::empty(), Some("к")),
         Some(AppEvent::TypeText(t)) if t == "к"
     ));
     assert!(matches!(
         map_text_key(
+            &Keymap::default(),
             &Key::Character("с".into()),
             Physical::Code(Code::KeyC),
             Modifiers::CTRL,
@@ -125,6 +127,7 @@ fn keys_type_letters_instead_of_triggering_shortcuts() {
         Some(AppEvent::CopySelection)
     ));
     let escape = map_text_key(
+        &Keymap::default(),
         &Key::Named(Named::Escape),
         Physical::Code(Code::Escape),
         Modifiers::empty(),

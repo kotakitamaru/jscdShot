@@ -1,3 +1,4 @@
+pub mod keymap;
 pub mod palette;
 pub mod selection;
 pub mod shortcuts;
@@ -11,6 +12,7 @@ use crate::annotations::{
     Annotation, AnnotationStore, MAX_STROKE_WIDTH, MIN_STROKE_WIDTH, STROKE_PRESETS, Style,
     ToolKind,
 };
+use crate::app::keymap::{Action, Keymap, Shortcut};
 use crate::app::palette::Palette;
 use crate::app::selection::{Selection, SelectionHit};
 use crate::app::shortcuts::{PointerAction, map_pointer_shortcut};
@@ -69,6 +71,12 @@ pub enum AppEvent {
     CopySelection,
     SaveSelection,
     ToggleSettings,
+    /// Waits for the new shortcut of this action.
+    StartRebinding(Action),
+    Rebind(Shortcut),
+    ResetShortcut(Action),
+    /// Asks for confirmation first.
+    ResetSettings,
     ToggleUpdateChecks,
     CheckForUpdate,
     UpdateChecked(Result<Option<Version>, String>),
@@ -78,9 +86,23 @@ pub enum AppEvent {
         succeeded: bool,
     },
     SkipUpdate(Version),
-    /// Closes the settings if they are open, otherwise the app.
+    /// Stops waiting for a shortcut, closes the settings or closes the app, whichever is first.
     Dismiss,
     Cancel,
+}
+
+impl AppEvent {
+    /// Whether this can happen without the user choosing something.
+    fn is_passive(&self) -> bool {
+        matches!(
+            self,
+            AppEvent::PointerMoved { .. }
+                | AppEvent::ModifiersChanged(_)
+                | AppEvent::PickWindow(false)
+                | AppEvent::UpdateChecked(_)
+                | AppEvent::UpdateInstalled { .. }
+        )
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -131,6 +153,9 @@ pub struct AppState {
     pub pick_key_held: bool,
     hovered_window: Option<Rect>,
     pub settings_open: bool,
+    pub keymap: Keymap,
+    pub rebinding: Option<Action>,
+    pub confirming_reset: bool,
     pub check_updates: bool,
     pub update_status: UpdateStatus,
     pub can_install_updates: bool,
@@ -161,6 +186,9 @@ impl AppState {
             pick_key_held: false,
             hovered_window: None,
             settings_open: false,
+            keymap: config.keymap,
+            rebinding: None,
+            confirming_reset: false,
             check_updates: config.check_updates,
             update_status: UpdateStatus::default(),
             can_install_updates: false,
@@ -170,9 +198,17 @@ impl AppState {
     pub fn config(&self) -> Config {
         Config {
             palette: self.palette.colors(),
+            keymap: self.keymap,
             check_updates: self.check_updates,
             ..Config::from_style(&self.style)
         }
+    }
+
+    fn apply(&mut self, config: Config) {
+        self.restyle(|style| config.apply_to(style));
+        self.palette = Palette::new(config.palette, config.color);
+        self.keymap = config.keymap;
+        self.check_updates = config.check_updates;
     }
 
     pub fn is_pointer_active(&self) -> bool {
@@ -206,6 +242,13 @@ impl AppState {
                 | AppEvent::SaveSelection
         ) {
             self.finish_text();
+        }
+        let confirmed_reset = self.confirming_reset;
+        if !event.is_passive() {
+            self.confirming_reset = false;
+            if !matches!(event, AppEvent::Rebind(_) | AppEvent::Dismiss) {
+                self.rebinding = None;
+            }
         }
 
         match event {
@@ -301,6 +344,17 @@ impl AppState {
             AppEvent::ToggleSettings => {
                 self.settings_open = !self.settings_open && self.selection.rect().is_some();
             }
+            AppEvent::StartRebinding(action) => self.rebinding = Some(action),
+            AppEvent::Rebind(shortcut) => {
+                if let Some(action) = self.rebinding.take() {
+                    self.keymap.assign(action, shortcut);
+                }
+            }
+            AppEvent::ResetShortcut(action) => {
+                self.keymap.assign(action, action.default_shortcut());
+            }
+            AppEvent::ResetSettings if confirmed_reset => self.apply(Config::default()),
+            AppEvent::ResetSettings => self.confirming_reset = true,
             AppEvent::ToggleUpdateChecks => self.check_updates = !self.check_updates,
             AppEvent::CheckForUpdate => {
                 if self.update_status.can_check() {
@@ -335,6 +389,7 @@ impl AppState {
                     eprintln!("jscdShot update error: {err}");
                 }
             }
+            AppEvent::Dismiss if self.rebinding.is_some() => self.rebinding = None,
             AppEvent::Dismiss if self.settings_open => self.settings_open = false,
             AppEvent::Dismiss | AppEvent::Cancel => return AppCommand::Exit,
         }

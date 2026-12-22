@@ -13,7 +13,7 @@ use iced_exwlshell::settings::{ExWlSettings, LayerShellSettings, StartMode};
 use iced_exwlshell::to_exwlshell_message;
 
 use crate::app::shortcuts::{
-    is_paste, map_key_release, map_key_shortcut, map_text_key, repeats_while_held,
+    is_paste, map_key_release, map_key_shortcut, map_new_shortcut, map_text_key, repeats_while_held,
 };
 use crate::app::{AppCommand, AppEvent, AppState, UpdateStatus};
 use crate::capture::MonitorCapture;
@@ -57,6 +57,7 @@ struct KeyPress {
 
 struct HeldKey {
     press: KeyPress,
+    repeats: bool,
     since: Instant,
 }
 
@@ -291,6 +292,7 @@ fn update(state: &mut ShellState, message: Message) -> Task<Message> {
             };
             state.held_key = Some(HeldKey {
                 press,
+                repeats: repeats_while_held(&event),
                 since: Instant::now(),
             });
             handle_event(state, event)
@@ -299,7 +301,7 @@ fn update(state: &mut ShellState, message: Message) -> Task<Message> {
             if held_physical_key(state) == Some(physical_key) {
                 state.held_key = None;
             }
-            map_key_release(&key, physical_key)
+            map_key_release(&state.app.keymap, &key, physical_key)
                 .map_or_else(Task::none, |event| handle_event(state, event))
         }
         Message::FocusGained(window_id) => {
@@ -321,7 +323,7 @@ fn update(state: &mut ShellState, message: Message) -> Task<Message> {
             let event = state
                 .held_key
                 .as_ref()
-                .filter(|held| held.since.elapsed() >= KEY_REPEAT_DELAY)
+                .filter(|held| held.repeats && held.since.elapsed() >= KEY_REPEAT_DELAY)
                 .and_then(|held| {
                     let modifiers = state.app.modifiers;
                     key_event(
@@ -352,15 +354,19 @@ fn held_physical_key(state: &ShellState) -> Option<Physical> {
 }
 
 fn key_event(state: &ShellState, press: &KeyPress) -> Option<AppEvent> {
-    if state.app.annotations.is_editing_text() {
-        map_text_key(
-            &press.key,
-            press.physical_key,
-            press.modifiers,
-            press.text.as_deref(),
-        )
+    let KeyPress {
+        key,
+        physical_key,
+        modifiers,
+        text,
+    } = press;
+    let keymap = &state.app.keymap;
+    if state.app.rebinding.is_some() {
+        map_new_shortcut(key, *physical_key, *modifiers)
+    } else if state.app.annotations.is_editing_text() {
+        map_text_key(keymap, key, *physical_key, *modifiers, text.as_deref())
     } else {
-        map_key_shortcut(&press.key, press.physical_key, press.modifiers)
+        map_key_shortcut(keymap, key, *physical_key, *modifiers)
     }
 }
 

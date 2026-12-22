@@ -2,6 +2,7 @@ use iced::widget::{button, column, container, mouse_area, opaque, row, text, too
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Shadow, Vector, mouse};
 
 use crate::annotations::{COLOR_PALETTE, ToolKind};
+use crate::app::keymap::Action;
 use crate::app::{AppEvent, AppState, UpdateStatus};
 use crate::ui::icons::{IconKind, icon};
 use crate::ui::theme::{self, ACCENT, PANEL_BG, PANEL_BORDER, PANEL_TEXT};
@@ -93,13 +94,14 @@ pub fn view_tools_bar<'a, Message: Clone + 'a>(
     state: &'a AppState,
     map_event: fn(AppEvent) -> Message,
 ) -> Element<'a, Message> {
+    let tip = |label: &str, action| format!("{label} ({})", state.keymap.shortcut(action));
     let mut bar = row![].spacing(8).align_y(Alignment::Center);
 
     for group in TOOL_GROUPS {
         let tools = group.iter().map(|&tool| {
             icon_button(
                 IconKind::Tool(tool),
-                format!("{} ({})", tool.label(), tool.shortcut()),
+                tip(tool.label(), Action::Tool(tool)),
                 if state.active_tool == tool {
                     ButtonTone::Active
                 } else {
@@ -112,10 +114,10 @@ pub fn view_tools_bar<'a, Message: Clone + 'a>(
         bar = bar.push(row(tools).spacing(2)).push(v_divider());
     }
 
-    let action = |kind, tip: &str, tone, event: Option<AppEvent>| {
+    let action = |kind, tip, tone, event: Option<AppEvent>| {
         icon_button(
             kind,
-            tip.to_string(),
+            tip,
             tone,
             tooltip::Position::Top,
             event.map(map_event),
@@ -125,13 +127,13 @@ pub fn view_tools_bar<'a, Message: Clone + 'a>(
     let history = row![
         action(
             IconKind::Undo,
-            "Undo (Ctrl+Z)",
+            tip("Undo", Action::Undo),
             ButtonTone::Normal,
             state.annotations.can_undo().then_some(AppEvent::Undo),
         ),
         action(
             IconKind::Redo,
-            "Redo (Ctrl+Y)",
+            tip("Redo", Action::Redo),
             ButtonTone::Normal,
             state.annotations.can_redo().then_some(AppEvent::Redo),
         ),
@@ -141,19 +143,19 @@ pub fn view_tools_bar<'a, Message: Clone + 'a>(
     let actions = row![
         action(
             IconKind::Close,
-            "Cancel (Esc)",
+            "Cancel (Esc)".to_string(),
             ButtonTone::Normal,
             Some(AppEvent::Cancel),
         ),
         action(
             IconKind::Save,
-            "Save to file (Ctrl+S)",
+            tip("Save to file", Action::Save),
             ButtonTone::Normal,
             Some(AppEvent::SaveSelection),
         ),
         action(
             IconKind::Copy,
-            "Copy to clipboard (Ctrl+C)",
+            tip("Copy to clipboard", Action::Copy),
             ButtonTone::Primary,
             Some(AppEvent::CopySelection),
         ),
@@ -219,7 +221,7 @@ pub(super) fn style_buttons<'a, Message: Clone + 'a>(
         IconKind::Gear {
             badge: has_update && !state.settings_open,
         },
-        "Settings (Ctrl+,)".to_string(),
+        format!("Settings ({})", state.keymap.shortcut(Action::Settings)),
         if state.settings_open {
             ButtonTone::Active
         } else {
@@ -249,44 +251,29 @@ fn style_toggles<'a, Message: Clone + 'a>(
     show_filled: bool,
     map_event: fn(AppEvent) -> Message,
 ) -> Element<'a, Message> {
-    let toggle = |kind, label: &str, key: char, on: bool, event| {
+    let toggle = |kind, action: Action, on: bool| {
         icon_button(
             kind,
-            format!("{label}: {} ({key})", if on { "On" } else { "Off" }),
+            format!(
+                "{}: {} ({})",
+                action.label(),
+                if on { "On" } else { "Off" },
+                state.keymap.shortcut(action)
+            ),
             if on {
                 ButtonTone::Active
             } else {
                 ButtonTone::Normal
             },
             tooltip::Position::Left,
-            Some(map_event(event)),
+            Some(map_event(action.event())),
         )
     };
     let style = &state.style;
-    let filled = show_filled.then(|| {
-        toggle(
-            IconKind::Filled,
-            "Filled",
-            'F',
-            style.filled,
-            AppEvent::ToggleFilled,
-        )
-    });
+    let filled = show_filled.then(|| toggle(IconKind::Filled, Action::Filled, style.filled));
     column![
-        toggle(
-            IconKind::Sketch,
-            "Hand-drawn style",
-            'S',
-            style.sketchy,
-            AppEvent::ToggleSketchy,
-        ),
-        toggle(
-            IconKind::Shadow,
-            "Shadow",
-            'D',
-            style.shadow,
-            AppEvent::ToggleShadow,
-        ),
+        toggle(IconKind::Sketch, Action::HandDrawn, style.sketchy,),
+        toggle(IconKind::Shadow, Action::Shadow, style.shadow,),
     ]
     .push(filled)
     .spacing(TOGGLE_SPACING)
@@ -419,7 +406,7 @@ pub(super) fn with_tip<'a, Message: 'a>(
         .into()
 }
 
-fn hover_background(status: button::Status) -> Color {
+pub(super) fn hover_background(status: button::Status) -> Color {
     if matches!(status, button::Status::Hovered | button::Status::Pressed) {
         BTN_HOVER
     } else {
@@ -427,7 +414,7 @@ fn hover_background(status: button::Status) -> Color {
     }
 }
 
-fn button_style(background: Color) -> button::Style {
+pub(super) fn button_style(background: Color) -> button::Style {
     button::Style {
         background: Some(Background::Color(background)),
         border: Border {

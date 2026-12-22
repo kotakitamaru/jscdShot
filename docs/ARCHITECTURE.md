@@ -20,11 +20,12 @@ src/
 ├── app/
 │   ├── mod.rs       AppState and AppEvent: everything the user can do
 │   ├── selection.rs Creating, moving and resizing the selection
-│   ├── shortcuts.rs All keyboard and mouse shortcuts
+│   ├── keymap.rs    Actions and their shortcuts, which can be changed
+│   ├── shortcuts.rs Turns key presses and mouse buttons into events
 │   └── palette.rs   The colors to choose from, and changing them
 ├── annotations/
 │   ├── mod.rs       Annotation and Style
-│   ├── tool.rs      ToolKind: names and shortcut letters
+│   ├── tool.rs      ToolKind: names and default keys
 │   ├── store.rs     Drawing in progress, undo and redo
 │   ├── paint.rs     Turns an annotation into shapes to draw
 │   ├── shapes.rs    Paths for clean shapes, Shift constraints
@@ -86,7 +87,7 @@ Shadows are small blurred images made in `shadow.rs` from the same shapes. They 
 3. Describe how it looks in `shapes_of` (`paint.rs`).
 4. Give it an icon (`icons.rs`) and a place in `TOOL_GROUPS` (`toolbar.rs`).
 
-If its shortcut is a new letter, also add that key to `shortcut_letter` (`shortcuts.rs`).
+5. Add it to `Action::ALL` (`keymap.rs`), so that its key works and can be changed.
 
 ## Background helpers
 

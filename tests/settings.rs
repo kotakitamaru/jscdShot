@@ -3,6 +3,7 @@ mod common;
 use common::monitor;
 use iced::keyboard::key::{Code, Named, Physical};
 use iced::keyboard::{Key, Modifiers};
+use jscd_shot::app::keymap::Keymap;
 use jscd_shot::app::shortcuts::map_key_shortcut;
 use jscd_shot::app::{AppCommand, AppEvent, AppState, UpdateStatus};
 use jscd_shot::geometry::Rect;
@@ -26,10 +27,22 @@ fn ctrl_comma_opens_settings_and_escape_closes_them_before_the_app() {
         Rect::new(10.0, 10.0, 50.0, 50.0),
     );
     let comma = Key::Character("б".into());
-    let open = map_key_shortcut(&comma, Physical::Code(Code::Comma), Modifiers::CTRL).unwrap();
+    let open = map_key_shortcut(
+        &Keymap::default(),
+        &comma,
+        Physical::Code(Code::Comma),
+        Modifiers::CTRL,
+    )
+    .unwrap();
     let escape = || {
         let key = Key::Named(Named::Escape);
-        map_key_shortcut(&key, Physical::Code(Code::Escape), Modifiers::empty()).unwrap()
+        map_key_shortcut(
+            &Keymap::default(),
+            &key,
+            Physical::Code(Code::Escape),
+            Modifiers::empty(),
+        )
+        .unwrap()
     };
 
     state.handle_event(open);

@@ -1,6 +1,7 @@
 use iced::widget::{button, column, container, opaque, row, space, text, toggler};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Size};
 
+use crate::app::keymap::Action;
 use crate::app::{AppEvent, AppState, UpdateStatus};
 use crate::geometry::Rect;
 use crate::ui::icons::{IconKind, icon, sized_icon};
@@ -8,12 +9,12 @@ use crate::ui::theme::{ACCENT, PANEL_BORDER, PANEL_TEXT};
 use crate::ui::toolbar::{
     ACCENT_HOVER, BUTTON_SIZE, DIVIDER, FULL_STYLE_BAR_HEIGHT, ON_ACCENT, STROKE_BUTTON_HEIGHT,
     STYLE_BAR_PADDING, STYLE_BAR_SPACING, STYLE_BAR_WIDTH, SWATCHES_HEIGHT, TOGGLE_SPACING,
-    TOOL_GROUPS, panel_style, style_buttons,
+    TOOL_GROUPS, button_style, hover_background, panel_style, style_buttons, with_tip,
 };
 use crate::ui::{picker, placement};
 
-const NAMES_WIDTH: f32 = 200.0;
-const KEYS_WIDTH: f32 = 214.0;
+const NAMES_WIDTH: f32 = 226.0;
+const KEYS_WIDTH: f32 = 240.0;
 const WIDTH: f32 = STYLE_BAR_WIDTH + NAMES_WIDTH + 1.0 + KEYS_WIDTH;
 const KEY_ROW_HEIGHT: f32 = 28.0;
 const UPDATE_ROW_HEIGHT: f32 = 34.0;
@@ -28,12 +29,12 @@ const CONTROL_BG: Color = Color::from_rgb(0.204, 0.235, 0.278);
 const CONTROL_HOVER: Color = Color::from_rgb(0.26, 0.295, 0.345);
 const BANNER_BG: Color = Color::from_rgb(0.114, 0.251, 0.345);
 
-const ACTIONS: [(IconKind, &str, &str); 5] = [
-    (IconKind::Window, "Window (hold)", "W"),
-    (IconKind::Copy, "Copy", "Ctrl+C"),
-    (IconKind::Save, "Save", "Ctrl+S"),
-    (IconKind::Undo, "Undo", "Ctrl+Z"),
-    (IconKind::Redo, "Redo", "Ctrl+Y"),
+const ACTIONS: [(IconKind, Action); 5] = [
+    (IconKind::Window, Action::PickWindow),
+    (IconKind::Copy, Action::Copy),
+    (IconKind::Save, Action::Save),
+    (IconKind::Undo, Action::Undo),
+    (IconKind::Redo, Action::Redo),
 ];
 
 /// Monitor index and area of the open settings, and whether the style bar is on their right side.
@@ -61,21 +62,29 @@ pub fn view<'a, Message: Clone + 'a>(
 ) -> Element<'a, Message> {
     let buttons = style_buttons(state, map_event);
     let names = names(state, grows_left, map_event);
+    let keys = keys(state, map_event);
     let top = if grows_left {
-        row![keys(), v_rule(), names, buttons]
+        row![keys, v_rule(), names, buttons]
     } else {
-        row![buttons, names, v_rule(), keys()]
+        row![buttons, names, v_rule(), keys]
     };
-    let version = container(label(concat!("jscdShot ", env!("CARGO_PKG_VERSION"))).color(MUTED))
+    let version = label(concat!("jscdShot ", env!("CARGO_PKG_VERSION"))).color(MUTED);
+    let reset = if state.confirming_reset {
+        "Reset everything?"
+    } else {
+        "Reset to defaults"
+    };
+    let reset = text_button(reset, Some(map_event(AppEvent::ResetSettings)));
+    let bottom = container(line(version, reset.into(), VERSION_HEIGHT - 8.0))
         .height(Length::Fixed(VERSION_HEIGHT))
-        .padding(Padding::from([5, 14]));
+        .padding(Padding::from([0, 14]));
 
     let content = column![
         top.height(Length::Fixed(FULL_STYLE_BAR_HEIGHT)),
         updates(state, map_event),
     ]
     .push(banner(state, map_event))
-    .push(version);
+    .push(bottom);
 
     opaque(
         container(content)
@@ -91,15 +100,18 @@ fn names<'a, Message: Clone + 'a>(
     grows_left: bool,
     map_event: fn(AppEvent) -> Message,
 ) -> Element<'a, Message> {
-    let named = |name, key, height| line(label(name), key_badge(key), height);
+    let named = |action: Action| {
+        let key = shortcut_button(state, action, map_event);
+        line(label(action.label()), key, BUTTON_SIZE)
+    };
     let step = |sign, delta| {
         text_button(sign, Some(map_event(AppEvent::AdjustStrokeWidth(delta)))).width(26)
     };
     let size = row![step("−", -1.0), step("+", 1.0)].spacing(8);
     let toggles = column![
-        named("Hand-drawn style", "S", BUTTON_SIZE),
-        named("Shadow", "D", BUTTON_SIZE),
-        named("Filled", "F", BUTTON_SIZE),
+        named(Action::HandDrawn),
+        named(Action::Shadow),
+        named(Action::Filled),
     ]
     .spacing(TOGGLE_SPACING);
 
@@ -115,7 +127,7 @@ fn names<'a, Message: Clone + 'a>(
         line(label("Size"), size.into(), STROKE_BUTTON_HEIGHT),
         toggles,
         h_rule(),
-        named("Settings", "Ctrl+,", BUTTON_SIZE),
+        named(Action::Settings),
     ]
     .width(Length::Fixed(NAMES_WIDTH))
     .padding(padding)
@@ -123,25 +135,57 @@ fn names<'a, Message: Clone + 'a>(
     .into()
 }
 
-fn keys<'a, Message: 'a>() -> Element<'a, Message> {
-    let key_row = |kind, name, key: String| {
-        let name = row![icon(kind, PANEL_TEXT), label(name)]
+fn keys<'a, Message: Clone + 'a>(
+    state: &'a AppState,
+    map_event: fn(AppEvent) -> Message,
+) -> Element<'a, Message> {
+    let key_row = |kind, action: Action| {
+        let name = row![icon(kind, PANEL_TEXT), label(action.label())]
             .spacing(10)
             .align_y(Alignment::Center);
-        line(name, key_badge(key), KEY_ROW_HEIGHT)
+        let key = shortcut_button(state, action, map_event);
+        line(name, key, KEY_ROW_HEIGHT)
     };
-    let tools = TOOL_GROUPS.into_iter().flatten().map(|&tool| {
-        key_row(
-            IconKind::Tool(tool),
-            tool.label(),
-            tool.shortcut().to_string(),
-        )
-    });
-    let actions = ACTIONS.map(|(kind, name, key)| key_row(kind, name, key.to_string()));
+    let tools = TOOL_GROUPS
+        .into_iter()
+        .flatten()
+        .map(|&tool| key_row(IconKind::Tool(tool), Action::Tool(tool)));
+    let actions = ACTIONS.map(|(kind, action)| key_row(kind, action));
     column![column(tools), h_rule(), column(actions)]
         .width(Length::Fixed(KEYS_WIDTH))
         .padding(Padding::from([STYLE_BAR_PADDING, 16.0]))
         .spacing(13)
+        .into()
+}
+
+fn shortcut_button<'a, Message: Clone + 'a>(
+    state: &'a AppState,
+    action: Action,
+    map_event: fn(AppEvent) -> Message,
+) -> Element<'a, Message> {
+    let is_waiting = state.rebinding == Some(action);
+    let key = if is_waiting {
+        "Press a key…".to_string()
+    } else {
+        state.keymap.shortcut(action).to_string()
+    };
+    let start = map_event(AppEvent::StartRebinding(action));
+    let button = control(text(key).size(12).into(), Some(start), is_waiting);
+
+    let is_changed = state.keymap.is_changed(action) && !is_waiting;
+    let reset = is_changed.then(|| {
+        let icon = sized_icon(IconKind::Undo, MUTED, 14.0);
+        let reset = iced::widget::Button::new(icon)
+            .padding(5)
+            .style(|_theme, status| button_style(hover_background(status)))
+            .on_press(map_event(AppEvent::ResetShortcut(action)));
+        with_tip(reset, "Back to the default key")
+    });
+    row![]
+        .push(reset)
+        .push(button)
+        .spacing(4)
+        .align_y(Alignment::Center)
         .into()
 }
 
@@ -278,18 +322,6 @@ fn line<'a, Message: 'a>(
 
 fn label<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'a> {
     text(content).size(TEXT_SIZE)
-}
-
-fn key_badge<'a, Message: 'a>(key: impl text::IntoFragment<'a>) -> Element<'a, Message> {
-    container(text(key).size(12).color(PANEL_TEXT))
-        .center_y(Length::Fixed(24.0))
-        .padding(Padding::from([0, 10]))
-        .style(|_theme| container::Style {
-            background: Some(Background::Color(CONTROL_BG)),
-            border: control_border(),
-            ..Default::default()
-        })
-        .into()
 }
 
 fn text_button<'a, Message: Clone + 'a>(

@@ -1,7 +1,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use toml::{Table, Value};
+
 use crate::annotations::{COLOR_PALETTE, MAX_STROKE_WIDTH, MIN_STROKE_WIDTH, Style};
+use crate::app::keymap::{Action, Keymap, Shortcut};
 use crate::color::{self, Rgba};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -13,6 +16,7 @@ pub struct Config {
     pub filled: bool,
     pub stroke_width: f32,
     pub check_updates: bool,
+    pub keymap: Keymap,
 }
 
 impl Default for Config {
@@ -31,6 +35,7 @@ impl Config {
             filled: style.filled,
             stroke_width: style.stroke_width,
             check_updates: true,
+            keymap: Keymap::default(),
         }
     }
 
@@ -42,88 +47,69 @@ impl Config {
         style.stroke_width = self.stroke_width.clamp(MIN_STROKE_WIDTH, MAX_STROKE_WIDTH);
     }
 
-    pub fn parse(content: &str) -> Self {
-        let mut config = Self::default();
-        for line in content.lines() {
-            let line = strip_comment(line).trim();
-            let Some((key, value)) = line.split_once('=') else {
-                continue;
-            };
-            let value = value.trim();
-            match key.trim() {
-                "color" => {
-                    if let Some(v) = parse_color(value) {
-                        config.color = v;
-                    }
-                }
-                "palette" => config.palette = parse_palette(value),
-                "sketchy" => {
-                    if let Ok(v) = value.parse::<bool>() {
-                        config.sketchy = v;
-                    }
-                }
-                "shadow" => {
-                    if let Ok(v) = value.parse::<bool>() {
-                        config.shadow = v;
-                    }
-                }
-                "filled" => {
-                    if let Ok(v) = value.parse::<bool>() {
-                        config.filled = v;
-                    }
-                }
-                "check_updates" => {
-                    if let Ok(v) = value.parse::<bool>() {
-                        config.check_updates = v;
-                    }
-                }
-                "stroke_width" => {
-                    if let Ok(v) = value.parse::<f32>()
-                        && v.is_finite()
-                    {
-                        config.stroke_width = v.clamp(MIN_STROKE_WIDTH, MAX_STROKE_WIDTH);
-                    }
-                }
-                _ => {}
-            }
-        }
-        config
+    /// Values that are missing or make no sense keep their default.
+    pub fn parse(content: &str) -> Result<Self, String> {
+        let table: Table = content.parse().map_err(|e| format!("{e}"))?;
+        let default = Self::default();
+        let flag = |key: &str, default| table.get(key).and_then(Value::as_bool).unwrap_or(default);
+        let stroke_width = table
+            .get("stroke_width")
+            .and_then(|v| v.as_float().or(v.as_integer().map(|v| v as f64)))
+            .filter(|width| width.is_finite())
+            .map_or(default.stroke_width, |width| width as f32);
+        Ok(Self {
+            color: table
+                .get("color")
+                .and_then(parse_color)
+                .unwrap_or(default.color),
+            palette: parse_palette(table.get("palette")),
+            sketchy: flag("sketchy", default.sketchy),
+            shadow: flag("shadow", default.shadow),
+            filled: flag("filled", default.filled),
+            stroke_width: stroke_width.clamp(MIN_STROKE_WIDTH, MAX_STROKE_WIDTH),
+            check_updates: flag("check_updates", default.check_updates),
+            keymap: parse_keymap(table.get("shortcuts")),
+        })
     }
 
     pub fn to_toml(&self) -> String {
-        let palette = self
-            .palette
-            .map(|color| format!("\"{}\"", color::format(color)));
-        format!(
-            "# Updated automatically when changed in jscdShot.\n\
-             color = \"{}\"\n\
-             palette = [{}]\n\
-             sketchy = {}\n\
-             shadow = {}\n\
-             filled = {}\n\
-             stroke_width = {}\n\
-             check_updates = {}\n",
-            color::format(self.color),
-            palette.join(", "),
-            self.sketchy,
-            self.shadow,
-            self.filled,
-            self.stroke_width,
-            self.check_updates,
-        )
+        let palette = self.palette.map(|color| color::format(color).into());
+        let shortcuts: Table = self
+            .keymap
+            .changed()
+            .map(|(action, shortcut)| (action.id(), shortcut.to_string().into()))
+            .collect();
+        let table = Table::from_iter([
+            ("color".to_string(), color::format(self.color).into()),
+            ("palette".to_string(), Value::Array(palette.to_vec())),
+            ("sketchy".to_string(), self.sketchy.into()),
+            ("shadow".to_string(), self.shadow.into()),
+            ("filled".to_string(), self.filled.into()),
+            ("stroke_width".to_string(), self.stroke_width.into()),
+            ("check_updates".to_string(), self.check_updates.into()),
+            ("shortcuts".to_string(), shortcuts.into()),
+        ]);
+        format!("# Updated automatically when changed in jscdShot.\n{table}")
     }
 
     pub fn load_from(path: &Path) -> Self {
-        match fs::read_to_string(path) {
-            Ok(content) => Self::parse(&content),
-            Err(_) => Self::default(),
-        }
+        let Ok(content) = fs::read_to_string(path) else {
+            return Self::default();
+        };
+        Self::parse(&content).unwrap_or_else(|err| {
+            eprintln!("jscdShot: ignoring {}: {err}", path.display());
+            Self::default()
+        })
     }
 
+    /// Keeps a backup of a file that could not be read, since it was probably edited by hand.
     pub fn save_to(&self, path: &Path) -> Result<(), String> {
         let fail = |e: std::io::Error| format!("Failed to save config to {}: {e}", path.display());
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).map_err(fail)?;
+        }
+        if fs::read_to_string(path).is_ok_and(|content| Self::parse(&content).is_err()) {
+            fs::rename(path, path.with_extension("toml.bak")).map_err(fail)?;
         }
         fs::write(path, self.to_toml()).map_err(fail)
     }
@@ -144,28 +130,28 @@ pub fn default_path() -> Option<PathBuf> {
     dirs::config_dir().map(|dir| dir.join("jscdShot").join("config.toml"))
 }
 
-fn strip_comment(line: &str) -> &str {
-    let mut in_quotes = false;
-    for (idx, c) in line.char_indices() {
-        match c {
-            '"' => in_quotes = !in_quotes,
-            '#' if !in_quotes => return &line[..idx],
-            _ => {}
-        }
-    }
-    line
+fn parse_color(value: &Value) -> Option<Rgba> {
+    color::parse(value.as_str()?)
 }
 
-fn parse_color(value: &str) -> Option<Rgba> {
-    color::parse(value.trim().trim_matches(['"', '\'']))
-}
-
-/// Entries that are missing or broken keep their original color.
-fn parse_palette(value: &str) -> [Rgba; COLOR_PALETTE.len()] {
+fn parse_palette(value: Option<&Value>) -> [Rgba; COLOR_PALETTE.len()] {
     let mut palette = COLOR_PALETTE;
-    let entries = value.trim_matches(['[', ']']).split(',');
+    let entries = value.and_then(Value::as_array).into_iter().flatten();
     for (color, entry) in palette.iter_mut().zip(entries) {
         *color = parse_color(entry).unwrap_or(*color);
     }
     palette
+}
+
+fn parse_keymap(value: Option<&Value>) -> Keymap {
+    let mut keymap = Keymap::default();
+    for action in Action::ALL {
+        let shortcut = value
+            .and_then(|shortcuts| shortcuts.get(action.id())?.as_str())
+            .and_then(Shortcut::parse);
+        if let Some(shortcut) = shortcut {
+            keymap.assign(action, shortcut);
+        }
+    }
+    keymap
 }

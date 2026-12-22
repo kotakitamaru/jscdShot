@@ -39,7 +39,7 @@ impl ToolKind {
         }
     }
 
-    pub const fn shortcut(self) -> char {
+    pub const fn default_key(self) -> char {
         match self {
             ToolKind::Select => 'V',
             ToolKind::Freehand => 'P',
@@ -51,10 +51,6 @@ impl ToolKind {
             ToolKind::Text => 'T',
             ToolKind::Number => 'N',
         }
-    }
-
-    pub fn from_shortcut(letter: char) -> Option<Self> {
-        Self::ALL.into_iter().find(|tool| tool.shortcut() == letter)
     }
 
     pub const fn can_fill(self) -> bool {

@@ -92,7 +92,7 @@ fn changed_colors_are_saved_in_the_config() {
     state.handle_event(AppEvent::SelectColor(2));
     state.handle_event(AppEvent::EditColorCode("#9B51E0".to_string()));
 
-    let config = Config::parse(&state.config().to_toml());
+    let config = Config::parse(&state.config().to_toml()).unwrap();
     assert_eq!(config, state.config());
     let reopened = AppState::with_config(vec![], config);
     assert_eq!(reopened.palette.selected(), Some(2));
@@ -101,7 +101,7 @@ fn changed_colors_are_saved_in_the_config() {
 
 #[test]
 fn broken_palette_entries_fall_back_to_the_originals() {
-    let config = Config::parse("palette = [\"#010203\", \"oops\"] # mine\n");
+    let config = Config::parse("palette = [\"#010203\", \"oops\"] # mine\n").unwrap();
     assert_eq!(config.palette[0], [1, 2, 3, 0xFF]);
     assert_eq!(config.palette[1..], COLOR_PALETTE[1..]);
 }
