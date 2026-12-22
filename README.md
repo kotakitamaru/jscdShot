@@ -4,6 +4,8 @@
 
 A fast screenshot and annotation tool for Wayland, written in Rust. Works on **Hyprland** and **KDE Plasma**, including several monitors with different sizes and scales.
 
+> **Note:** This is a personal project. I built it for my own use and share it as is, in case it's useful to you. Issues and ideas are welcome, but fixes come when I have time.
+
 ## Usage
 
 1. Start `jscdShot`, usually from a keyboard shortcut. All monitors freeze.
