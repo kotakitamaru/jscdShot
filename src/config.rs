@@ -1,11 +1,13 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::annotations::{MAX_STROKE_WIDTH, MIN_STROKE_WIDTH, Style};
+use crate::annotations::{COLOR_PALETTE, MAX_STROKE_WIDTH, MIN_STROKE_WIDTH, Style};
+use crate::color::{self, Rgba};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Config {
-    pub color: [u8; 4],
+    pub color: Rgba,
+    pub palette: [Rgba; COLOR_PALETTE.len()],
     pub sketchy: bool,
     pub shadow: bool,
     pub filled: bool,
@@ -23,6 +25,7 @@ impl Config {
     pub fn from_style(style: &Style) -> Self {
         Self {
             color: style.color,
+            palette: COLOR_PALETTE,
             sketchy: style.sketchy,
             shadow: style.shadow,
             filled: style.filled,
@@ -53,6 +56,7 @@ impl Config {
                         config.color = v;
                     }
                 }
+                "palette" => config.palette = parse_palette(value),
                 "sketchy" => {
                     if let Ok(v) = value.parse::<bool>() {
                         config.sketchy = v;
@@ -87,15 +91,20 @@ impl Config {
     }
 
     pub fn to_toml(&self) -> String {
+        let palette = self
+            .palette
+            .map(|color| format!("\"{}\"", color::format(color)));
         format!(
             "# Updated automatically when changed in jscdShot.\n\
              color = \"{}\"\n\
+             palette = [{}]\n\
              sketchy = {}\n\
              shadow = {}\n\
              filled = {}\n\
              stroke_width = {}\n\
              check_updates = {}\n",
-            format_color(self.color),
+            color::format(self.color),
+            palette.join(", "),
             self.sketchy,
             self.shadow,
             self.filled,
@@ -147,24 +156,16 @@ fn strip_comment(line: &str) -> &str {
     line
 }
 
-fn format_color([r, g, b, a]: [u8; 4]) -> String {
-    if a == 0xFF {
-        format!("#{r:02X}{g:02X}{b:02X}")
-    } else {
-        format!("#{r:02X}{g:02X}{b:02X}{a:02X}")
-    }
+fn parse_color(value: &str) -> Option<Rgba> {
+    color::parse(value.trim().trim_matches(['"', '\'']))
 }
 
-fn parse_color(value: &str) -> Option<[u8; 4]> {
-    let hex = value
-        .trim()
-        .trim_matches('"')
-        .trim_matches('\'')
-        .strip_prefix('#')?;
-    let byte = |i| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok();
-    match hex.len() {
-        6 => Some([byte(0)?, byte(2)?, byte(4)?, 0xFF]),
-        8 => Some([byte(0)?, byte(2)?, byte(4)?, byte(6)?]),
-        _ => None,
+/// Entries that are missing or broken keep their original color.
+fn parse_palette(value: &str) -> [Rgba; COLOR_PALETTE.len()] {
+    let mut palette = COLOR_PALETTE;
+    let entries = value.trim_matches(['[', ']']).split(',');
+    for (color, entry) in palette.iter_mut().zip(entries) {
+        *color = parse_color(entry).unwrap_or(*color);
     }
+    palette
 }

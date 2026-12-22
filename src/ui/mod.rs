@@ -1,5 +1,6 @@
 pub mod canvas;
 pub mod icons;
+mod picker;
 pub mod placement;
 pub mod settings;
 mod theme;

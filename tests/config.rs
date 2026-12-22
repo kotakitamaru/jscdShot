@@ -9,6 +9,7 @@ fn saves_and_loads_config_roundtrip() {
 
     let saved = Config {
         color: COLOR_PALETTE[5],
+        palette: [[1, 2, 3, 0xFF]; 8],
         sketchy: false,
         shadow: true,
         filled: true,
@@ -58,6 +59,7 @@ fn parser_clamps_values_and_ignores_comments_or_invalid_lines() {
 fn app_state_applies_loaded_config() {
     let config = Config {
         color: COLOR_PALETTE[3],
+        palette: COLOR_PALETTE,
         sketchy: false,
         shadow: true,
         filled: true,

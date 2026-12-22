@@ -95,6 +95,10 @@ pub fn map_key_release(key: &Key, physical_key: Physical) -> Option<AppEvent> {
     is_pick_key.then_some(AppEvent::PickWindow(false))
 }
 
+pub fn is_paste(key: &Key, physical_key: Physical, modifiers: Modifiers) -> bool {
+    modifiers.control() && shortcut_letter(key, physical_key) == Some('V')
+}
+
 /// Whether holding the key down keeps triggering the event.
 pub fn repeats_while_held(event: &AppEvent) -> bool {
     matches!(

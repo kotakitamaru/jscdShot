@@ -188,13 +188,20 @@ pub(super) fn style_buttons<'a, Message: Clone + 'a>(
         .align_x(Alignment::Center);
 
     if show_all || !matches!(tool, ToolKind::Select | ToolKind::Blur) {
-        let swatches = column(COLOR_PALETTE.into_iter().map(|rgba| {
-            color_swatch(
-                rgba,
-                state.style.color == rgba,
-                map_event(AppEvent::SetColor(rgba)),
-            )
-        }));
+        let swatches = column(
+            state
+                .palette
+                .colors()
+                .into_iter()
+                .enumerate()
+                .map(|(idx, rgba)| {
+                    color_swatch(
+                        rgba,
+                        state.palette.selected() == Some(idx),
+                        map_event(AppEvent::SelectColor(idx)),
+                    )
+                }),
+        );
         buttons = buttons
             .push(swatches)
             .push(h_divider())
@@ -400,6 +407,15 @@ fn tip_box<'a, Message: 'a>(label: String) -> Element<'a, Message> {
             },
             ..Default::default()
         })
+        .into()
+}
+
+pub(super) fn with_tip<'a, Message: 'a>(
+    content: impl Into<Element<'a, Message>>,
+    tip: &str,
+) -> Element<'a, Message> {
+    tooltip(content, tip_box(tip.to_string()), tooltip::Position::Top)
+        .gap(8.0)
         .into()
 }
 

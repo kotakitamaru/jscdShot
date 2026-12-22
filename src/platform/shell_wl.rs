@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use iced::keyboard::key::Physical;
 use iced::keyboard::{self, Key, Modifiers};
 use iced::widget::image as iced_image;
-use iced::{Color, Element, Event, Subscription, Task, window};
+use iced::{Color, Element, Event, Subscription, Task, event, window};
 use iced_exwlshell::reexport::{
     Anchor, KeyboardInteractivity, Layer, LayerSize, NewLayerShellSettings, OutputOption,
 };
@@ -16,8 +16,10 @@ use crate::app::{AppCommand, AppEvent, AppState, UpdateStatus};
 use crate::capture::MonitorCapture;
 use crate::config::Config;
 use crate::geometry::Rect;
-use crate::platform::{self, update as app_update};
-use crate::shortcuts::{map_key_release, map_key_shortcut, map_text_key, repeats_while_held};
+use crate::platform::{self, clipboard_wl, update as app_update};
+use crate::shortcuts::{
+    is_paste, map_key_release, map_key_shortcut, map_text_key, repeats_while_held,
+};
 use crate::ui;
 
 const NAMESPACE: &str = "jscdShot";
@@ -176,8 +178,16 @@ fn boot(captures: Vec<MonitorCapture>, windows: Vec<Rect>) -> (ShellState, Task<
 }
 
 fn subscription(state: &ShellState) -> Subscription<Message> {
-    let events = iced::event::listen_with(|event, _status, window_id| match event {
+    let events = iced::event::listen_with(|event, status, window_id| match event {
         Event::Window(window::Event::Opened { .. }) => Some(Message::WindowOpened(window_id)),
+        // The color code field has the keyboard. It cannot paste, because iced's clipboard is off.
+        Event::Keyboard(keyboard::Event::KeyPressed {
+            key,
+            physical_key,
+            modifiers,
+            ..
+        }) if status == event::Status::Captured => is_paste(&key, physical_key, modifiers)
+            .then_some(Message::App(AppEvent::PasteColorCode)),
         Event::Keyboard(keyboard::Event::KeyPressed {
             key,
             physical_key,
@@ -357,6 +367,9 @@ fn key_event(state: &ShellState, press: &KeyPress) -> Option<AppEvent> {
 fn handle_event(state: &mut ShellState, event: AppEvent) -> Task<Message> {
     match state.app.handle_event(event) {
         AppCommand::None => Task::none(),
+        AppCommand::PasteColorCode => {
+            in_background(clipboard_wl::read_text, AppEvent::ColorCodePasted)
+        }
         AppCommand::CheckForUpdate => in_background(app_update::check_now, AppEvent::UpdateChecked),
         AppCommand::InstallUpdate(version) => in_background(
             move || app_update::install_in_background(version),

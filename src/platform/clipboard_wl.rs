@@ -2,6 +2,7 @@ use std::io::{Read, Write};
 use std::process::{Command, Stdio};
 
 use wl_clipboard_rs::copy::{MimeType, Options, Source};
+use wl_clipboard_rs::paste::{ClipboardType, MimeType as PasteType, Seat, get_contents};
 
 use crate::platform::own_path;
 
@@ -25,6 +26,15 @@ pub fn copy_png(png_bytes: &[u8]) -> Result<(), String> {
     }
 
     Ok(())
+}
+
+pub fn read_text() -> Result<String, String> {
+    let fail = |e: &dyn std::fmt::Display| format!("Failed to read the clipboard: {e}");
+    let (mut pipe, _) = get_contents(ClipboardType::Regular, Seat::Unspecified, PasteType::Text)
+        .map_err(|e| fail(&e))?;
+    let mut text = String::new();
+    pipe.read_to_string(&mut text).map_err(|e| fail(&e))?;
+    Ok(text)
 }
 
 pub fn serve_clipboard_from_stdin() -> Result<(), String> {

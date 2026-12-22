@@ -91,7 +91,7 @@ fn undo_while_typing_removes_the_text() {
 fn style_changes_apply_while_typing() {
     let mut state = editing_state();
     type_text(&mut state, "a");
-    state.handle_event(AppEvent::SetColor([1, 2, 3, 255]));
+    state.handle_event(AppEvent::EditColorCode("#010203".to_string()));
     state.handle_event(AppEvent::AdjustStrokeWidth(6.0));
     state.handle_event(AppEvent::FinishText);
     assert!(matches!(

@@ -4,13 +4,13 @@ use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Size}
 use crate::app::{AppEvent, AppState, UpdateStatus};
 use crate::geometry::Rect;
 use crate::ui::icons::{IconKind, icon, sized_icon};
-use crate::ui::placement;
 use crate::ui::theme::{ACCENT, PANEL_BORDER, PANEL_TEXT};
 use crate::ui::toolbar::{
     ACCENT_HOVER, BUTTON_SIZE, DIVIDER, FULL_STYLE_BAR_HEIGHT, ON_ACCENT, STROKE_BUTTON_HEIGHT,
     STYLE_BAR_PADDING, STYLE_BAR_SPACING, STYLE_BAR_WIDTH, SWATCHES_HEIGHT, TOGGLE_SPACING,
     TOOL_GROUPS, panel_style, style_buttons,
 };
+use crate::ui::{picker, placement};
 
 const NAMES_WIDTH: f32 = 200.0;
 const KEYS_WIDTH: f32 = 214.0;
@@ -22,8 +22,8 @@ const BANNER_HEIGHT: f32 = 44.0;
 const BANNER_GAP: f32 = 10.0;
 const VERSION_HEIGHT: f32 = 36.0;
 
-const TEXT_SIZE: f32 = 13.0;
-const MUTED: Color = Color::from_rgb(0.64, 0.686, 0.741);
+pub(super) const TEXT_SIZE: f32 = 13.0;
+pub(super) const MUTED: Color = Color::from_rgb(0.64, 0.686, 0.741);
 const CONTROL_BG: Color = Color::from_rgb(0.204, 0.235, 0.278);
 const CONTROL_HOVER: Color = Color::from_rgb(0.26, 0.295, 0.345);
 const BANNER_BG: Color = Color::from_rgb(0.114, 0.251, 0.345);
@@ -60,7 +60,7 @@ pub fn view<'a, Message: Clone + 'a>(
     map_event: fn(AppEvent) -> Message,
 ) -> Element<'a, Message> {
     let buttons = style_buttons(state, map_event);
-    let names = names(grows_left, map_event);
+    let names = names(state, grows_left, map_event);
     let top = if grows_left {
         row![keys(), v_rule(), names, buttons]
     } else {
@@ -85,8 +85,9 @@ pub fn view<'a, Message: Clone + 'a>(
     )
 }
 
-/// Labels for the style bar, each beside its button.
+/// The color picker and labels for the style bar, each beside its button.
 fn names<'a, Message: Clone + 'a>(
+    state: &'a AppState,
     grows_left: bool,
     map_event: fn(AppEvent) -> Message,
 ) -> Element<'a, Message> {
@@ -109,7 +110,7 @@ fn names<'a, Message: Clone + 'a>(
         padding.right(14.0)
     };
     column![
-        space().height(Length::Fixed(SWATCHES_HEIGHT)),
+        container(picker::view(state, map_event)).center_y(Length::Fixed(SWATCHES_HEIGHT)),
         h_rule(),
         line(label("Size"), size.into(), STROKE_BUTTON_HEIGHT),
         toggles,
@@ -298,7 +299,7 @@ fn text_button<'a, Message: Clone + 'a>(
     control(label(name).center().into(), on_press, false)
 }
 
-fn control<'a, Message: Clone + 'a>(
+pub(super) fn control<'a, Message: Clone + 'a>(
     content: Element<'a, Message>,
     on_press: Option<Message>,
     primary: bool,

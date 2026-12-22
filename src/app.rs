@@ -9,9 +9,11 @@ use crate::annotations::{
 };
 use crate::blur::{BlurPreview, Mosaic};
 use crate::capture::MonitorCapture;
+use crate::color::{Hsv, Rgba};
 use crate::config::Config;
 use crate::export;
 use crate::geometry::{Point, Rect};
+use crate::palette::Palette;
 use crate::platform;
 use crate::platform::update::{self, Version};
 use crate::save;
@@ -41,7 +43,12 @@ pub enum AppEvent {
         dy: f32,
     },
     SelectTool(ToolKind),
-    SetColor([u8; 4]),
+    SelectColor(usize),
+    PickColor(Hsv),
+    EditColorCode(String),
+    PasteColorCode,
+    ColorCodePasted(Result<String, String>),
+    ResetColor,
     AdjustStrokeWidth(f32),
     CycleStrokeWidth,
     ToggleSketchy,
@@ -75,6 +82,7 @@ pub enum AppEvent {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppCommand {
     None,
+    PasteColorCode,
     CheckForUpdate,
     InstallUpdate(Version),
     Exit,
@@ -111,6 +119,7 @@ pub struct AppState {
     pub selection: Selection,
     pub active_tool: ToolKind,
     pub style: Style,
+    pub palette: Palette,
     pub annotations: AnnotationStore,
     pub modifiers: Modifiers,
     drag_button: Option<mouse::Button>,
@@ -140,6 +149,7 @@ impl AppState {
             selection: Selection::default(),
             active_tool: ToolKind::Select,
             style,
+            palette: Palette::new(config.palette, config.color),
             annotations: AnnotationStore::default(),
             modifiers: Modifiers::default(),
             drag_button: None,
@@ -155,6 +165,7 @@ impl AppState {
 
     pub fn config(&self) -> Config {
         Config {
+            palette: self.palette.colors(),
             check_updates: self.check_updates,
             ..Config::from_style(&self.style)
         }
@@ -211,7 +222,29 @@ impl AppState {
                 self.selection.nudge(dx, dy, &self.desktop_bounds);
             }
             AppEvent::SelectTool(tool) => self.active_tool = tool,
-            AppEvent::SetColor(color) => self.restyle(|style| style.color = color),
+            AppEvent::SelectColor(idx) => {
+                let color = self.palette.select(idx);
+                self.set_color(color);
+            }
+            AppEvent::PickColor(hsv) => {
+                let color = self.palette.pick(hsv);
+                self.set_color(color);
+            }
+            AppEvent::EditColorCode(typed) => {
+                if let Some(color) = self.palette.edit_code(&typed) {
+                    self.set_color(color);
+                }
+            }
+            AppEvent::PasteColorCode => return AppCommand::PasteColorCode,
+            AppEvent::ColorCodePasted(Ok(text)) => {
+                return self.handle_event(AppEvent::EditColorCode(text));
+            }
+            AppEvent::ColorCodePasted(Err(err)) => eprintln!("jscdShot: {err}"),
+            AppEvent::ResetColor => {
+                if let Some(color) = self.palette.reset() {
+                    self.set_color(color);
+                }
+            }
             AppEvent::AdjustStrokeWidth(delta) => {
                 self.set_stroke_width(self.style.stroke_width + delta);
             }
@@ -395,6 +428,10 @@ impl AppState {
         if let Some(annotation) = self.annotations.active_mut() {
             change(annotation.style_mut());
         }
+    }
+
+    fn set_color(&mut self, color: Rgba) {
+        self.restyle(|style| style.color = color);
     }
 
     fn set_stroke_width(&mut self, width: f32) {

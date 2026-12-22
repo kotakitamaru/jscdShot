@@ -15,6 +15,9 @@ src/
 ├── app.rs           AppState and AppEvent: everything the user can do
 ├── shortcuts.rs     All keyboard and mouse shortcuts
 ├── selection.rs     Creating, moving and resizing the selection
+├── palette.rs       The colors to choose from, and changing them
+├── color.rs         HSV and color codes
+├── config.rs        Reading and writing the config file
 ├── geometry.rs      Point, Rect and resize handles
 ├── capture.rs       MonitorCapture and stitching monitors into one image
 ├── blur.rs          Blur, shared by the preview and the export
@@ -37,6 +40,7 @@ src/
 │   ├── canvas.rs    Scrim, selection and annotations; pointer input
 │   ├── toolbar.rs   Tools bar and style bar
 │   ├── settings.rs  Settings pane, which the style bar grows into
+│   ├── picker.rs    Color picker in the settings pane
 │   ├── placement.rs Where the bars and the settings go
 │   ├── icons.rs     Toolbar icons
 │   └── theme.rs     Shared colors

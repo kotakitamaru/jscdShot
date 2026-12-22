@@ -11,13 +11,14 @@ pub use store::AnnotationStore;
 pub use tool::ToolKind;
 
 use crate::blur::BlurPreview;
+use crate::color::Rgba;
 use crate::geometry::{Point, Rect};
 
 pub const MIN_STROKE_WIDTH: f32 = 1.0;
 pub const MAX_STROKE_WIDTH: f32 = 96.0;
 pub const STROKE_PRESETS: [f32; 4] = [2.0, 4.0, 8.0, 14.0];
 
-pub const COLOR_PALETTE: [[u8; 4]; 8] = [
+pub const COLOR_PALETTE: [Rgba; 8] = [
     [0xFF, 0x3B, 0x30, 0xFF],
     [0xFF, 0x95, 0x00, 0xFF],
     [0xFF, 0xCC, 0x00, 0xFF],

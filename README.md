@@ -27,7 +27,7 @@ Saved screenshots go to `Pictures/Screenshots`. Click the notification to open t
 | `N` | Number | Places 1, 2, 3… with each click |
 | `B` | Blur | `Shift` makes a square |
 
-The bar next to the selection sets the color, size, hand-drawn style, shadow and fill. Size means line width, text size or blur strength, depending on the tool. These settings are remembered between runs in `~/.config/jscdShot/config.toml`.
+The bar next to the selection sets the color, size, hand-drawn style, shadow and fill. Size means line width, text size or blur strength, depending on the tool. Every color can be changed: click the gear below it, then pick a new one or paste its code. All of this is remembered between runs in `~/.config/jscdShot/config.toml`.
 
 ### Shortcuts
 
