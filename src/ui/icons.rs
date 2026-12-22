@@ -24,6 +24,7 @@ pub enum IconKind {
     Dot(f32),
     Window,
     Refresh,
+    Folder,
     Gear { badge: bool },
 }
 
@@ -336,6 +337,22 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                     &Path::line(Point::new(2.5, 7.4), Point::new(17.5, 7.4)),
                     stroke,
                 );
+            }
+            IconKind::Folder => {
+                let folder = Path::new(|b| {
+                    b.move_to(Point::new(2.5, 5.0));
+                    b.line_to(Point::new(3.5, 4.0));
+                    b.line_to(Point::new(7.6, 4.0));
+                    b.line_to(Point::new(9.5, 6.2));
+                    b.line_to(Point::new(16.5, 6.2));
+                    b.line_to(Point::new(17.5, 7.2));
+                    b.line_to(Point::new(17.5, 15.5));
+                    b.line_to(Point::new(16.5, 16.5));
+                    b.line_to(Point::new(3.5, 16.5));
+                    b.line_to(Point::new(2.5, 15.5));
+                    b.close();
+                });
+                frame.stroke(&folder, stroke);
             }
             IconKind::Refresh => {
                 let arrows = Path::new(|b| {

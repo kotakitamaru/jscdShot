@@ -19,6 +19,7 @@ fn saves_and_loads_config_roundtrip() {
         filled: true,
         stroke_width: 24.0,
         check_updates: false,
+        save_folder: "~/My shots".to_string(),
         keymap,
     };
     saved.save_to(&path).unwrap();
@@ -69,6 +70,7 @@ fn app_state_applies_loaded_config() {
         filled: true,
         stroke_width: 18.0,
         check_updates: true,
+        save_folder: String::new(),
         keymap: Keymap::default(),
     };
     let state = AppState::with_config(vec![], config);

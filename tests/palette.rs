@@ -82,8 +82,8 @@ fn ctrl_v_pastes_a_color_code_on_every_layout() {
     assert!(!is_paste(&ukrainian_v, physical, Modifiers::empty()));
 
     let mut state = AppState::new(vec![]);
-    let command = state.handle_event(AppEvent::PasteColorCode);
-    assert_eq!(command, AppCommand::PasteColorCode);
+    let command = state.handle_event(AppEvent::Paste);
+    assert_eq!(command, AppCommand::Paste);
 }
 
 #[test]

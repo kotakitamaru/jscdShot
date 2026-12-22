@@ -1,9 +1,12 @@
-use iced::widget::{button, column, container, opaque, row, space, text, toggler};
+use std::sync::LazyLock;
+
+use iced::widget::{button, column, container, opaque, row, space, text, text_input, toggler};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Size};
 
 use crate::app::keymap::Action;
 use crate::app::{AppEvent, AppState, UpdateStatus};
 use crate::geometry::Rect;
+use crate::save;
 use crate::ui::icons::{IconKind, icon, sized_icon};
 use crate::ui::theme::{ACCENT, PANEL_BORDER, PANEL_TEXT};
 use crate::ui::toolbar::{
@@ -13,12 +16,18 @@ use crate::ui::toolbar::{
 };
 use crate::ui::{picker, placement};
 
+pub const SAVE_FOLDER_ID: &str = "save-folder";
+static DEFAULT_FOLDER: LazyLock<String> = LazyLock::new(|| {
+    save::default_folder().map_or_else(|_| String::new(), |folder| save::display_folder(&folder))
+});
+
 const NAMES_WIDTH: f32 = 226.0;
 const KEYS_WIDTH: f32 = 240.0;
 const WIDTH: f32 = STYLE_BAR_WIDTH + NAMES_WIDTH + 1.0 + KEYS_WIDTH;
 const KEY_ROW_HEIGHT: f32 = 28.0;
 const UPDATE_ROW_HEIGHT: f32 = 34.0;
 const UPDATES_HEIGHT: f32 = 1.0 + 10.0 + UPDATE_ROW_HEIGHT * 2.0 + 12.0;
+pub(super) const FIELD_HEIGHT: f32 = 30.0;
 const BANNER_HEIGHT: f32 = 44.0;
 const BANNER_GAP: f32 = 10.0;
 const VERSION_HEIGHT: f32 = 36.0;
@@ -27,6 +36,7 @@ pub(super) const TEXT_SIZE: f32 = 13.0;
 pub(super) const MUTED: Color = Color::from_rgb(0.64, 0.686, 0.741);
 const CONTROL_BG: Color = Color::from_rgb(0.204, 0.235, 0.278);
 const CONTROL_HOVER: Color = Color::from_rgb(0.26, 0.295, 0.345);
+const FIELD_BG: Color = Color::from_rgb(0.09, 0.106, 0.129);
 const BANNER_BG: Color = Color::from_rgb(0.114, 0.251, 0.345);
 
 const ACTIONS: [(IconKind, Action); 5] = [
@@ -233,16 +243,41 @@ fn updates<'a, Message: Clone + 'a>(
     );
 
     let status = label(status_text(state.update_status)).color(MUTED);
-    let rows = column![
+    let updates = column![
         line(label("Check for updates"), switch.into(), UPDATE_ROW_HEIGHT),
         line(status, check_now.into(), UPDATE_ROW_HEIGHT),
     ]
     .width(Length::Fixed(NAMES_WIDTH));
     column![
         container(h_rule()).padding(Padding::from([0, 14])),
-        container(rows)
-            .align_right(Length::Fill)
-            .padding(Padding::from([10, 16]).bottom(12)),
+        row![save_folder(state, map_event), updates]
+            .spacing(24)
+            .padding(Padding::from([10, 16]).bottom(12).left(14)),
+    ]
+    .into()
+}
+
+fn save_folder<'a, Message: Clone + 'a>(
+    state: &'a AppState,
+    map_event: fn(AppEvent) -> Message,
+) -> Element<'a, Message> {
+    let title = state.save_folder_problem.unwrap_or("Save folder");
+    let path = field(&DEFAULT_FOLDER, &state.save_folder, move |typed| {
+        map_event(AppEvent::EditSaveFolder(typed))
+    })
+    .id(SAVE_FOLDER_ID);
+    let choose = control(
+        sized_icon(IconKind::Folder, PANEL_TEXT, 16.0),
+        Some(map_event(AppEvent::ChooseSaveFolder)),
+        false,
+    )
+    .height(FIELD_HEIGHT);
+    column![
+        container(label(title)).center_y(Length::Fixed(UPDATE_ROW_HEIGHT)),
+        row![path, with_tip(choose, "Choose a folder")]
+            .spacing(6)
+            .height(Length::Fixed(UPDATE_ROW_HEIGHT))
+            .align_y(Alignment::Center),
     ]
     .into()
 }
@@ -322,6 +357,32 @@ fn line<'a, Message: 'a>(
 
 fn label<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'a> {
     text(content).size(TEXT_SIZE)
+}
+
+pub(super) fn field<'a, Message: Clone + 'a>(
+    placeholder: &str,
+    value: &str,
+    on_input: impl Fn(String) -> Message + 'a,
+) -> text_input::TextInput<'a, Message> {
+    text_input(placeholder, value)
+        .on_input(on_input)
+        .size(TEXT_SIZE)
+        .padding(Padding::from([6, 10]))
+        .style(|_theme, status| text_input::Style {
+            background: Background::Color(FIELD_BG),
+            border: Border {
+                color: if matches!(status, text_input::Status::Focused { .. }) {
+                    ACCENT
+                } else {
+                    PANEL_BORDER
+                },
+                ..control_border()
+            },
+            icon: MUTED,
+            placeholder: MUTED,
+            value: PANEL_TEXT,
+            selection: ACCENT.scale_alpha(0.4),
+        })
 }
 
 fn text_button<'a, Message: Clone + 'a>(

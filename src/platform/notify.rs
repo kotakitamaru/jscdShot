@@ -1,6 +1,4 @@
 use std::collections::HashMap;
-use std::fmt::Write;
-use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
@@ -9,6 +7,7 @@ use zbus::blocking::proxy::SignalIterator;
 use zbus::blocking::{Connection, Proxy};
 use zbus::zvariant::Value;
 
+use crate::platform::file_uri::file_uri;
 use crate::platform::{session_bus, spawn_helper};
 
 pub const NOTIFY_SAVED_FLAG: &str = "--notify-saved";
@@ -211,16 +210,4 @@ fn reveal_in_file_manager(
         .status()
         .map(|_| ())
         .map_err(|e| format!("Failed to open {}: {e}", dir.display()))
-}
-
-pub fn file_uri(path: &Path) -> String {
-    let mut uri = String::from("file://");
-    for &byte in path.as_os_str().as_bytes() {
-        if byte.is_ascii_alphanumeric() || b"/-_.~".contains(&byte) {
-            uri.push(byte as char);
-        } else {
-            let _ = write!(uri, "%{byte:02X}");
-        }
-    }
-    uri
 }

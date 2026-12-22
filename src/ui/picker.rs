@@ -2,25 +2,20 @@ use std::cell::RefCell;
 
 use iced::widget::canvas::{self, Canvas, Image, Path, Stroke};
 use iced::widget::image::Handle;
-use iced::widget::{column, row, stack, text_input};
-use iced::{
-    Background, Border, Color, Element, Event, Length, Padding, Point, Rectangle, Renderer, Theme,
-    mouse,
-};
+use iced::widget::{column, row, stack};
+use iced::{Color, Element, Event, Length, Point, Rectangle, Renderer, Theme, mouse};
 
 use crate::app::{AppEvent, AppState};
 use crate::color::Hsv;
 use crate::ui::icons::{IconKind, sized_icon};
-use crate::ui::settings::{MUTED, TEXT_SIZE, control};
-use crate::ui::theme::{self, ACCENT, PANEL_BORDER, PANEL_TEXT};
+use crate::ui::settings::{FIELD_HEIGHT, control, field};
+use crate::ui::theme::{self, PANEL_TEXT};
 use crate::ui::toolbar::with_tip;
 
 const SHADES_HEIGHT: f32 = 130.0;
 const HUES_HEIGHT: f32 = 16.0;
-const CODE_HEIGHT: f32 = 30.0;
 const SPACING: f32 = 9.0;
 const MARKER_RADIUS: f32 = 7.0;
-const FIELD_BG: Color = Color::from_rgb(0.09, 0.106, 0.129);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Area {
@@ -81,30 +76,13 @@ pub fn view<'a, Message: Clone + 'a>(
         ]
     };
 
-    let code = text_input("#RRGGBB", state.palette.code())
-        .on_input(move |typed| map_event(AppEvent::EditColorCode(typed)))
-        .size(TEXT_SIZE)
-        .padding(Padding::from([6, 10]))
-        .style(|_theme, status| text_input::Style {
-            background: Background::Color(FIELD_BG),
-            border: Border {
-                color: if matches!(status, text_input::Status::Focused { .. }) {
-                    ACCENT
-                } else {
-                    PANEL_BORDER
-                },
-                width: 1.0,
-                radius: 7.0.into(),
-            },
-            icon: MUTED,
-            placeholder: MUTED,
-            value: PANEL_TEXT,
-            selection: ACCENT.scale_alpha(0.4),
-        });
+    let code = field("#RRGGBB", state.palette.code(), move |typed| {
+        map_event(AppEvent::EditColorCode(typed))
+    });
     let reset = state.palette.original().map(|_| {
         let icon = sized_icon(IconKind::Undo, PANEL_TEXT, 16.0);
         let button = control(icon, Some(map_event(AppEvent::ResetColor)), false);
-        with_tip(button.height(CODE_HEIGHT), "Back to the original color")
+        with_tip(button.height(FIELD_HEIGHT), "Back to the original color")
     });
 
     column![

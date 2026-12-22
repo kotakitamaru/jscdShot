@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use iced::keyboard::key::Physical;
 use iced::keyboard::{self, Key, Modifiers};
 use iced::widget::image as iced_image;
+use iced::widget::operation::is_focused;
 use iced::{Color, Element, Event, Subscription, Task, event, window};
 use iced_exwlshell::reexport::{
     Anchor, KeyboardInteractivity, Layer, LayerSize, NewLayerShellSettings, OutputOption,
@@ -15,11 +16,12 @@ use iced_exwlshell::to_exwlshell_message;
 use crate::app::shortcuts::{
     is_paste, map_key_release, map_key_shortcut, map_new_shortcut, map_text_key, repeats_while_held,
 };
-use crate::app::{AppCommand, AppEvent, AppState, UpdateStatus};
+use crate::app::{AppCommand, AppEvent, AppState, TextField, UpdateStatus};
 use crate::capture::MonitorCapture;
 use crate::config::Config;
 use crate::geometry::Rect;
-use crate::platform::{self, clipboard_wl, update as app_update};
+use crate::platform::{self, clipboard_wl, folder_dialog, update as app_update};
+use crate::save;
 use crate::ui;
 
 const NAMESPACE: &str = "jscdShot";
@@ -160,7 +162,7 @@ fn boot(captures: Vec<MonitorCapture>, windows: Vec<Rect>) -> (ShellState, Task<
     }
 
     let config = Config::load();
-    let mut app = AppState::with_config(captures, config);
+    let mut app = AppState::with_config(captures, config.clone());
     app.windows = windows;
     app.can_install_updates = app_update::can_install();
     if let Some(version) = app_update::known_update() {
@@ -181,14 +183,15 @@ fn boot(captures: Vec<MonitorCapture>, windows: Vec<Rect>) -> (ShellState, Task<
 fn subscription(state: &ShellState) -> Subscription<Message> {
     let events = iced::event::listen_with(|event, status, window_id| match event {
         Event::Window(window::Event::Opened { .. }) => Some(Message::WindowOpened(window_id)),
-        // The color code field has the keyboard. It cannot paste, because iced's clipboard is off.
+        // A text field has the keyboard. It cannot paste, because iced's clipboard is off.
         Event::Keyboard(keyboard::Event::KeyPressed {
             key,
             physical_key,
             modifiers,
             ..
-        }) if status == event::Status::Captured => is_paste(&key, physical_key, modifiers)
-            .then_some(Message::App(AppEvent::PasteColorCode)),
+        }) if status == event::Status::Captured => {
+            is_paste(&key, physical_key, modifiers).then_some(Message::App(AppEvent::Paste))
+        }
         Event::Keyboard(keyboard::Event::KeyPressed {
             key,
             physical_key,
@@ -373,9 +376,15 @@ fn key_event(state: &ShellState, press: &KeyPress) -> Option<AppEvent> {
 fn handle_event(state: &mut ShellState, event: AppEvent) -> Task<Message> {
     match state.app.handle_event(event) {
         AppCommand::None => Task::none(),
-        AppCommand::PasteColorCode => {
-            in_background(clipboard_wl::read_text, AppEvent::ColorCodePasted)
+        AppCommand::Paste => paste(),
+        AppCommand::ChooseSaveFolder => {
+            let current = save::folder(&state.app.save_folder).unwrap_or_default();
+            set_overlay_raised(state, false).chain(in_background(
+                move || folder_dialog::choose(&current),
+                AppEvent::SaveFolderChosen,
+            ))
         }
+        AppCommand::RaiseOverlay => set_overlay_raised(state, true),
         AppCommand::CheckForUpdate => in_background(app_update::check_now, AppEvent::UpdateChecked),
         AppCommand::InstallUpdate(version) => in_background(
             move || app_update::install_in_background(version),
@@ -383,6 +392,39 @@ fn handle_event(state: &mut ShellState, event: AppEvent) -> Task<Message> {
         ),
         AppCommand::Exit => exit(state),
     }
+}
+
+fn paste() -> Task<Message> {
+    is_focused(ui::settings::SAVE_FOLDER_ID).then(|is_save_folder| {
+        let field = if is_save_folder {
+            TextField::SaveFolder
+        } else {
+            TextField::ColorCode
+        };
+        in_background(clipboard_wl::read_text, move |text| AppEvent::Pasted {
+            field,
+            text,
+        })
+    })
+}
+
+/// Other windows, such as the folder dialog, only show above the overlay while it is lowered.
+fn set_overlay_raised(state: &ShellState, raised: bool) -> Task<Message> {
+    let (layer, keyboard_interactivity) = if raised {
+        (Layer::Overlay, KeyboardInteractivity::Exclusive)
+    } else {
+        (Layer::Bottom, KeyboardInteractivity::None)
+    };
+    Task::batch(state.surfaces.iter().flat_map(|surface| {
+        let id = surface.window_id;
+        [
+            Task::done(Message::LayerChange { id, layer }),
+            Task::done(Message::KeyboardInteractivityChange {
+                id,
+                keyboard_interactivity,
+            }),
+        ]
+    }))
 }
 
 fn in_background<T: Send + 'static>(

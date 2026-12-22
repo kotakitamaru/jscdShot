@@ -11,7 +11,7 @@ A fast screenshot and annotation tool for Wayland, written in Rust. Works on **H
 3. Draw on it with the tools below.
 4. Press `Ctrl+C` to copy or `Ctrl+S` to save, and the app closes. `Esc` cancels.
 
-Saved screenshots go to `Pictures/Screenshots`. Click the notification to open the folder.
+Saved screenshots go to `Pictures/Screenshots`, or to the folder you choose in the settings. Click the notification to open the folder.
 
 ### Tools
 

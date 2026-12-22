@@ -26,7 +26,7 @@
 ## v0.5.0
 
 - [x] Selecting a window with `W` + click
-- [ ] Settings: updates, colors, shortcuts and save folder
+- [x] Settings: updates, colors, shortcuts and save folder
 
 ## To verify
 
@@ -37,7 +37,7 @@
 
 ## Ideas
 
-- Config file for shortcuts, save folder and file name
+- Choosing the file name
 - Highlighter
 - Copying text from the screenshot (OCR)
 - Editing annotations after drawing them

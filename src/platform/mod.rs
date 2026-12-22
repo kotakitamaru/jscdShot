@@ -1,5 +1,7 @@
 pub mod capture;
 pub mod clipboard_wl;
+pub mod file_uri;
+pub mod folder_dialog;
 pub mod gpu;
 pub mod notify;
 pub mod shell_wl;

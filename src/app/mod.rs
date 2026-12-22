@@ -3,6 +3,7 @@ pub mod palette;
 pub mod selection;
 pub mod shortcuts;
 
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use iced::keyboard::Modifiers;
@@ -52,9 +53,17 @@ pub enum AppEvent {
     SelectColor(usize),
     PickColor(Hsv),
     EditColorCode(String),
-    PasteColorCode,
-    ColorCodePasted(Result<String, String>),
     ResetColor,
+    EditSaveFolder(String),
+    ChooseSaveFolder,
+    /// `None` if the dialog was closed without choosing.
+    SaveFolderChosen(Result<Option<PathBuf>, String>),
+    /// Into the text field that has the keyboard.
+    Paste,
+    Pasted {
+        field: TextField,
+        text: Result<String, String>,
+    },
     AdjustStrokeWidth(f32),
     CycleStrokeWidth,
     ToggleSketchy,
@@ -101,14 +110,24 @@ impl AppEvent {
                 | AppEvent::PickWindow(false)
                 | AppEvent::UpdateChecked(_)
                 | AppEvent::UpdateInstalled { .. }
+                | AppEvent::SaveFolderChosen(_)
         )
     }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TextField {
+    ColorCode,
+    SaveFolder,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppCommand {
     None,
-    PasteColorCode,
+    Paste,
+    /// The overlay has to make room for the dialog, and come back with `RaiseOverlay`.
+    ChooseSaveFolder,
+    RaiseOverlay,
     CheckForUpdate,
     InstallUpdate(Version),
     Exit,
@@ -156,6 +175,10 @@ pub struct AppState {
     pub keymap: Keymap,
     pub rebinding: Option<Action>,
     pub confirming_reset: bool,
+    pub save_folder: String,
+    /// Shown at the save folder.
+    pub save_folder_problem: Option<&'static str>,
+    is_choosing_folder: bool,
     pub check_updates: bool,
     pub update_status: UpdateStatus,
     pub can_install_updates: bool,
@@ -189,6 +212,9 @@ impl AppState {
             keymap: config.keymap,
             rebinding: None,
             confirming_reset: false,
+            save_folder: config.save_folder,
+            save_folder_problem: None,
+            is_choosing_folder: false,
             check_updates: config.check_updates,
             update_status: UpdateStatus::default(),
             can_install_updates: false,
@@ -199,6 +225,7 @@ impl AppState {
         Config {
             palette: self.palette.colors(),
             keymap: self.keymap,
+            save_folder: self.save_folder.clone(),
             check_updates: self.check_updates,
             ..Config::from_style(&self.style)
         }
@@ -209,6 +236,8 @@ impl AppState {
         self.palette = Palette::new(config.palette, config.color);
         self.keymap = config.keymap;
         self.check_updates = config.check_updates;
+        self.save_folder = config.save_folder;
+        self.save_folder_problem = None;
     }
 
     pub fn is_pointer_active(&self) -> bool {
@@ -282,11 +311,41 @@ impl AppState {
                     self.set_color(color);
                 }
             }
-            AppEvent::PasteColorCode => return AppCommand::PasteColorCode,
-            AppEvent::ColorCodePasted(Ok(text)) => {
-                return self.handle_event(AppEvent::EditColorCode(text));
+            AppEvent::EditSaveFolder(typed) => {
+                self.save_folder = typed.chars().filter(|c| !c.is_control()).collect();
+                self.save_folder_problem = None;
             }
-            AppEvent::ColorCodePasted(Err(err)) => eprintln!("jscdShot: {err}"),
+            AppEvent::ChooseSaveFolder => {
+                if !self.is_choosing_folder {
+                    self.is_choosing_folder = true;
+                    return AppCommand::ChooseSaveFolder;
+                }
+            }
+            AppEvent::SaveFolderChosen(result) => {
+                self.is_choosing_folder = false;
+                match result {
+                    Ok(Some(folder)) => {
+                        self.save_folder = save::display_folder(&folder);
+                        self.save_folder_problem = None;
+                    }
+                    Ok(None) => {}
+                    Err(err) => {
+                        eprintln!("jscdShot: {err}");
+                        self.save_folder_problem = Some("No folder dialog, type the path");
+                    }
+                }
+                return AppCommand::RaiseOverlay;
+            }
+            AppEvent::Paste => return AppCommand::Paste,
+            AppEvent::Pasted { field, text } => match (field, text) {
+                (TextField::ColorCode, Ok(text)) => {
+                    return self.handle_event(AppEvent::EditColorCode(text));
+                }
+                (TextField::SaveFolder, Ok(text)) => {
+                    return self.handle_event(AppEvent::EditSaveFolder(text));
+                }
+                (_, Err(err)) => eprintln!("jscdShot: {err}"),
+            },
             AppEvent::ResetColor => {
                 if let Some(color) = self.palette.reset() {
                     self.set_color(color);
@@ -334,12 +393,17 @@ impl AppState {
                 return self.export_with(|png| platform::clipboard_wl::copy_png(&png));
             }
             AppEvent::SaveSelection => {
-                return self.export_with(|png| {
-                    let path = save::save_png(&save::screenshots_dir()?, &png)?;
+                let command = self.export_with(|png| {
+                    let path = save::save_png(&save::folder(&self.save_folder)?, &png)?;
                     println!("{}", path.display());
                     platform::notify::notify_saved(&path);
                     Ok(())
                 });
+                if command == AppCommand::None && self.selection.rect().is_some() {
+                    self.settings_open = true;
+                    self.save_folder_problem = Some("Cannot save to this folder");
+                }
+                return command;
             }
             AppEvent::ToggleSettings => {
                 self.settings_open = !self.settings_open && self.selection.rect().is_some();

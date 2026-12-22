@@ -7,7 +7,7 @@ use crate::annotations::{COLOR_PALETTE, MAX_STROKE_WIDTH, MIN_STROKE_WIDTH, Styl
 use crate::app::keymap::{Action, Keymap, Shortcut};
 use crate::color::{self, Rgba};
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Config {
     pub color: Rgba,
     pub palette: [Rgba; COLOR_PALETTE.len()],
@@ -16,6 +16,8 @@ pub struct Config {
     pub filled: bool,
     pub stroke_width: f32,
     pub check_updates: bool,
+    /// As entered. Empty for the default folder.
+    pub save_folder: String,
     pub keymap: Keymap,
 }
 
@@ -35,6 +37,7 @@ impl Config {
             filled: style.filled,
             stroke_width: style.stroke_width,
             check_updates: true,
+            save_folder: String::new(),
             keymap: Keymap::default(),
         }
     }
@@ -68,6 +71,11 @@ impl Config {
             filled: flag("filled", default.filled),
             stroke_width: stroke_width.clamp(MIN_STROKE_WIDTH, MAX_STROKE_WIDTH),
             check_updates: flag("check_updates", default.check_updates),
+            save_folder: table
+                .get("save_folder")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string(),
             keymap: parse_keymap(table.get("shortcuts")),
         })
     }
@@ -87,6 +95,7 @@ impl Config {
             ("filled".to_string(), self.filled.into()),
             ("stroke_width".to_string(), self.stroke_width.into()),
             ("check_updates".to_string(), self.check_updates.into()),
+            ("save_folder".to_string(), self.save_folder.as_str().into()),
             ("shortcuts".to_string(), shortcuts.into()),
         ]);
         format!("# Updated automatically when changed in jscdShot.\n{table}")

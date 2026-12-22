@@ -58,6 +58,8 @@ src/
     │   ├── kwin.rs      KDE Plasma, through a KWin script
     │   └── hyprland.rs  Hyprland, through its socket
     ├── clipboard_wl.rs  Clipboard helper
+    ├── file_uri.rs      Paths to file:// addresses and back
+    ├── folder_dialog.rs The system's folder dialog, through the desktop portal
     ├── gpu.rs           Picks and preloads the GPU driver
     ├── notify.rs        Notifications
     ├── shell_wl.rs      Overlay windows and keyboard input
@@ -99,6 +101,10 @@ The app exits right after copying or saving, but some work must outlive it. It s
 - `--install-update <version>`: the same installation, started from the settings pane. It finishes even if the app is closed meanwhile.
 
 An update replaces the binary while the app may still be open. Linux then reports a different path for it, so `platform::own_path` reads the path once at startup.
+
+## Folder dialog
+
+The overlay covers every window, including the system's folder dialog. While the dialog is open, `shell_wl.rs` moves the overlay below normal windows and gives up the keyboard, then takes both back.
 
 ## Workarounds
 
