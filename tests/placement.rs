@@ -2,9 +2,13 @@ mod common;
 
 use common::{drag, monitor};
 use iced::mouse::Button;
+use jscd_shot::annotations::ToolKind;
 use jscd_shot::app::{AppEvent, AppState};
 use jscd_shot::geometry::{Point, Rect};
 use jscd_shot::ui::placement;
+use jscd_shot::ui::toolbar::{
+    STYLE_BAR_WIDTH, TOOLS_BAR_HEIGHT, TOOLS_BAR_WIDTH, style_bar_height,
+};
 
 const SCREEN: Rect = Rect::new(0.0, 0.0, 1920.0, 1080.0);
 
@@ -22,7 +26,7 @@ fn dual_pills_place_below_and_right_of_centered_selection() {
     assert_eq!(t_mon, 0);
     assert!(t_pos.y > 700.0);
 
-    let (s_mon, s_pos) = placement::style_bar(&state, 40.0, 296.0).unwrap();
+    let (s_mon, s_pos) = placement::style_bar(&state, 40.0, 296.0, None).unwrap();
     assert_eq!(s_mon, 0);
     assert!(s_pos.x > 1200.0);
 }
@@ -37,7 +41,7 @@ fn style_bar_flips_left_when_selection_touches_right_edge() {
         Button::Left,
     );
 
-    let (s_mon, s_pos) = placement::style_bar(&state, 40.0, 296.0).unwrap();
+    let (s_mon, s_pos) = placement::style_bar(&state, 40.0, 296.0, None).unwrap();
     assert_eq!(s_mon, 0);
     assert!(s_pos.x + 40.0 < 1400.0);
 }
@@ -67,9 +71,7 @@ fn drawing_tool_can_start_outside_selection_box() {
         Button::Left,
     );
 
-    state.handle_event(AppEvent::SelectTool(
-        jscd_shot::annotations::ToolKind::Arrow,
-    ));
+    state.handle_event(AppEvent::SelectTool(ToolKind::Arrow));
     drag(
         &mut state,
         Point::new(100.0, 100.0),
@@ -78,4 +80,52 @@ fn drawing_tool_can_start_outside_selection_box() {
     );
 
     assert_eq!(state.annotations.committed().len(), 1);
+}
+
+#[test]
+fn bars_never_overlap_or_leave_the_screen() {
+    let (tools_width, tools_height) = (TOOLS_BAR_WIDTH, TOOLS_BAR_HEIGHT);
+    let style_height = style_bar_height(ToolKind::Rect).unwrap();
+
+    for screen in [
+        SCREEN,
+        Rect::new(0.0, 0.0, 1280.0, 720.0),
+        Rect::new(0.0, 0.0, 800.0, 480.0),
+    ] {
+        let is_inside = |bar: Rect| {
+            bar.x >= 0.0
+                && bar.y >= 0.0
+                && bar.right() <= screen.width
+                && bar.bottom() <= screen.height
+        };
+        let mut state = AppState::new(vec![monitor(screen, 1.0, [0; 4])]);
+        for size in [10.0, 60.0, 200.0, 400.0, 700.0] {
+            for column in 0..=20 {
+                for line in 0..=20 {
+                    let x = (screen.width - size).max(0.0) * column as f32 / 20.0;
+                    let y = (screen.height - size).max(0.0) * line as f32 / 20.0;
+                    let area = Rect::new(x, y, size, size).intersect(&screen).unwrap();
+                    state.selection.select(area);
+
+                    let (idx, at) =
+                        placement::tools_bar(&state, tools_width, tools_height).unwrap();
+                    let tools = Rect::new(at.x, at.y, tools_width, tools_height);
+                    let (_, at) = placement::style_bar(
+                        &state,
+                        STYLE_BAR_WIDTH,
+                        style_height,
+                        Some((idx, tools)),
+                    )
+                    .unwrap();
+                    let style = Rect::new(at.x, at.y, STYLE_BAR_WIDTH, style_height);
+
+                    assert!(style.intersect(&tools).is_none(), "{area:?} on {screen:?}");
+                    assert!(
+                        is_inside(tools) && is_inside(style),
+                        "{area:?} on {screen:?}"
+                    );
+                }
+            }
+        }
+    }
 }

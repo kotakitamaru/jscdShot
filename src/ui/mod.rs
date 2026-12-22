@@ -8,7 +8,7 @@ use iced::widget::{canvas as iced_canvas, column, image as iced_image, row, spac
 use iced::{ContentFit, Element, Length};
 
 use crate::app::{AppEvent, AppState};
-use crate::geometry::Point;
+use crate::geometry::{Point, Rect};
 use crate::ui::canvas::{ImageCanvas, OverlayCanvas};
 use crate::ui::toolbar::{
     STYLE_BAR_WIDTH, TOOLS_BAR_HEIGHT, TOOLS_BAR_WIDTH, style_bar_height, view_style_bar,
@@ -55,15 +55,22 @@ pub fn view_monitor<'a, Message: Clone + 'a>(
     let mut layers: Vec<Element<'a, Message>> =
         vec![background.into(), images.into(), overlay.into()];
 
-    if let Some((bar_monitor, position)) =
-        placement::tools_bar(state, TOOLS_BAR_WIDTH, TOOLS_BAR_HEIGHT)
+    let tools_bar = placement::tools_bar(state, TOOLS_BAR_WIDTH, TOOLS_BAR_HEIGHT);
+    if let Some((bar_monitor, position)) = tools_bar
         && bar_monitor == monitor_idx
     {
         layers.push(at(position, view_tools_bar(state, map_event)));
     }
+    let tools_area = tools_bar.map(|(idx, at)| {
+        (
+            idx,
+            Rect::new(at.x, at.y, TOOLS_BAR_WIDTH, TOOLS_BAR_HEIGHT),
+        )
+    });
 
     if let Some(height) = style_bar_height(state.active_tool)
-        && let Some((bar_monitor, position)) = placement::style_bar(state, STYLE_BAR_WIDTH, height)
+        && let Some((bar_monitor, position)) =
+            placement::style_bar(state, STYLE_BAR_WIDTH, height, tools_area)
         && bar_monitor == monitor_idx
     {
         layers.push(at(position, view_style_bar(state, map_event)));

@@ -24,8 +24,14 @@ pub fn tools_bar(state: &AppState, width: f32, height: f32) -> Option<(usize, Po
     Some((monitor_idx, Point::new(x, y)))
 }
 
-/// Like `tools_bar`, but right of the selection, else left, else inside its right edge.
-pub fn style_bar(state: &AppState, width: f32, height: f32) -> Option<(usize, Point)> {
+/// Like `tools_bar`, but right of the selection, else left, else inside its right edge. Moves away
+/// from `tools`, the monitor index and local area of the tools bar.
+pub fn style_bar(
+    state: &AppState,
+    width: f32,
+    height: f32,
+    tools: Option<(usize, Rect)>,
+) -> Option<(usize, Point)> {
     let selection = settled_selection(state)?;
     let right_center = Point::new(selection.right() - 1.0, selection.center_y());
     let (monitor_idx, monitor, visible) = anchor(state, selection, right_center)?;
@@ -40,7 +46,36 @@ pub fn style_bar(state: &AppState, width: f32, height: f32) -> Option<(usize, Po
         clamp_to(monitor.width, width, visible.right() - width - MARGIN)
     };
     let y = clamp_to(monitor.height, height, visible.center_y() - height * 0.5);
-    Some((monitor_idx, Point::new(x, y)))
+    let bar = Rect::new(x, y, width, height);
+    let position = match tools {
+        Some((tools_idx, tools)) if tools_idx == monitor_idx => move_clear(bar, tools, monitor),
+        _ => Point::new(x, y),
+    };
+    Some((monitor_idx, position))
+}
+
+/// Moves `bar` up or down until it is clear of `tools`, whichever is closer. Without room for
+/// either, puts it beside `tools`.
+fn move_clear(bar: Rect, tools: Rect, monitor: Rect) -> Point {
+    let left = tools.x - GAP - bar.width;
+    let right = tools.right() + GAP;
+    let above = tools.y - GAP - bar.height;
+    let below = tools.bottom() + GAP;
+    let is_clear = bar.x <= left || bar.x >= right || bar.y <= above || bar.y >= below;
+    if is_clear {
+        return Point::new(bar.x, bar.y);
+    }
+
+    let distance = |y: &f32| (y - bar.y).abs();
+    let vertical = [above, below]
+        .into_iter()
+        .filter(|y| *y >= MARGIN && y + bar.height + MARGIN <= monitor.height)
+        .min_by(|a, b| distance(a).total_cmp(&distance(b)));
+    match vertical {
+        Some(y) => Point::new(bar.x, y),
+        None if right + bar.width + MARGIN <= monitor.width => Point::new(right, bar.y),
+        None => Point::new(left.max(MARGIN), bar.y),
+    }
 }
 
 /// Index of the monitor that shows the selection size label.
