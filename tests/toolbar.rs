@@ -1,14 +1,15 @@
 use jscd_shot::annotations::ToolKind;
-use jscd_shot::ui::toolbar::style_bar_height;
+use jscd_shot::ui::toolbar::{FULL_STYLE_BAR_HEIGHT, style_bar_height};
 
 #[test]
 fn style_bar_shows_only_what_the_tool_uses() {
-    let full = style_bar_height(ToolKind::Arrow).unwrap();
+    let height = style_bar_height;
 
-    assert_eq!(style_bar_height(ToolKind::Select), None);
-    assert!(style_bar_height(ToolKind::Blur).unwrap() < full);
-    assert_eq!(style_bar_height(ToolKind::Text), Some(full));
+    assert!(height(ToolKind::Select) < height(ToolKind::Blur));
+    assert!(height(ToolKind::Blur) < height(ToolKind::Arrow));
+    assert_eq!(height(ToolKind::Text), height(ToolKind::Arrow));
     for tool in [ToolKind::Rect, ToolKind::Ellipse] {
-        assert!(style_bar_height(tool).unwrap() > full);
+        assert!(height(tool) > height(ToolKind::Arrow));
+        assert_eq!(height(tool), FULL_STYLE_BAR_HEIGHT);
     }
 }

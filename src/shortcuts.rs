@@ -53,7 +53,7 @@ pub fn map_key_shortcut(
     if matches!(key, Key::Named(Named::Escape))
         || matches!(physical_key, Physical::Code(Code::Escape))
     {
-        return Some(AppEvent::Cancel);
+        return Some(AppEvent::Dismiss);
     }
 
     if let Some((x, y)) = arrow_direction(key) {
@@ -76,6 +76,7 @@ pub fn map_key_shortcut(
             'Z' if modifiers.shift() => Some(AppEvent::Redo),
             'Z' => Some(AppEvent::Undo),
             'Y' => Some(AppEvent::Redo),
+            ',' => Some(AppEvent::ToggleSettings),
             _ => None,
         };
     }
@@ -142,6 +143,7 @@ fn shortcut_letter(key: &Key, physical_key: Physical) -> Option<char> {
         Code::KeyW => Some('W'),
         Code::KeyY => Some('Y'),
         Code::KeyZ => Some('Z'),
+        Code::Comma => Some(','),
         _ => None,
     }
 }

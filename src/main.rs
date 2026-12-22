@@ -28,6 +28,11 @@ fn run() -> Result<(), String> {
             notify::show_saved_notification(Path::new(&path))
         }
         Some(flag) if flag == update::CHECK_UPDATE_FLAG => update::check(),
+        Some(flag) if flag == update::INSTALL_UPDATE_FLAG => {
+            let version = args.next().ok_or("Missing version")?;
+            let version = version.to_str().and_then(update::Version::parse);
+            update::install_and_notify(version.ok_or("Invalid version")?)
+        }
         _ => {
             // SAFETY: no thread has been started yet.
             unsafe { gpu::select_drivers() };

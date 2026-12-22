@@ -12,11 +12,11 @@ use iced_exwlshell::reexport::{
 use iced_exwlshell::settings::{ExWlSettings, LayerShellSettings, StartMode};
 use iced_exwlshell::to_exwlshell_message;
 
-use crate::app::{AppCommand, AppEvent, AppState};
+use crate::app::{AppCommand, AppEvent, AppState, UpdateStatus};
 use crate::capture::MonitorCapture;
 use crate::config::Config;
 use crate::geometry::Rect;
-use crate::platform;
+use crate::platform::{self, update as app_update};
 use crate::shortcuts::{map_key_release, map_key_shortcut, map_text_key, repeats_while_held};
 use crate::ui;
 
@@ -159,6 +159,10 @@ fn boot(captures: Vec<MonitorCapture>, windows: Vec<Rect>) -> (ShellState, Task<
     let config = Config::load();
     let mut app = AppState::with_config(captures, config);
     app.windows = windows;
+    app.can_install_updates = app_update::can_install();
+    if let Some(version) = app_update::known_update() {
+        app.update_status = UpdateStatus::Available(version);
+    }
     let state = ShellState {
         app,
         saved_config: config,
@@ -353,15 +357,29 @@ fn key_event(state: &ShellState, press: &KeyPress) -> Option<AppEvent> {
 fn handle_event(state: &mut ShellState, event: AppEvent) -> Task<Message> {
     match state.app.handle_event(event) {
         AppCommand::None => Task::none(),
+        AppCommand::CheckForUpdate => in_background(app_update::check_now, AppEvent::UpdateChecked),
+        AppCommand::InstallUpdate(version) => in_background(
+            move || app_update::install_in_background(version),
+            move |succeeded| AppEvent::UpdateInstalled { version, succeeded },
+        ),
         AppCommand::Exit => exit(state),
     }
 }
 
+fn in_background<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+    done: impl FnOnce(T) -> AppEvent + Send + 'static,
+) -> Task<Message> {
+    let (sender, receiver) = iced::futures::channel::oneshot::channel();
+    std::thread::spawn(move || sender.send(done(work())));
+    Task::future(receiver).then(|event| match event {
+        Ok(event) => Task::done(Message::App(event)),
+        Err(_) => Task::none(),
+    })
+}
+
 fn exit(state: &ShellState) -> Task<Message> {
-    let current = Config {
-        check_updates: state.saved_config.check_updates,
-        ..Config::from_style(&state.app.style)
-    };
+    let current = state.app.config();
     if current != state.saved_config
         && let Err(err) = current.save()
     {

@@ -9,7 +9,7 @@ use zbus::blocking::proxy::SignalIterator;
 use zbus::blocking::{Connection, Proxy};
 use zbus::zvariant::Value;
 
-use crate::platform::spawn_helper;
+use crate::platform::{session_bus, spawn_helper};
 
 pub const NOTIFY_SAVED_FLAG: &str = "--notify-saved";
 
@@ -27,7 +27,7 @@ pub fn notify_saved(path: &Path) {
 }
 
 pub fn show_saved_notification(path: &Path) -> Result<(), String> {
-    let bus = connect()?;
+    let bus = session_bus()?;
     let clicked = ask(
         &bus,
         "Screenshot saved",
@@ -49,7 +49,7 @@ pub enum UpdateAnswer {
 
 pub fn offer_update(version: &str) -> Result<UpdateAnswer, String> {
     let clicked = ask(
-        &connect()?,
+        &session_bus()?,
         &format!("jscdShot {version} is available"),
         concat!(
             "Get the latest features and fixes. Your current version is ",
@@ -85,7 +85,7 @@ pub fn show_update_result(version: &str, result: &Result<(), String>) -> Result<
         ),
     };
     send(
-        &notifications(&connect()?)?,
+        &notifications(&session_bus()?)?,
         &title,
         body,
         &[],
@@ -98,10 +98,6 @@ pub fn show_update_result(version: &str, result: &Result<(), String>) -> Result<
 struct Click {
     action: String,
     activation_token: String,
-}
-
-fn connect() -> Result<Connection, String> {
-    Connection::session().map_err(|e| format!("Failed to connect to session D-Bus: {e}"))
 }
 
 fn describe(error: zbus::Error) -> String {

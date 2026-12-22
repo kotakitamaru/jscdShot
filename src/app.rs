@@ -13,6 +13,7 @@ use crate::config::Config;
 use crate::export;
 use crate::geometry::{Point, Rect};
 use crate::platform;
+use crate::platform::update::{self, Version};
 use crate::save;
 use crate::selection::{Selection, SelectionHit};
 use crate::shortcuts::{PointerAction, map_pointer_shortcut};
@@ -56,13 +57,50 @@ pub enum AppEvent {
     ModifiersChanged(Modifiers),
     CopySelection,
     SaveSelection,
+    ToggleSettings,
+    ToggleUpdateChecks,
+    CheckForUpdate,
+    UpdateChecked(Result<Option<Version>, String>),
+    InstallUpdate(Version),
+    UpdateInstalled {
+        version: Version,
+        succeeded: bool,
+    },
+    SkipUpdate(Version),
+    /// Closes the settings if they are open, otherwise the app.
+    Dismiss,
     Cancel,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppCommand {
     None,
+    CheckForUpdate,
+    InstallUpdate(Version),
     Exit,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum UpdateStatus {
+    #[default]
+    Unknown,
+    Checking,
+    CheckFailed,
+    UpToDate,
+    Available(Version),
+    Skipped(Version),
+    Installing(Version),
+    Installed(Version),
+    InstallFailed(Version),
+}
+
+impl UpdateStatus {
+    pub fn can_check(self) -> bool {
+        !matches!(
+            self,
+            Self::Checking | Self::Installing(_) | Self::Installed(_)
+        )
+    }
 }
 
 pub struct AppState {
@@ -79,6 +117,10 @@ pub struct AppState {
     blur_preview_at: Option<Instant>,
     pub pick_key_held: bool,
     hovered_window: Option<Rect>,
+    pub settings_open: bool,
+    pub check_updates: bool,
+    pub update_status: UpdateStatus,
+    pub can_install_updates: bool,
 }
 
 impl AppState {
@@ -104,6 +146,17 @@ impl AppState {
             blur_preview_at: None,
             pick_key_held: false,
             hovered_window: None,
+            settings_open: false,
+            check_updates: config.check_updates,
+            update_status: UpdateStatus::default(),
+            can_install_updates: false,
+        }
+    }
+
+    pub fn config(&self) -> Config {
+        Config {
+            check_updates: self.check_updates,
+            ..Config::from_style(&self.style)
         }
     }
 
@@ -208,7 +261,45 @@ impl AppState {
                     Ok(())
                 });
             }
-            AppEvent::Cancel => return AppCommand::Exit,
+            AppEvent::ToggleSettings => {
+                self.settings_open = !self.settings_open && self.selection.rect().is_some();
+            }
+            AppEvent::ToggleUpdateChecks => self.check_updates = !self.check_updates,
+            AppEvent::CheckForUpdate => {
+                if self.update_status.can_check() {
+                    self.update_status = UpdateStatus::Checking;
+                    return AppCommand::CheckForUpdate;
+                }
+            }
+            AppEvent::UpdateChecked(result) => {
+                self.update_status = match result {
+                    Ok(Some(version)) => UpdateStatus::Available(version),
+                    Ok(None) => UpdateStatus::UpToDate,
+                    Err(err) => {
+                        eprintln!("jscdShot update error: {err}");
+                        UpdateStatus::CheckFailed
+                    }
+                };
+            }
+            AppEvent::InstallUpdate(version) => {
+                self.update_status = UpdateStatus::Installing(version);
+                return AppCommand::InstallUpdate(version);
+            }
+            AppEvent::UpdateInstalled { version, succeeded } => {
+                self.update_status = if succeeded {
+                    UpdateStatus::Installed(version)
+                } else {
+                    UpdateStatus::InstallFailed(version)
+                };
+            }
+            AppEvent::SkipUpdate(version) => {
+                self.update_status = UpdateStatus::Skipped(version);
+                if let Err(err) = update::skip(version) {
+                    eprintln!("jscdShot update error: {err}");
+                }
+            }
+            AppEvent::Dismiss if self.settings_open => self.settings_open = false,
+            AppEvent::Dismiss | AppEvent::Cancel => return AppCommand::Exit,
         }
         AppCommand::None
     }

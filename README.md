@@ -35,7 +35,7 @@ The bar next to the selection sets the color, size, hand-drawn style, shadow and
 | :--- | :--- |
 | `Ctrl+C` | Copy and exit |
 | `Ctrl+S` | Save and exit |
-| `Esc` | Cancel |
+| `Esc` | Close the settings, or cancel |
 | `Ctrl+Z` | Undo |
 | `Ctrl+Y` or `Ctrl+Shift+Z` | Redo |
 | `S` | Switch between hand-drawn and clean style |
@@ -43,6 +43,7 @@ The bar next to the selection sets the color, size, hand-drawn style, shadow and
 | `F` | Fill new rectangles and circles, which also hides what is behind them |
 | Scroll | Change the size |
 | Arrow keys | Move the selection by 1 pixel, or by 10 with `Shift` |
+| `Ctrl` + `,` | Open or close the settings |
 | Hold `W` + click | Select the window under the pointer |
 | `Alt` + left-drag | Move the selection with any tool |
 | `Alt` + right-drag | Resize the selection from the nearest side or corner |
@@ -59,7 +60,7 @@ This installs the latest `x86_64` release to `~/.local/bin`, with an icon and a 
 
 ### Updates
 
-Once a day, after you close the app, it asks GitHub for the newest version. If there is one, a notification lets you update, wait until tomorrow or skip that version. To turn this off, set `check_updates = false` in `~/.config/jscdShot/config.toml`.
+Once a day, after you close the app, it asks GitHub for the newest version. If there is one, a notification lets you update, wait until tomorrow or skip that version. You can also check, update or turn this off in the settings: click the gear next to the selection or press `Ctrl` + `,`.
 
 Only copies installed with `install.sh` check for updates.
 

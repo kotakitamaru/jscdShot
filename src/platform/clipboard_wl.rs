@@ -3,11 +3,12 @@ use std::process::{Command, Stdio};
 
 use wl_clipboard_rs::copy::{MimeType, Options, Source};
 
+use crate::platform::own_path;
+
 pub const SERVE_CLIPBOARD_FLAG: &str = "--serve-clipboard";
 
 pub fn copy_png(png_bytes: &[u8]) -> Result<(), String> {
-    let exe = std::env::current_exe()
-        .map_err(|e| format!("Failed to resolve current executable: {e}"))?;
+    let exe = own_path().ok_or("Failed to find the path of this program")?;
 
     let mut child = Command::new(exe)
         .arg(SERVE_CLIPBOARD_FLAG)

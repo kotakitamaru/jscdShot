@@ -1,7 +1,14 @@
+use std::f32::consts::{PI, TAU};
+
+use iced::widget::canvas::path::Arc;
 use iced::widget::canvas::{self, LineCap, LineJoin, Path, Stroke};
-use iced::{Color, Element, Length, Point, Rectangle, Renderer, Size, Theme, mouse};
+use iced::{Color, Element, Length, Point, Radians, Rectangle, Renderer, Size, Theme, mouse};
 
 use crate::annotations::ToolKind;
+use crate::ui::theme::{ACCENT, PANEL_BG};
+
+/// The side of the square that icons are drawn in.
+const ICON_SIZE: f32 = 20.0;
 
 #[derive(Debug, Clone, Copy)]
 pub enum IconKind {
@@ -15,12 +22,23 @@ pub enum IconKind {
     Shadow,
     Filled,
     Dot(f32),
+    Window,
+    Refresh,
+    Gear { badge: bool },
 }
 
 pub fn icon<'a, Message: 'a>(kind: IconKind, color: Color) -> Element<'a, Message> {
+    sized_icon(kind, color, ICON_SIZE)
+}
+
+pub fn sized_icon<'a, Message: 'a>(
+    kind: IconKind,
+    color: Color,
+    size: f32,
+) -> Element<'a, Message> {
     canvas::Canvas::new(IconCanvas { kind, color })
-        .width(Length::Fixed(20.0))
-        .height(Length::Fixed(20.0))
+        .width(Length::Fixed(size))
+        .height(Length::Fixed(size))
         .into()
 }
 
@@ -41,6 +59,7 @@ impl<Message> canvas::Program<Message> for IconCanvas {
         _cursor: mouse::Cursor,
     ) -> Vec<canvas::Geometry> {
         let mut frame = canvas::Frame::new(renderer, bounds.size());
+        frame.scale(bounds.width / ICON_SIZE);
         let stroke = Stroke {
             style: canvas::Style::Solid(self.color),
             width: 1.5,
@@ -305,6 +324,66 @@ impl<Message> canvas::Program<Message> for IconCanvas {
             }
             IconKind::Dot(radius) => {
                 frame.fill(&Path::circle(Point::new(10.0, 10.0), radius), self.color);
+            }
+            IconKind::Window => {
+                let outline = Path::rounded_rectangle(
+                    Point::new(2.5, 3.5),
+                    Size::new(15.0, 13.0),
+                    2.0.into(),
+                );
+                frame.stroke(&outline, stroke);
+                frame.stroke(
+                    &Path::line(Point::new(2.5, 7.4), Point::new(17.5, 7.4)),
+                    stroke,
+                );
+            }
+            IconKind::Refresh => {
+                let arrows = Path::new(|b| {
+                    for turn in [0.0, PI] {
+                        let at = |angle: f32, radius: f32| {
+                            let angle = angle + turn;
+                            Point::new(10.0 + radius * angle.cos(), 10.0 + radius * angle.sin())
+                        };
+                        b.move_to(at(-2.8, 6.8));
+                        b.arc(Arc {
+                            center: Point::new(10.0, 10.0),
+                            radius: 6.8,
+                            start_angle: Radians(turn - 2.8),
+                            end_angle: Radians(turn - 0.5),
+                        });
+                        b.move_to(at(-0.95, 7.6));
+                        b.line_to(at(-0.42, 6.8));
+                        b.line_to(at(-0.72, 3.6));
+                    }
+                });
+                frame.stroke(&arrows, stroke);
+            }
+            IconKind::Gear { badge } => {
+                const TEETH: u8 = 8;
+                let outline = Path::new(|b| {
+                    for tooth in 0..TEETH {
+                        let center = f32::from(tooth) * TAU / f32::from(TEETH);
+                        for (offset, radius) in
+                            [(-0.26, 6.1), (-0.17, 8.2), (0.17, 8.2), (0.26, 6.1)]
+                        {
+                            let (sin, cos) = (center + offset).sin_cos();
+                            let point = Point::new(10.0 + radius * cos, 10.0 + radius * sin);
+                            if tooth == 0 && offset == -0.26 {
+                                b.move_to(point);
+                            } else {
+                                b.line_to(point);
+                            }
+                        }
+                    }
+                    b.close();
+                });
+                frame.stroke(&outline, stroke);
+                frame.stroke(&Path::circle(Point::new(10.0, 10.0), 2.6), stroke);
+                if badge {
+                    let corner = Point::new(15.6, 4.4);
+                    frame.fill(&Path::circle(corner, 4.4), PANEL_BG);
+                    frame.fill(&Path::circle(corner, 3.0), ACCENT);
+                }
             }
         }
 

@@ -10,10 +10,6 @@ const PATH: &str = "/org/kde/KWin/ScreenShot2";
 const INTERFACE: &str = "org.kde.KWin.ScreenShot2";
 const NOT_AUTHORIZED: &str = "org.kde.KWin.ScreenShot2.Error.NoAuthorized";
 
-pub fn connect() -> Result<Connection, String> {
-    Connection::session().map_err(|e| format!("Failed to connect to session D-Bus: {e}"))
-}
-
 pub fn capture(bus: &Connection, output_name: &str) -> Result<RgbaImage, String> {
     let (reader, writer) = std::io::pipe().map_err(|e| e.to_string())?;
     // Drain concurrently: KWin blocks once the pipe buffer is full.

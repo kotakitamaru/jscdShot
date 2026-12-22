@@ -1,0 +1,355 @@
+use iced::widget::{button, column, container, opaque, row, space, text, toggler};
+use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Size};
+
+use crate::app::{AppEvent, AppState, UpdateStatus};
+use crate::geometry::Rect;
+use crate::ui::icons::{IconKind, icon, sized_icon};
+use crate::ui::placement;
+use crate::ui::theme::{ACCENT, PANEL_BORDER, PANEL_TEXT};
+use crate::ui::toolbar::{
+    ACCENT_HOVER, BUTTON_SIZE, DIVIDER, FULL_STYLE_BAR_HEIGHT, ON_ACCENT, STROKE_BUTTON_HEIGHT,
+    STYLE_BAR_PADDING, STYLE_BAR_SPACING, STYLE_BAR_WIDTH, SWATCHES_HEIGHT, TOGGLE_SPACING,
+    TOOL_GROUPS, panel_style, style_buttons,
+};
+
+const NAMES_WIDTH: f32 = 200.0;
+const KEYS_WIDTH: f32 = 214.0;
+const WIDTH: f32 = STYLE_BAR_WIDTH + NAMES_WIDTH + 1.0 + KEYS_WIDTH;
+const KEY_ROW_HEIGHT: f32 = 28.0;
+const UPDATE_ROW_HEIGHT: f32 = 34.0;
+const UPDATES_HEIGHT: f32 = 1.0 + 10.0 + UPDATE_ROW_HEIGHT * 2.0 + 12.0;
+const BANNER_HEIGHT: f32 = 44.0;
+const BANNER_GAP: f32 = 10.0;
+const VERSION_HEIGHT: f32 = 36.0;
+
+const TEXT_SIZE: f32 = 13.0;
+const MUTED: Color = Color::from_rgb(0.64, 0.686, 0.741);
+const CONTROL_BG: Color = Color::from_rgb(0.204, 0.235, 0.278);
+const CONTROL_HOVER: Color = Color::from_rgb(0.26, 0.295, 0.345);
+const BANNER_BG: Color = Color::from_rgb(0.114, 0.251, 0.345);
+
+const ACTIONS: [(IconKind, &str, &str); 5] = [
+    (IconKind::Window, "Window (hold)", "W"),
+    (IconKind::Copy, "Copy", "Ctrl+C"),
+    (IconKind::Save, "Save", "Ctrl+S"),
+    (IconKind::Undo, "Undo", "Ctrl+Z"),
+    (IconKind::Redo, "Redo", "Ctrl+Y"),
+];
+
+/// Monitor index and area of the open settings, and whether the style bar is on their right side.
+pub fn place(state: &AppState, tools_bar: Option<(usize, Rect)>) -> Option<(usize, Rect, bool)> {
+    if !state.settings_open {
+        return None;
+    }
+    let bar = Size::new(STYLE_BAR_WIDTH, FULL_STYLE_BAR_HEIGHT);
+    placement::settings_pane(state, bar, Size::new(WIDTH, height(state)), tools_bar)
+}
+
+fn height(state: &AppState) -> f32 {
+    let banner = if banner_text(state.update_status).is_some() {
+        BANNER_HEIGHT + BANNER_GAP
+    } else {
+        0.0
+    };
+    FULL_STYLE_BAR_HEIGHT + UPDATES_HEIGHT + banner + VERSION_HEIGHT
+}
+
+pub fn view<'a, Message: Clone + 'a>(
+    state: &'a AppState,
+    grows_left: bool,
+    map_event: fn(AppEvent) -> Message,
+) -> Element<'a, Message> {
+    let buttons = style_buttons(state, map_event);
+    let names = names(grows_left, map_event);
+    let top = if grows_left {
+        row![keys(), v_rule(), names, buttons]
+    } else {
+        row![buttons, names, v_rule(), keys()]
+    };
+    let version = container(label(concat!("jscdShot ", env!("CARGO_PKG_VERSION"))).color(MUTED))
+        .height(Length::Fixed(VERSION_HEIGHT))
+        .padding(Padding::from([5, 14]));
+
+    let content = column![
+        top.height(Length::Fixed(FULL_STYLE_BAR_HEIGHT)),
+        updates(state, map_event),
+    ]
+    .push(banner(state, map_event))
+    .push(version);
+
+    opaque(
+        container(content)
+            .width(Length::Fixed(WIDTH))
+            .height(Length::Fixed(height(state)))
+            .style(|_theme| panel_style(STYLE_BAR_WIDTH * 0.5)),
+    )
+}
+
+/// Labels for the style bar, each beside its button.
+fn names<'a, Message: Clone + 'a>(
+    grows_left: bool,
+    map_event: fn(AppEvent) -> Message,
+) -> Element<'a, Message> {
+    let named = |name, key, height| line(label(name), key_badge(key), height);
+    let step = |sign, delta| {
+        text_button(sign, Some(map_event(AppEvent::AdjustStrokeWidth(delta)))).width(26)
+    };
+    let size = row![step("−", -1.0), step("+", 1.0)].spacing(8);
+    let toggles = column![
+        named("Hand-drawn style", "S", BUTTON_SIZE),
+        named("Shadow", "D", BUTTON_SIZE),
+        named("Filled", "F", BUTTON_SIZE),
+    ]
+    .spacing(TOGGLE_SPACING);
+
+    let padding = Padding::from([STYLE_BAR_PADDING, 6.0]);
+    let padding = if grows_left {
+        padding.left(14.0)
+    } else {
+        padding.right(14.0)
+    };
+    column![
+        space().height(Length::Fixed(SWATCHES_HEIGHT)),
+        h_rule(),
+        line(label("Size"), size.into(), STROKE_BUTTON_HEIGHT),
+        toggles,
+        h_rule(),
+        named("Settings", "Ctrl+,", BUTTON_SIZE),
+    ]
+    .width(Length::Fixed(NAMES_WIDTH))
+    .padding(padding)
+    .spacing(STYLE_BAR_SPACING)
+    .into()
+}
+
+fn keys<'a, Message: 'a>() -> Element<'a, Message> {
+    let key_row = |kind, name, key: String| {
+        let name = row![icon(kind, PANEL_TEXT), label(name)]
+            .spacing(10)
+            .align_y(Alignment::Center);
+        line(name, key_badge(key), KEY_ROW_HEIGHT)
+    };
+    let tools = TOOL_GROUPS.into_iter().flatten().map(|&tool| {
+        key_row(
+            IconKind::Tool(tool),
+            tool.label(),
+            tool.shortcut().to_string(),
+        )
+    });
+    let actions = ACTIONS.map(|(kind, name, key)| key_row(kind, name, key.to_string()));
+    column![column(tools), h_rule(), column(actions)]
+        .width(Length::Fixed(KEYS_WIDTH))
+        .padding(Padding::from([STYLE_BAR_PADDING, 16.0]))
+        .spacing(13)
+        .into()
+}
+
+fn updates<'a, Message: Clone + 'a>(
+    state: &'a AppState,
+    map_event: fn(AppEvent) -> Message,
+) -> Element<'a, Message> {
+    let switch = toggler(state.check_updates)
+        .size(20)
+        .on_toggle(move |_| map_event(AppEvent::ToggleUpdateChecks))
+        .style(|_theme, status| {
+            let (toggler::Status::Active { is_toggled }
+            | toggler::Status::Hovered { is_toggled }
+            | toggler::Status::Disabled { is_toggled }) = status;
+            let (background, foreground) = if is_toggled {
+                (ACCENT, ON_ACCENT)
+            } else {
+                (CONTROL_BG, MUTED)
+            };
+            toggler::Style {
+                background: background.into(),
+                background_border_width: 0.0,
+                background_border_color: Color::TRANSPARENT,
+                foreground: foreground.into(),
+                foreground_border_width: 0.0,
+                foreground_border_color: Color::TRANSPARENT,
+                text_color: None,
+                border_radius: None,
+                padding_ratio: 0.12,
+            }
+        });
+
+    let can_check = state.update_status.can_check();
+    let color = if can_check { PANEL_TEXT } else { MUTED };
+    let check_now = row![
+        sized_icon(IconKind::Refresh, color, 14.0),
+        label("Check now")
+    ]
+    .spacing(6)
+    .align_y(Alignment::Center);
+    let check_now = control(
+        check_now.into(),
+        can_check.then(|| map_event(AppEvent::CheckForUpdate)),
+        false,
+    );
+
+    let status = label(status_text(state.update_status)).color(MUTED);
+    let rows = column![
+        line(label("Check for updates"), switch.into(), UPDATE_ROW_HEIGHT),
+        line(status, check_now.into(), UPDATE_ROW_HEIGHT),
+    ]
+    .width(Length::Fixed(NAMES_WIDTH));
+    column![
+        container(h_rule()).padding(Padding::from([0, 14])),
+        container(rows)
+            .align_right(Length::Fill)
+            .padding(Padding::from([10, 16]).bottom(12)),
+    ]
+    .into()
+}
+
+fn banner<'a, Message: Clone + 'a>(
+    state: &'a AppState,
+    map_event: fn(AppEvent) -> Message,
+) -> Option<Element<'a, Message>> {
+    let message = label(banner_text(state.update_status)?).width(Length::Fill);
+    let mut content = row![message].spacing(8).align_y(Alignment::Center);
+    if let UpdateStatus::Available(version) = state.update_status {
+        content = content.push(text_button(
+            "Skip",
+            Some(map_event(AppEvent::SkipUpdate(version))),
+        ));
+        if state.can_install_updates {
+            let install = map_event(AppEvent::InstallUpdate(version));
+            content = content.push(control(label("Update").into(), Some(install), true));
+        }
+    }
+    let banner = container(content)
+        .width(Length::Fill)
+        .height(Length::Fixed(BANNER_HEIGHT))
+        .align_y(Alignment::Center)
+        .padding(Padding::from([0, 8]).left(14))
+        .style(|_theme| container::Style {
+            background: Some(Background::Color(BANNER_BG)),
+            border: Border {
+                radius: 11.0.into(),
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+    Some(
+        container(banner)
+            .padding(Padding::from([0.0, 12.0]).bottom(BANNER_GAP))
+            .into(),
+    )
+}
+
+fn status_text(status: UpdateStatus) -> String {
+    match status {
+        UpdateStatus::Checking => "Checking…".to_string(),
+        UpdateStatus::CheckFailed => "Check failed".to_string(),
+        UpdateStatus::UpToDate => "Up to date".to_string(),
+        UpdateStatus::Available(version) => format!("{version} found"),
+        UpdateStatus::Skipped(version) => format!("{version} skipped"),
+        UpdateStatus::Unknown
+        | UpdateStatus::Installing(_)
+        | UpdateStatus::Installed(_)
+        | UpdateStatus::InstallFailed(_) => String::new(),
+    }
+}
+
+fn banner_text(status: UpdateStatus) -> Option<String> {
+    match status {
+        UpdateStatus::Available(version) => Some(format!("Version {version} is available")),
+        UpdateStatus::Installing(version) => Some(format!("Updating to {version}…")),
+        UpdateStatus::Installed(version) => {
+            Some(format!("{version} is ready for your next screenshot"))
+        }
+        UpdateStatus::InstallFailed(version) => Some(format!("{version} could not be installed")),
+        _ => None,
+    }
+}
+
+fn line<'a, Message: 'a>(
+    start: impl Into<Element<'a, Message>>,
+    end: Element<'a, Message>,
+    height: f32,
+) -> Element<'a, Message> {
+    row![start.into(), space().width(Length::Fill), end]
+        .height(Length::Fixed(height))
+        .align_y(Alignment::Center)
+        .into()
+}
+
+fn label<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'a> {
+    text(content).size(TEXT_SIZE)
+}
+
+fn key_badge<'a, Message: 'a>(key: impl text::IntoFragment<'a>) -> Element<'a, Message> {
+    container(text(key).size(12).color(PANEL_TEXT))
+        .center_y(Length::Fixed(24.0))
+        .padding(Padding::from([0, 10]))
+        .style(|_theme| container::Style {
+            background: Some(Background::Color(CONTROL_BG)),
+            border: control_border(),
+            ..Default::default()
+        })
+        .into()
+}
+
+fn text_button<'a, Message: Clone + 'a>(
+    name: &'a str,
+    on_press: Option<Message>,
+) -> button::Button<'a, Message> {
+    control(label(name).center().into(), on_press, false)
+}
+
+fn control<'a, Message: Clone + 'a>(
+    content: Element<'a, Message>,
+    on_press: Option<Message>,
+    primary: bool,
+) -> button::Button<'a, Message> {
+    button(container(content).center_y(Length::Fill))
+        .height(26)
+        .padding(Padding::from([0, 9]))
+        .style(move |_theme, status| {
+            let hovered = matches!(status, button::Status::Hovered | button::Status::Pressed);
+            let (background, text_color) = match (primary, status) {
+                (true, _) if hovered => (ACCENT_HOVER, ON_ACCENT),
+                (true, _) => (ACCENT, ON_ACCENT),
+                (false, button::Status::Disabled) => (CONTROL_BG, MUTED),
+                (false, _) if hovered => (CONTROL_HOVER, PANEL_TEXT),
+                (false, _) => (CONTROL_BG, PANEL_TEXT),
+            };
+            button::Style {
+                background: Some(Background::Color(background)),
+                text_color,
+                border: control_border(),
+                ..Default::default()
+            }
+        })
+        .on_press_maybe(on_press)
+}
+
+fn control_border() -> Border {
+    Border {
+        color: PANEL_BORDER,
+        width: 1.0,
+        radius: 7.0.into(),
+    }
+}
+
+fn h_rule<'a, Message: 'a>() -> Element<'a, Message> {
+    rule(Length::Fill, Length::Fixed(1.0))
+}
+
+fn v_rule<'a, Message: 'a>() -> Element<'a, Message> {
+    container(rule(Length::Fixed(1.0), Length::Fill))
+        .padding(Padding::from([14, 0]))
+        .into()
+}
+
+fn rule<'a, Message: 'a>(width: Length, height: Length) -> Element<'a, Message> {
+    container(space())
+        .width(width)
+        .height(height)
+        .style(|_theme| container::Style {
+            background: Some(Background::Color(DIVIDER)),
+            ..Default::default()
+        })
+        .into()
+}

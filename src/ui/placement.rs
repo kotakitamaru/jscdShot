@@ -1,3 +1,5 @@
+use iced::Size;
+
 use crate::app::AppState;
 use crate::geometry::{Point, Rect};
 
@@ -53,6 +55,40 @@ pub fn style_bar(
         _ => bar,
     };
     Some((monitor_idx, bar))
+}
+
+/// Monitor index and area of the style bar grown into the settings pane, and whether it grew to the
+/// left. It grows away from the selection, or over it if there is no room.
+pub fn settings_pane(
+    state: &AppState,
+    bar: Size,
+    pane: Size,
+    tools: Option<(usize, Rect)>,
+) -> Option<(usize, Rect, bool)> {
+    let (monitor_idx, bar) = style_bar(state, bar.width, bar.height, tools)?;
+    let monitor = state.monitors[monitor_idx].logical_rect;
+    let selection = settled_selection(state)?.to_local(&monitor);
+
+    let left = bar.right() - pane.width;
+    let fits_right = bar.x + pane.width + MARGIN <= monitor.width;
+    let fits_left = left >= MARGIN;
+    let grows_left = if bar.center_x() < selection.center_x() {
+        fits_left || !fits_right
+    } else {
+        fits_left && !fits_right
+    };
+    let x = if grows_left { left } else { bar.x };
+    let area = Rect::new(
+        clamp_to(monitor.width, pane.width, x),
+        clamp_to(monitor.height, pane.height, bar.y),
+        pane.width,
+        pane.height,
+    );
+    let area = match tools {
+        Some((tools_idx, tools)) if tools_idx == monitor_idx => move_clear(area, tools, monitor),
+        _ => area,
+    };
+    Some((monitor_idx, area, grows_left))
 }
 
 /// Moves `bar` up or down until it is clear of `tools`, whichever is closer. Without room for

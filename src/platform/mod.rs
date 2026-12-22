@@ -10,11 +10,14 @@ pub mod windows_hyprland;
 pub mod windows_kwin;
 
 use std::ffi::OsStr;
-use std::process::{Command, Stdio};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::LazyLock;
 
 use image::RgbaImage;
 use libwayshot::WayshotConnection;
 use libwayshot::output::OutputInfo;
+use zbus::blocking::Connection;
 
 use crate::capture::MonitorCapture;
 use crate::geometry::Rect;
@@ -28,7 +31,7 @@ pub fn capture_all_monitors() -> Result<Vec<MonitorCapture>, String> {
     }
 
     if is_kde() {
-        let bus = capture_kwin::connect()?;
+        let bus = session_bus()?;
         let jobs = outputs.iter().map(|output| {
             let bus = &bus;
             move || capture_kwin::capture(bus, &output.name)
@@ -48,16 +51,24 @@ pub fn capture_all_monitors() -> Result<Vec<MonitorCapture>, String> {
 }
 
 /// Best effort: starts this program again for work that outlives the overlay.
-fn spawn_helper(args: impl IntoIterator<Item = impl AsRef<OsStr>>) {
-    let Ok(exe) = std::env::current_exe() else {
-        return;
-    };
-    let _ = Command::new(exe)
+fn spawn_helper(args: impl IntoIterator<Item = impl AsRef<OsStr>>) -> Option<Child> {
+    Command::new(own_path()?)
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .spawn();
+        .spawn()
+        .ok()
+}
+
+/// Read once at startup, because Linux reports a different path after an update replaces the file.
+fn own_path() -> Option<&'static Path> {
+    static PATH: LazyLock<Option<PathBuf>> = LazyLock::new(|| std::env::current_exe().ok());
+    PATH.as_deref()
+}
+
+fn session_bus() -> Result<Connection, String> {
+    Connection::session().map_err(|e| format!("Failed to connect to session D-Bus: {e}"))
 }
 
 fn is_kde() -> bool {

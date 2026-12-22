@@ -36,11 +36,12 @@ src/
 │   ├── mod.rs       Layers of one monitor's overlay
 │   ├── canvas.rs    Scrim, selection and annotations; pointer input
 │   ├── toolbar.rs   Tools bar and style bar
-│   ├── placement.rs Where the bars go
+│   ├── settings.rs  Settings pane, which the style bar grows into
+│   ├── placement.rs Where the bars and the settings go
 │   ├── icons.rs     Toolbar icons
 │   └── theme.rs     Shared colors
 └── platform/
-    ├── mod.rs           Picks the capture backend
+    ├── mod.rs           Picks the capture backend, starts the background helpers
     ├── capture_kwin.rs  KDE Plasma, through KWin's D-Bus API
     ├── capture_wlr.rs   Hyprland and other wlroots compositors
     ├── clipboard_wl.rs  Clipboard helper
@@ -84,7 +85,10 @@ The app exits right after copying or saving, but some work must outlive it. It s
 
 - `--serve-clipboard`: on Wayland the clipboard content belongs to a running process. This one reads the PNG from stdin and exits when something else is copied.
 - `--notify-saved <path>`: shows the notification and waits up to 10 minutes for a click that opens the folder.
-- `--check-update`: looks up the newest release, offers it in a notification, and runs that release's `install.sh`. It starts at most once a day, and only if the desktop file written by `install.sh` points to this binary. The file `~/.local/state/jscdShot/skipped-update` holds the skipped version, and its modification time is the time of the last check.
+- `--check-update`: looks up the newest release, offers it in a notification, and runs that release's `install.sh`. It starts at most once a day, and only if the desktop file written by `install.sh` points to this binary. In `~/.local/state/jscdShot`, `latest-version` holds the newest version found, and its modification time is the time of the last check. `skipped-update` holds the skipped version.
+- `--install-update <version>`: the same installation, started from the settings pane. It finishes even if the app is closed meanwhile.
+
+An update replaces the binary while the app may still be open. Linux then reports a different path for it, so `platform::own_path` reads the path once at startup.
 
 ## Workarounds
 

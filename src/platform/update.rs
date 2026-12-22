@@ -2,14 +2,18 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::mpsc;
+use std::thread;
 use std::time::Duration;
 
 use crate::config::Config;
-use crate::platform::{notify, spawn_helper};
+use crate::platform::{notify, own_path, spawn_helper};
 
 pub const CHECK_UPDATE_FLAG: &str = "--check-update";
+pub const INSTALL_UPDATE_FLAG: &str = "--install-update";
 
 const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
+const NOTIFY_TIMEOUT: Duration = Duration::from_secs(2);
 const CHECK_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -36,77 +40,141 @@ impl std::fmt::Display for Version {
     }
 }
 
-/// Holds the version the user skipped. Its modification time is the time of the last check.
+/// Remembers the newest release found, when it was looked up, and the version the user skipped.
 pub struct UpdateState {
-    path: PathBuf,
+    dir: PathBuf,
 }
 
 impl UpdateState {
-    pub fn new(path: PathBuf) -> Self {
-        Self { path }
+    pub fn new(dir: PathBuf) -> Self {
+        Self { dir }
     }
 
     fn open_default() -> Option<Self> {
-        dirs::state_dir().map(|dir| Self::new(dir.join("jscdShot").join("skipped-update")))
+        dirs::state_dir().map(|dir| Self::new(dir.join("jscdShot")))
     }
 
     pub fn is_check_due(&self) -> bool {
-        let checked_at = fs::metadata(&self.path).and_then(|meta| meta.modified());
+        let checked_at = fs::metadata(self.latest_path()).and_then(|meta| meta.modified());
         !checked_at.is_ok_and(|at| at.elapsed().is_ok_and(|age| age < CHECK_INTERVAL))
     }
 
-    pub fn skipped(&self) -> Option<Version> {
-        Version::parse(&fs::read_to_string(&self.path).ok()?)
+    pub fn record_check(&self, latest: Version) -> Result<(), String> {
+        self.write(&self.latest_path(), latest)
     }
 
-    pub fn record_check(&self, skipped: Option<Version>) -> Result<(), String> {
-        let fail = |e: std::io::Error| format!("Failed to write {}: {e}", self.path.display());
-        if let Some(parent) = self.path.parent() {
-            fs::create_dir_all(parent).map_err(fail)?;
-        }
-        let content = skipped.map(|version| version.to_string());
-        fs::write(&self.path, content.unwrap_or_default()).map_err(fail)
+    pub fn skip(&self, version: Version) -> Result<(), String> {
+        self.write(&self.skipped_path(), version)
     }
+
+    /// The newest release found so far, unless it is already running or was skipped.
+    pub fn available(&self) -> Option<Version> {
+        let latest = read_version(&self.latest_path())?;
+        let is_skipped = read_version(&self.skipped_path()) == Some(latest);
+        (latest > Version::current() && !is_skipped).then_some(latest)
+    }
+
+    fn latest_path(&self) -> PathBuf {
+        self.dir.join("latest-version")
+    }
+
+    fn skipped_path(&self) -> PathBuf {
+        self.dir.join("skipped-update")
+    }
+
+    fn write(&self, path: &Path, version: Version) -> Result<(), String> {
+        fs::create_dir_all(&self.dir)
+            .and_then(|()| fs::write(path, version.to_string()))
+            .map_err(|e| format!("Failed to write {}: {e}", path.display()))
+    }
+}
+
+fn read_version(path: &Path) -> Option<Version> {
+    Version::parse(&fs::read_to_string(path).ok()?)
 }
 
 /// Runs in a separate process so that closing the app never waits for the network.
 pub fn check_in_background() {
     if Config::load().check_updates
         && UpdateState::open_default().is_some_and(|state| state.is_check_due())
-        && install_dir().is_some()
+        && can_install()
     {
         spawn_helper([CHECK_UPDATE_FLAG]);
     }
 }
 
 pub fn check() -> Result<(), String> {
-    let state = UpdateState::open_default().ok_or("Failed to find the state directory")?;
-    let dir = install_dir().ok_or("This copy was not installed by install.sh")?;
-
-    let latest = latest_version()?;
-    let skipped = state.skipped();
-    state.record_check(skipped)?;
-    if latest <= Version::current() || skipped == Some(latest) {
-        return Ok(());
+    let state = open_state()?;
+    if !can_install() {
+        return Err("This copy was not installed by install.sh".to_string());
     }
+    state.record_check(latest_version()?)?;
+    let Some(version) = state.available() else {
+        return Ok(());
+    };
 
-    match notify::offer_update(&latest.to_string())? {
-        notify::UpdateAnswer::Install => {
-            let result = install(latest, &dir);
-            notify::show_update_result(&latest.to_string(), &result)?;
-            result
-        }
-        notify::UpdateAnswer::Skip => state.record_check(Some(latest)),
+    match notify::offer_update(&version.to_string())? {
+        notify::UpdateAnswer::Install => install_and_notify(version),
+        notify::UpdateAnswer::Skip => state.skip(version),
         notify::UpdateAnswer::Later => Ok(()),
     }
 }
 
+/// The newer version, even if it was skipped before.
+pub fn check_now() -> Result<Option<Version>, String> {
+    let latest = latest_version()?;
+    open_state()?.record_check(latest)?;
+    Ok((latest > Version::current()).then_some(latest))
+}
+
+pub fn known_update() -> Option<Version> {
+    UpdateState::open_default()?.available()
+}
+
+pub fn skip(version: Version) -> Result<(), String> {
+    open_state()?.skip(version)
+}
+
+pub fn can_install() -> bool {
+    install_dir().is_some()
+}
+
+/// Installs in a separate process, which finishes even if the app is closed meanwhile.
+pub fn install_in_background(version: Version) -> bool {
+    spawn_helper([INSTALL_UPDATE_FLAG, &version.to_string()])
+        .and_then(|mut helper| helper.wait().ok())
+        .is_some_and(|status| status.success())
+}
+
+pub fn install_and_notify(version: Version) -> Result<(), String> {
+    let dir = install_dir().ok_or("This copy was not installed by install.sh")?;
+    let result = install(version, &dir);
+    notify_result(version, result.clone());
+    result
+}
+
+/// Without a notification service, asking for one can block for a minute.
+fn notify_result(version: Version, result: Result<(), String>) {
+    let (done, wait) = mpsc::channel();
+    thread::spawn(move || {
+        if let Err(err) = notify::show_update_result(&version.to_string(), &result) {
+            eprintln!("jscdShot: {err}");
+        }
+        let _ = done.send(());
+    });
+    let _ = wait.recv_timeout(NOTIFY_TIMEOUT);
+}
+
+fn open_state() -> Result<UpdateState, String> {
+    UpdateState::open_default().ok_or_else(|| "Failed to find the state directory".to_string())
+}
+
 /// Where `install.sh` put this binary, or `None` for development builds and distribution packages.
 fn install_dir() -> Option<PathBuf> {
-    let exe = std::env::current_exe().ok()?;
+    let exe = own_path()?;
     let entry = dirs::data_dir()?.join("applications/jscdShot.desktop");
     let entry = fs::read_to_string(entry).ok()?;
-    launches(&entry, &exe).then(|| exe.parent().map(Path::to_path_buf))?
+    launches(&entry, exe).then(|| exe.parent().map(Path::to_path_buf))?
 }
 
 pub fn launches(desktop_entry: &str, exe: &Path) -> bool {

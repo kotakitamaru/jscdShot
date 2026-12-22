@@ -3,7 +3,7 @@ use std::path::Path;
 use zbus::blocking::{Connection, MessageIterator};
 
 use crate::geometry::Rect;
-use crate::platform::capture_kwin;
+use crate::platform::session_bus;
 
 const SERVICE: &str = "org.kde.KWin";
 const SCRIPTING: &str = "org.kde.kwin.Scripting";
@@ -11,7 +11,7 @@ const REPLY: &str = "Windows";
 
 /// KWin only tells scripts where windows are, so this runs one that calls back over D-Bus.
 pub fn list() -> Result<Vec<Rect>, String> {
-    let bus = capture_kwin::connect()?;
+    let bus = session_bus()?;
     let name = format!("jscdShot-windows-{}", std::process::id());
     let path = dirs::runtime_dir()
         .unwrap_or_else(std::env::temp_dir)

@@ -26,6 +26,7 @@
 ## v0.5.0
 
 - [x] Selecting a window with `W` + click
+- [ ] Settings: updates, colors, shortcuts and save folder
 
 ## To verify
 

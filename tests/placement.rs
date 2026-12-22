@@ -86,7 +86,7 @@ fn drawing_tool_can_start_outside_selection_box() {
 #[test]
 fn bars_and_size_label_never_overlap_or_leave_the_screen() {
     let (tools_width, tools_height) = (TOOLS_BAR_WIDTH, TOOLS_BAR_HEIGHT);
-    let style_height = style_bar_height(ToolKind::Rect).unwrap();
+    let style_height = style_bar_height(ToolKind::Rect);
 
     for screen in [
         SCREEN,

@@ -94,7 +94,7 @@ fn holding_a_key_repeats_movement_and_typing_but_not_toggles() {
     for event in [
         AppEvent::ToggleSketchy,
         AppEvent::CopySelection,
-        AppEvent::Cancel,
+        AppEvent::Dismiss,
     ] {
         assert!(!repeats_while_held(&event), "{event:?}");
     }

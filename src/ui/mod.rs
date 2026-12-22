@@ -1,6 +1,7 @@
 pub mod canvas;
 pub mod icons;
 pub mod placement;
+pub mod settings;
 mod theme;
 pub mod toolbar;
 
@@ -24,8 +25,17 @@ pub fn view_monitor<'a, Message: Clone + 'a>(
     let monitor = &state.monitors[monitor_idx];
 
     let tools_bar = placement::tools_bar(state, TOOLS_BAR_WIDTH, TOOLS_BAR_HEIGHT);
-    let style_bar = style_bar_height(state.active_tool)
-        .and_then(|height| placement::style_bar(state, STYLE_BAR_WIDTH, height, tools_bar));
+    let settings = settings::place(state, tools_bar);
+    // On small screens the settings can leave no room for the tools bar.
+    let tools_bar = tools_bar.filter(|(tools_idx, tools)| {
+        settings.is_none_or(|(idx, pane, _)| idx != *tools_idx || pane.intersect(tools).is_none())
+    });
+    let style_bar = if let Some((idx, pane, _)) = settings {
+        Some((idx, pane))
+    } else {
+        let height = style_bar_height(state.active_tool);
+        placement::style_bar(state, STYLE_BAR_WIDTH, height, tools_bar)
+    };
     let bars: Vec<(usize, Rect)> = tools_bar.into_iter().chain(style_bar).collect();
     let size_label = state.selection.rect().and_then(|selection| {
         placement::size_label(state, size_label_width(selection), SIZE_LABEL_HEIGHT, &bars)
@@ -71,7 +81,11 @@ pub fn view_monitor<'a, Message: Clone + 'a>(
         layers.push(at(area, view_tools_bar(state, map_event)));
     }
     if let Some(area) = on_this_monitor(style_bar) {
-        layers.push(at(area, view_style_bar(state, map_event)));
+        let content = match settings {
+            Some((_, _, grows_left)) => settings::view(state, grows_left, map_event),
+            None => view_style_bar(state, map_event),
+        };
+        layers.push(at(area, content));
     }
 
     stack(layers).into()
