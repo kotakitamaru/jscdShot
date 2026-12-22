@@ -42,6 +42,7 @@ The bar next to the selection sets the color, size, hand-drawn style, shadow and
 | `D` | Turn shadows on or off for new annotations |
 | `F` | Fill new rectangles and circles, which also hides what is behind them |
 | Scroll | Change the size |
+| Arrow keys | Move the selection by 1 pixel, or by 10 with `Shift` |
 | `Alt` + left-drag | Move the selection with any tool |
 | `Alt` + right-drag | Resize the selection from the nearest side or corner |
 

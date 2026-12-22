@@ -5,6 +5,9 @@ use iced::mouse;
 use crate::annotations::ToolKind;
 use crate::app::AppEvent;
 
+const NUDGE: f32 = 1.0;
+const LARGE_NUDGE: f32 = 10.0;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PointerAction {
     UseTool,
@@ -52,6 +55,18 @@ pub fn map_key_shortcut(
         return Some(AppEvent::Cancel);
     }
 
+    if let Some((x, y)) = arrow_direction(key) {
+        let step = if modifiers.shift() {
+            LARGE_NUDGE
+        } else {
+            NUDGE
+        };
+        return (!modifiers.control() && !modifiers.alt()).then_some(AppEvent::NudgeSelection {
+            dx: x * step,
+            dy: y * step,
+        });
+    }
+
     let letter = shortcut_letter(key, physical_key)?;
     if modifiers.control() {
         return match letter {
@@ -69,6 +84,28 @@ pub fn map_key_shortcut(
         'D' => Some(AppEvent::ToggleShadow),
         'F' => Some(AppEvent::ToggleFilled),
         _ => ToolKind::from_shortcut(letter).map(AppEvent::SelectTool),
+    }
+}
+
+/// Whether holding the key down keeps triggering the event.
+pub fn repeats_while_held(event: &AppEvent) -> bool {
+    matches!(
+        event,
+        AppEvent::NudgeSelection { .. }
+            | AppEvent::TypeText(_)
+            | AppEvent::DeleteText
+            | AppEvent::Undo
+            | AppEvent::Redo
+    )
+}
+
+fn arrow_direction(key: &Key) -> Option<(f32, f32)> {
+    match key {
+        Key::Named(Named::ArrowLeft) => Some((-1.0, 0.0)),
+        Key::Named(Named::ArrowRight) => Some((1.0, 0.0)),
+        Key::Named(Named::ArrowUp) => Some((0.0, -1.0)),
+        Key::Named(Named::ArrowDown) => Some((0.0, 1.0)),
+        _ => None,
     }
 }
 

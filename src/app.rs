@@ -35,6 +35,10 @@ pub enum AppEvent {
         local: Option<Point>,
         button: mouse::Button,
     },
+    NudgeSelection {
+        dx: f32,
+        dy: f32,
+    },
     SelectTool(ToolKind),
     SetColor([u8; 4]),
     AdjustStrokeWidth(f32),
@@ -124,6 +128,9 @@ impl AppState {
                 local,
                 button,
             } => self.pointer_up(monitor_idx, local, button),
+            AppEvent::NudgeSelection { dx, dy } => {
+                self.selection.nudge(dx, dy, &self.desktop_bounds);
+            }
             AppEvent::SelectTool(tool) => self.active_tool = tool,
             AppEvent::SetColor(color) => self.restyle(|style| style.color = color),
             AppEvent::AdjustStrokeWidth(delta) => {

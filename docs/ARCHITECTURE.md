@@ -87,6 +87,7 @@ The app exits right after copying or saving, but some work must outlive it. It s
 
 - **Loading every installed GPU driver** takes about 100 ms. `gpu.rs` keeps only the Vulkan drivers for the GPUs in the machine. If none of them works, the app restarts itself with all drivers and OpenGL. Setting `WGPU_BACKEND` or `VK_DRIVER_FILES` turns this selection off.
 - **Textures over 2 MB** load asynchronously in `iced_wgpu`, and `iced_exwlshell` 0.21 ignores the redraw that follows. `shell_wl.rs` requests redraws until all screenshots are visible.
+- **Holding a key** does nothing on KWin with `iced_exwlshell` 0.21, which ignores the "repeated" key events KWin sends. `shell_wl.rs` repeats held keys itself.
 - **Images in an iced canvas** render above its strokes, so blurs and shadows have a separate canvas underneath.
 - **Transparency** is blended in linear light by iced but in sRGB by the export. `canvas.rs` adjusts shadows so both look the same.
 - **Releasing the button on another monitor** may come without a position. The last known one is used.

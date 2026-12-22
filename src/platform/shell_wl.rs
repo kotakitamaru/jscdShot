@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use iced::keyboard::key::Physical;
 use iced::keyboard::{self, Key, Modifiers};
@@ -16,12 +16,15 @@ use crate::app::{AppCommand, AppEvent, AppState};
 use crate::capture::MonitorCapture;
 use crate::config::Config;
 use crate::platform;
-use crate::shortcuts::{map_key_shortcut, map_text_key};
+use crate::shortcuts::{map_key_shortcut, map_text_key, repeats_while_held};
 use crate::ui;
 
 const NAMESPACE: &str = "jscdShot";
 // KWin animates new overlays unless their namespace names a window type it does not animate.
 const KWIN_NAMESPACE: &str = "utility";
+
+const KEY_REPEAT_DELAY: Duration = Duration::from_millis(400);
+const KEY_REPEAT_INTERVAL: Duration = Duration::from_millis(33);
 
 struct SurfaceSlot {
     window_id: window::Id,
@@ -35,6 +38,20 @@ struct ShellState {
     saved_config: Config,
     surfaces: Vec<SurfaceSlot>,
     window_to_monitor: HashMap<window::Id, usize>,
+    held_key: Option<HeldKey>,
+}
+
+#[derive(Debug, Clone)]
+struct KeyPress {
+    key: Key,
+    physical_key: Physical,
+    modifiers: Modifiers,
+    text: Option<String>,
+}
+
+struct HeldKey {
+    press: KeyPress,
+    since: Instant,
 }
 
 #[to_exwlshell_message]
@@ -47,12 +64,10 @@ enum Message {
     },
     PollImages,
     App(AppEvent),
-    KeyPressed {
-        key: Key,
-        physical_key: Physical,
-        modifiers: Modifiers,
-        text: Option<String>,
-    },
+    KeyPressed(KeyPress),
+    KeyReleased(Physical),
+    RepeatHeldKey,
+    FocusLost,
     WindowClosed(window::Id),
 }
 
@@ -141,6 +156,7 @@ fn boot(captures: Vec<MonitorCapture>) -> (ShellState, Task<Message>) {
         saved_config: config,
         surfaces,
         window_to_monitor,
+        held_key: None,
     };
 
     (state, Task::batch(open_tasks))
@@ -155,12 +171,16 @@ fn subscription(state: &ShellState) -> Subscription<Message> {
             modifiers,
             text,
             ..
-        }) => Some(Message::KeyPressed {
+        }) => Some(Message::KeyPressed(KeyPress {
             key,
             physical_key,
             modifiers,
             text: text.map(|t| t.to_string()),
-        }),
+        })),
+        Event::Keyboard(keyboard::Event::KeyReleased { physical_key, .. }) => {
+            Some(Message::KeyReleased(physical_key))
+        }
+        Event::Window(window::Event::Unfocused) => Some(Message::FocusLost),
         Event::Keyboard(keyboard::Event::ModifiersChanged(mods)) => {
             Some(Message::App(AppEvent::ModifiersChanged(mods)))
         }
@@ -168,17 +188,21 @@ fn subscription(state: &ShellState) -> Subscription<Message> {
         _ => None,
     });
 
+    let key_repeat = if state.held_key.is_some() {
+        iced::time::every(KEY_REPEAT_INTERVAL).map(|_| Message::RepeatHeldKey)
+    } else {
+        Subscription::none()
+    };
+
     // Work around iced_exwlshell ignoring iced_wgpu's RedrawAll after async >2MB texture upload:
     // briefly poll redraws until every monitor's screenshot texture is resident in VRAM.
     let all_ready = state.surfaces.iter().all(|s| s.allocation.is_some());
-    if all_ready {
-        events
+    let image_poll = if all_ready {
+        Subscription::none()
     } else {
-        Subscription::batch([
-            events,
-            iced::time::every(Duration::from_millis(8)).map(|_| Message::PollImages),
-        ])
-    }
+        iced::time::every(Duration::from_millis(8)).map(|_| Message::PollImages)
+    };
+    Subscription::batch([events, key_repeat, image_poll])
 }
 
 fn update(state: &mut ShellState, message: Message) -> Task<Message> {
@@ -225,27 +249,48 @@ fn update(state: &mut ShellState, message: Message) -> Task<Message> {
                 .collect();
             Task::batch(tasks)
         }
-        Message::App(ev) => match state.app.handle_event(ev) {
-            AppCommand::None => Task::none(),
-            AppCommand::Exit => exit(state),
-        },
-        Message::KeyPressed {
-            key,
-            physical_key,
-            modifiers,
-            text,
-        } => {
-            let app_event = if state.app.annotations.is_editing_text() {
-                map_text_key(&key, physical_key, modifiers, text.as_deref())
-            } else {
-                map_key_shortcut(&key, physical_key, modifiers)
+        Message::App(ev) => handle_event(state, ev),
+        Message::KeyPressed(press) => {
+            // iced_exwlshell repeats keys on some compositors, but not on KWin.
+            if held_physical_key(state) == Some(press.physical_key) {
+                return Task::none();
+            }
+            let Some(event) = key_event(state, &press) else {
+                return Task::none();
             };
-            if let Some(ev) = app_event
-                && state.app.handle_event(ev) == AppCommand::Exit
-            {
-                return exit(state);
+            state.held_key = Some(HeldKey {
+                press,
+                since: Instant::now(),
+            });
+            handle_event(state, event)
+        }
+        Message::KeyReleased(physical_key) => {
+            if held_physical_key(state) == Some(physical_key) {
+                state.held_key = None;
             }
             Task::none()
+        }
+        Message::FocusLost => {
+            state.held_key = None;
+            Task::none()
+        }
+        Message::RepeatHeldKey => {
+            let event = state
+                .held_key
+                .as_ref()
+                .filter(|held| held.since.elapsed() >= KEY_REPEAT_DELAY)
+                .and_then(|held| {
+                    let modifiers = state.app.modifiers;
+                    key_event(
+                        state,
+                        &KeyPress {
+                            modifiers,
+                            ..held.press.clone()
+                        },
+                    )
+                })
+                .filter(repeats_while_held);
+            event.map_or_else(Task::none, |event| handle_event(state, event))
         }
         Message::WindowClosed(id) => {
             state.window_to_monitor.remove(&id);
@@ -256,6 +301,30 @@ fn update(state: &mut ShellState, message: Message) -> Task<Message> {
             }
         }
         _ => Task::none(),
+    }
+}
+
+fn held_physical_key(state: &ShellState) -> Option<Physical> {
+    state.held_key.as_ref().map(|held| held.press.physical_key)
+}
+
+fn key_event(state: &ShellState, press: &KeyPress) -> Option<AppEvent> {
+    if state.app.annotations.is_editing_text() {
+        map_text_key(
+            &press.key,
+            press.physical_key,
+            press.modifiers,
+            press.text.as_deref(),
+        )
+    } else {
+        map_key_shortcut(&press.key, press.physical_key, press.modifiers)
+    }
+}
+
+fn handle_event(state: &mut ShellState, event: AppEvent) -> Task<Message> {
+    match state.app.handle_event(event) {
+        AppCommand::None => Task::none(),
+        AppCommand::Exit => exit(state),
     }
 }
 

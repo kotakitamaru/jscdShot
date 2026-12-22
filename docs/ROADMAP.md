@@ -21,7 +21,7 @@
 ## v0.4.1
 
 - [x] Filled shapes
-- [ ] Arrow keys to move the selection
+- [x] Arrow keys to move the selection
 - [ ] Spotlight
 
 ## v0.5.0

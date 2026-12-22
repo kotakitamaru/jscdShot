@@ -1,8 +1,8 @@
-use iced::keyboard::key::{Code, NativeCode, Physical};
+use iced::keyboard::key::{Code, Named, NativeCode, Physical};
 use iced::keyboard::{Key, Modifiers};
 use jscd_shot::annotations::ToolKind;
 use jscd_shot::app::AppEvent;
-use jscd_shot::shortcuts::map_key_shortcut;
+use jscd_shot::shortcuts::{map_key_shortcut, map_text_key, repeats_while_held};
 
 #[test]
 fn shortcuts_work_on_non_latin_keyboard_layouts() {
@@ -69,6 +69,35 @@ fn f_toggles_filled_shapes() {
         map_key_shortcut(&key, Physical::Code(Code::KeyF), Modifiers::empty()),
         Some(AppEvent::ToggleFilled)
     ));
+}
+
+#[test]
+fn arrow_keys_nudge_the_selection_except_while_typing() {
+    let key = Key::Named(Named::ArrowLeft);
+    let physical = Physical::Code(Code::ArrowLeft);
+    let nudge = |modifiers| match map_key_shortcut(&key, physical, modifiers) {
+        Some(AppEvent::NudgeSelection { dx, dy }) => Some((dx, dy)),
+        _ => None,
+    };
+    assert_eq!(nudge(Modifiers::empty()), Some((-1.0, 0.0)));
+    assert_eq!(nudge(Modifiers::SHIFT), Some((-10.0, 0.0)));
+    assert_eq!(nudge(Modifiers::CTRL), None);
+    assert!(map_text_key(&key, physical, Modifiers::empty(), None).is_none());
+}
+
+#[test]
+fn holding_a_key_repeats_movement_and_typing_but_not_toggles() {
+    let nudge = AppEvent::NudgeSelection { dx: 1.0, dy: 0.0 };
+    for event in [nudge, AppEvent::DeleteText, AppEvent::Undo] {
+        assert!(repeats_while_held(&event), "{event:?}");
+    }
+    for event in [
+        AppEvent::ToggleSketchy,
+        AppEvent::CopySelection,
+        AppEvent::Cancel,
+    ] {
+        assert!(!repeats_while_held(&event), "{event:?}");
+    }
 }
 
 #[test]

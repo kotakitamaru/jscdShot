@@ -109,6 +109,16 @@ impl Selection {
         );
     }
 
+    pub fn nudge(&mut self, dx: f32, dy: f32, bounds: &Rect) {
+        if self.is_dragging() {
+            return;
+        }
+        if let Some(rect) = &mut self.rect {
+            *rect =
+                Rect::new(rect.x + dx, rect.y + dy, rect.width, rect.height).clamp_inside(bounds);
+        }
+    }
+
     /// Resizes the nearest side or corner without moving it to the pointer.
     pub fn begin_resize(&mut self, global: Point, bounds: &Rect) {
         let Some(rect) = self.rect else {
