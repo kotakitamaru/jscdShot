@@ -1,6 +1,6 @@
 use crate::annotations::shapes::{self, Path};
 use crate::annotations::{Annotation, Style, badge, freehand, rough, text};
-use crate::geometry::Point;
+use crate::geometry::{Point, Rect};
 
 const MIN_ELLIPSE_SIZE: f32 = 0.5;
 const BADGE_RING_WIDTH: f32 = 2.0;
@@ -57,23 +57,13 @@ pub fn shapes_of(annotation: &Annotation) -> Vec<Shape> {
             }
         }
         Annotation::Rect { rect, style } => {
-            if style.sketchy {
-                sketch(
-                    rough::rough_rect(*rect, style.stroke_width, style.seed),
-                    style,
-                )
-            } else {
-                vec![stroke(shapes::rectangle(*rect), style)]
-            }
+            closed_shape(*rect, style, shapes::rectangle, rough::rough_rect)
         }
         Annotation::Ellipse { rect, style } => {
             if rect.width < MIN_ELLIPSE_SIZE || rect.height < MIN_ELLIPSE_SIZE {
                 Vec::new()
-            } else if style.sketchy {
-                let passes = rough::rough_ellipse(*rect, style.stroke_width, style.seed);
-                sketch(passes, style)
             } else {
-                vec![stroke(shapes::ellipse(*rect), style)]
+                closed_shape(*rect, style, shapes::ellipse, rough::rough_ellipse)
             }
         }
         Annotation::Text {
@@ -116,6 +106,24 @@ fn sketch(passes: Vec<Path>, style: &Style) -> Vec<Shape> {
             color: style.color,
         })
         .collect()
+}
+
+fn closed_shape(
+    rect: Rect,
+    style: &Style,
+    clean: fn(Rect) -> Path,
+    rough: fn(Rect, f32, u32) -> Vec<Path>,
+) -> Vec<Shape> {
+    let mut shapes = Vec::new();
+    if style.filled {
+        shapes.push(fill(clean(rect), style.color));
+    }
+    if style.sketchy {
+        shapes.extend(sketch(rough(rect, style.stroke_width, style.seed), style));
+    } else {
+        shapes.push(stroke(clean(rect), style));
+    }
+    shapes
 }
 
 fn clean_arrow(start: Point, end: Point, style: &Style) -> Vec<Shape> {

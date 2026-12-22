@@ -11,6 +11,7 @@ fn saves_and_loads_config_roundtrip() {
         color: COLOR_PALETTE[5],
         sketchy: false,
         shadow: true,
+        filled: true,
         stroke_width: 24.0,
         check_updates: false,
     };
@@ -59,6 +60,7 @@ fn app_state_applies_loaded_config() {
         color: COLOR_PALETTE[3],
         sketchy: false,
         shadow: true,
+        filled: true,
         stroke_width: 18.0,
         check_updates: true,
     };
@@ -66,5 +68,6 @@ fn app_state_applies_loaded_config() {
     assert_eq!(state.style.color, COLOR_PALETTE[3]);
     assert!(!state.style.sketchy);
     assert!(state.style.shadow);
+    assert!(state.style.filled);
     assert_eq!(state.style.stroke_width, 18.0);
 }

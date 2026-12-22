@@ -8,6 +8,7 @@ pub struct Config {
     pub color: [u8; 4],
     pub sketchy: bool,
     pub shadow: bool,
+    pub filled: bool,
     pub stroke_width: f32,
     pub check_updates: bool,
 }
@@ -24,6 +25,7 @@ impl Config {
             color: style.color,
             sketchy: style.sketchy,
             shadow: style.shadow,
+            filled: style.filled,
             stroke_width: style.stroke_width,
             check_updates: true,
         }
@@ -33,6 +35,7 @@ impl Config {
         style.color = self.color;
         style.sketchy = self.sketchy;
         style.shadow = self.shadow;
+        style.filled = self.filled;
         style.stroke_width = self.stroke_width.clamp(MIN_STROKE_WIDTH, MAX_STROKE_WIDTH);
     }
 
@@ -60,6 +63,11 @@ impl Config {
                         config.shadow = v;
                     }
                 }
+                "filled" => {
+                    if let Ok(v) = value.parse::<bool>() {
+                        config.filled = v;
+                    }
+                }
                 "check_updates" => {
                     if let Ok(v) = value.parse::<bool>() {
                         config.check_updates = v;
@@ -84,11 +92,13 @@ impl Config {
              color = \"{}\"\n\
              sketchy = {}\n\
              shadow = {}\n\
+             filled = {}\n\
              stroke_width = {}\n\
              check_updates = {}\n",
             format_color(self.color),
             self.sketchy,
             self.shadow,
+            self.filled,
             self.stroke_width,
             self.check_updates,
         )

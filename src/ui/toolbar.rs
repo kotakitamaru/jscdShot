@@ -40,7 +40,8 @@ const ICON_DISABLED: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.28);
 pub fn style_bar_height(tool: ToolKind) -> Option<f32> {
     let stroke_only = STYLE_BAR_PADDING * 2.0 + STROKE_BUTTON_HEIGHT;
     let colors = SWATCH_SIZE * COLOR_PALETTE.len() as f32 + 1.0 + STYLE_BAR_SPACING * 2.0;
-    let toggles = BUTTON_SIZE * 2.0 + TOGGLE_SPACING;
+    let toggle_count = if tool.can_fill() { 3.0 } else { 2.0 };
+    let toggles = BUTTON_SIZE * toggle_count + TOGGLE_SPACING * (toggle_count - 1.0);
     match tool {
         ToolKind::Select => None,
         ToolKind::Blur => Some(stroke_only),
@@ -181,7 +182,7 @@ pub fn view_style_bar<'a, Message: Clone + 'a>(
                 Some(map_event(event)),
             )
         };
-        let toggles = column![
+        let mut toggles = column![
             toggle(
                 IconKind::Sketch,
                 "Hand-drawn style",
@@ -198,6 +199,15 @@ pub fn view_style_bar<'a, Message: Clone + 'a>(
             ),
         ]
         .spacing(TOGGLE_SPACING);
+        if state.active_tool.can_fill() {
+            toggles = toggles.push(toggle(
+                IconKind::Filled,
+                "Filled",
+                'F',
+                state.style.filled,
+                AppEvent::ToggleFilled,
+            ));
+        }
         column![swatches, h_divider(), stroke, toggles]
     };
 

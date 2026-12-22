@@ -63,6 +63,15 @@ fn d_toggles_shadow() {
 }
 
 #[test]
+fn f_toggles_filled_shapes() {
+    let key = Key::Character("а".into());
+    assert!(matches!(
+        map_key_shortcut(&key, Physical::Code(Code::KeyF), Modifiers::empty()),
+        Some(AppEvent::ToggleFilled)
+    ));
+}
+
+#[test]
 fn every_tool_is_selected_by_its_own_shortcut() {
     for tool in ToolKind::ALL {
         let key = Key::Character(tool.shortcut().to_string().into());

@@ -67,6 +67,7 @@ pub fn map_key_shortcut(
         _ if modifiers.alt() => None,
         'S' => Some(AppEvent::ToggleSketchy),
         'D' => Some(AppEvent::ToggleShadow),
+        'F' => Some(AppEvent::ToggleFilled),
         _ => ToolKind::from_shortcut(letter).map(AppEvent::SelectTool),
     }
 }
@@ -85,6 +86,7 @@ fn shortcut_letter(key: &Key, physical_key: Physical) -> Option<char> {
         Code::KeyB => Some('B'),
         Code::KeyC => Some('C'),
         Code::KeyD => Some('D'),
+        Code::KeyF => Some('F'),
         Code::KeyL => Some('L'),
         Code::KeyN => Some('N'),
         Code::KeyO => Some('O'),

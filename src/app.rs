@@ -41,6 +41,7 @@ pub enum AppEvent {
     CycleStrokeWidth,
     ToggleSketchy,
     ToggleShadow,
+    ToggleFilled,
     TypeText(String),
     DeleteText,
     FinishText,
@@ -136,6 +137,10 @@ impl AppState {
             AppEvent::ToggleShadow => {
                 let shadow = !self.style.shadow;
                 self.restyle(|style| style.shadow = shadow);
+            }
+            AppEvent::ToggleFilled => {
+                let filled = !self.style.filled;
+                self.restyle(|style| style.filled = filled);
             }
             AppEvent::TypeText(typed) => {
                 if let Some(content) = self.annotations.active_text_mut() {

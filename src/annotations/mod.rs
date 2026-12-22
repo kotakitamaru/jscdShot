@@ -34,6 +34,8 @@ pub struct Style {
     pub stroke_width: f32,
     pub sketchy: bool,
     pub shadow: bool,
+    /// Only rectangles and circles use this.
+    pub filled: bool,
     pub seed: u32,
 }
 
@@ -44,6 +46,7 @@ impl Default for Style {
             stroke_width: 4.0,
             sketchy: true,
             shadow: false,
+            filled: false,
             seed: 1,
         }
     }

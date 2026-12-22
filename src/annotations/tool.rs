@@ -57,6 +57,10 @@ impl ToolKind {
         Self::ALL.into_iter().find(|tool| tool.shortcut() == letter)
     }
 
+    pub const fn can_fill(self) -> bool {
+        matches!(self, ToolKind::Rect | ToolKind::Ellipse)
+    }
+
     pub const fn is_drawing(self) -> bool {
         !matches!(self, ToolKind::Select)
     }

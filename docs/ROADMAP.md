@@ -20,7 +20,7 @@
 
 ## v0.4.1
 
-- [ ] Filled shapes
+- [x] Filled shapes
 - [ ] Arrow keys to move the selection
 - [ ] Spotlight
 

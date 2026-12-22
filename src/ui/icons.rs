@@ -13,6 +13,7 @@ pub enum IconKind {
     Close,
     Sketch,
     Shadow,
+    Filled,
     Dot(f32),
 }
 
@@ -290,6 +291,17 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                         ..stroke
                     },
                 );
+            }
+            IconKind::Filled => {
+                let outline = Path::rounded_rectangle(
+                    Point::new(2.8, 2.8),
+                    Size::new(14.4, 14.4),
+                    2.5.into(),
+                );
+                frame.stroke(&outline, stroke);
+                let inside =
+                    Path::rounded_rectangle(Point::new(5.6, 5.6), Size::new(8.8, 8.8), 1.0.into());
+                frame.fill(&inside, self.color);
             }
             IconKind::Dot(radius) => {
                 frame.fill(&Path::circle(Point::new(10.0, 10.0), radius), self.color);
