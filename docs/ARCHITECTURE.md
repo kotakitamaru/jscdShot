@@ -11,7 +11,7 @@
 
 ```text
 src/
-├── main.rs          Entry point, also runs the two background helpers
+├── main.rs          Entry point, also runs the background helpers
 ├── app.rs           AppState and AppEvent: everything the user can do
 ├── shortcuts.rs     All keyboard and mouse shortcuts
 ├── selection.rs     Creating, moving and resizing the selection
@@ -45,8 +45,9 @@ src/
     ├── capture_wlr.rs   Hyprland and other wlroots compositors
     ├── clipboard_wl.rs  Clipboard helper
     ├── gpu.rs           Picks and preloads the GPU driver
-    ├── notify.rs        "Screenshot saved" notification helper
-    └── shell_wl.rs      Overlay windows and keyboard input
+    ├── notify.rs        Notifications
+    ├── shell_wl.rs      Overlay windows and keyboard input
+    └── update.rs        Checks for and installs new versions
 ```
 
 Only `platform/` talks to Wayland or D-Bus. Tests live in `tests/`.
@@ -76,10 +77,11 @@ If its shortcut is a new letter, also add that key to `shortcut_letter` (`shortc
 
 ## Background helpers
 
-The app exits right after copying or saving, but two things must outlive it. It starts itself again with a flag:
+The app exits right after copying or saving, but some work must outlive it. It starts itself again with a flag:
 
 - `--serve-clipboard`: on Wayland the clipboard content belongs to a running process. This one reads the PNG from stdin and exits when something else is copied.
 - `--notify-saved <path>`: shows the notification and waits up to 10 minutes for a click that opens the folder.
+- `--check-update`: looks up the newest release, offers it in a notification, and runs that release's `install.sh`. It starts at most once a day, and only if the desktop file written by `install.sh` points to this binary. The file `~/.local/state/jscdShot/skipped-update` holds the skipped version, and its modification time is the time of the last check.
 
 ## Workarounds
 

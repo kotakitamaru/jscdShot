@@ -9,6 +9,7 @@ pub struct Config {
     pub sketchy: bool,
     pub shadow: bool,
     pub stroke_width: f32,
+    pub check_updates: bool,
 }
 
 impl Default for Config {
@@ -24,6 +25,7 @@ impl Config {
             sketchy: style.sketchy,
             shadow: style.shadow,
             stroke_width: style.stroke_width,
+            check_updates: true,
         }
     }
 
@@ -58,6 +60,11 @@ impl Config {
                         config.shadow = v;
                     }
                 }
+                "check_updates" => {
+                    if let Ok(v) = value.parse::<bool>() {
+                        config.check_updates = v;
+                    }
+                }
                 "stroke_width" => {
                     if let Ok(v) = value.parse::<f32>()
                         && v.is_finite()
@@ -77,11 +84,13 @@ impl Config {
              color = \"{}\"\n\
              sketchy = {}\n\
              shadow = {}\n\
-             stroke_width = {}\n",
+             stroke_width = {}\n\
+             check_updates = {}\n",
             format_color(self.color),
             self.sketchy,
             self.shadow,
             self.stroke_width,
+            self.check_updates,
         )
     }
 

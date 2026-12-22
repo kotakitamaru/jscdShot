@@ -33,12 +33,16 @@ else
     URL="https://github.com/${REPO}/releases/latest/download/${ASSET}"
     echo "Downloading ${URL}"
     curl -fsSL "$URL" -o "${TMP_DIR}/${ASSET}" || fail "Failed to download the prebuilt release."
+    curl -fsSL "${URL}.sha256" -o "${TMP_DIR}/${ASSET}.sha256" || fail "Failed to download the checksum."
+    (cd "$TMP_DIR" && sha256sum -c "${ASSET}.sha256" >/dev/null) || fail "The download is damaged."
     tar -xzf "${TMP_DIR}/${ASSET}" -C "$TMP_DIR"
     BINARY="${TMP_DIR}/${NAME}"
     ICON="${TMP_DIR}/${NAME}.svg"
 fi
 
-install -Dm755 "$BINARY" "${INSTALL_DIR}/${NAME}"
+# Replaced in one step, so an interrupted install never leaves a broken binary.
+install -Dm755 "$BINARY" "${INSTALL_DIR}/${NAME}.new"
+mv -f "${INSTALL_DIR}/${NAME}.new" "${INSTALL_DIR}/${NAME}"
 echo "Installed ${INSTALL_DIR}/${NAME}"
 
 # Releases up to v0.2.0 do not include the icon.

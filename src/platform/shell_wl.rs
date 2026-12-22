@@ -260,7 +260,10 @@ fn update(state: &mut ShellState, message: Message) -> Task<Message> {
 }
 
 fn exit(state: &ShellState) -> Task<Message> {
-    let current = Config::from_style(&state.app.style);
+    let current = Config {
+        check_updates: state.saved_config.check_updates,
+        ..Config::from_style(&state.app.style)
+    };
     if current != state.saved_config
         && let Err(err) = current.save()
     {

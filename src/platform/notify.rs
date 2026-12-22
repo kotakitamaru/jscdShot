@@ -2,72 +2,167 @@ use std::collections::HashMap;
 use std::fmt::Write;
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::time::Duration;
 
+use zbus::blocking::proxy::SignalIterator;
 use zbus::blocking::{Connection, Proxy};
 use zbus::zvariant::Value;
+
+use crate::platform::spawn_helper;
 
 pub const NOTIFY_SAVED_FLAG: &str = "--notify-saved";
 
 const APP_ICON: &str = "jscdShot";
-const CLICK_TIMEOUT: Duration = Duration::from_secs(10 * 60);
+const ANSWER_TIMEOUT: Duration = Duration::from_secs(10 * 60);
+const SERVER_TIMEOUT: i32 = -1;
+const UPDATE_TIMEOUT_MS: i32 = 30_000;
+const INSTALL_ACTION: &str = "install";
+const SKIP_ACTION: &str = "skip";
 
 /// Best effort: the screenshot is already saved, so notification problems are not an error.
 /// Runs in a separate process because the app exits before the notification is clicked.
 pub fn notify_saved(path: &Path) {
-    let Ok(exe) = std::env::current_exe() else {
-        return;
-    };
-    let _ = Command::new(exe)
-        .arg(NOTIFY_SAVED_FLAG)
-        .arg(path)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn();
+    spawn_helper([NOTIFY_SAVED_FLAG.as_ref(), path.as_os_str()]);
 }
 
 pub fn show_saved_notification(path: &Path) -> Result<(), String> {
-    std::thread::spawn(|| {
-        std::thread::sleep(CLICK_TIMEOUT);
-        std::process::exit(0);
-    });
-
-    let bus =
-        Connection::session().map_err(|e| format!("Failed to connect to session D-Bus: {e}"))?;
-    if let Some(activation_token) =
-        wait_for_click(&bus, path).map_err(|e| format!("Failed to show notification: {e}"))?
-    {
-        reveal_in_file_manager(&bus, path, &activation_token)?;
+    let bus = connect()?;
+    let clicked = ask(
+        &bus,
+        "Screenshot saved",
+        &path.display().to_string(),
+        &["default", "Open folder"],
+        SERVER_TIMEOUT,
+    )?;
+    if let Some(click) = clicked {
+        reveal_in_file_manager(&bus, path, &click.activation_token)?;
     }
     Ok(())
 }
 
-/// Returns the window activation token if the notification was clicked.
-fn wait_for_click(bus: &Connection, path: &Path) -> zbus::Result<Option<String>> {
-    let notifications = Proxy::new(
+pub enum UpdateAnswer {
+    Install,
+    Skip,
+    Later,
+}
+
+pub fn offer_update(version: &str) -> Result<UpdateAnswer, String> {
+    let clicked = ask(
+        &connect()?,
+        &format!("jscdShot {version} is available"),
+        concat!(
+            "Get the latest features and fixes. Your current version is ",
+            env!("CARGO_PKG_VERSION"),
+            "."
+        ),
+        &[
+            INSTALL_ACTION,
+            "Update",
+            "later",
+            "Later",
+            SKIP_ACTION,
+            "Skip this version",
+        ],
+        UPDATE_TIMEOUT_MS,
+    )?;
+    Ok(match clicked.as_ref().map(|click| click.action.as_str()) {
+        Some(INSTALL_ACTION) => UpdateAnswer::Install,
+        Some(SKIP_ACTION) => UpdateAnswer::Skip,
+        _ => UpdateAnswer::Later,
+    })
+}
+
+pub fn show_update_result(version: &str, result: &Result<(), String>) -> Result<(), String> {
+    let (title, body) = match result {
+        Ok(()) => (
+            format!("jscdShot was updated to {version}"),
+            "The new version is ready for your next screenshot.",
+        ),
+        Err(err) => (
+            format!("jscdShot {version} could not be installed"),
+            err.as_str(),
+        ),
+    };
+    send(
+        &notifications(&connect()?)?,
+        &title,
+        body,
+        &[],
+        SERVER_TIMEOUT,
+    )
+    .map(|_| ())
+    .map_err(describe)
+}
+
+struct Click {
+    action: String,
+    activation_token: String,
+}
+
+fn connect() -> Result<Connection, String> {
+    Connection::session().map_err(|e| format!("Failed to connect to session D-Bus: {e}"))
+}
+
+fn describe(error: zbus::Error) -> String {
+    format!("Failed to show notification: {error}")
+}
+
+fn notifications(bus: &Connection) -> Result<Proxy<'static>, String> {
+    Proxy::new(
         bus,
         "org.freedesktop.Notifications",
         "/org/freedesktop/Notifications",
         "org.freedesktop.Notifications",
-    )?;
-    let signals = notifications.receive_all_signals()?;
+    )
+    .map_err(describe)
+}
 
-    let id: u32 = notifications.call(
+fn send(
+    notifications: &Proxy,
+    title: &str,
+    body: &str,
+    actions: &[&str],
+    timeout_ms: i32,
+) -> zbus::Result<u32> {
+    // Keeps a notification with its own timeout out of the history, where its buttons would be dead.
+    let transient = timeout_ms != SERVER_TIMEOUT;
+    notifications.call(
         "Notify",
         &(
             "jscdShot",
             0u32,
             APP_ICON,
-            "Screenshot saved",
-            path.display().to_string(),
-            ["default", "Open folder"].as_slice(),
-            HashMap::<&str, Value>::new(),
-            -1i32,
+            title,
+            body,
+            actions,
+            HashMap::from([("transient", Value::from(transient))]),
+            timeout_ms,
         ),
-    )?;
+    )
+}
 
+/// Returns the clicked action, or `None` if the notification closed without one. Ends the process
+/// if there is no answer at all.
+fn ask(
+    bus: &Connection,
+    title: &str,
+    body: &str,
+    actions: &[&str],
+    timeout_ms: i32,
+) -> Result<Option<Click>, String> {
+    std::thread::spawn(|| {
+        std::thread::sleep(ANSWER_TIMEOUT);
+        std::process::exit(0);
+    });
+
+    let notifications = notifications(bus)?;
+    let signals = notifications.receive_all_signals().map_err(describe)?;
+    let id = send(&notifications, title, body, actions, timeout_ms).map_err(describe)?;
+    wait_for_click(signals, id).map_err(describe)
+}
+
+fn wait_for_click(signals: SignalIterator, id: u32) -> zbus::Result<Option<Click>> {
     let mut activation_token = String::new();
     for signal in signals {
         let header = signal.header();
@@ -79,8 +174,14 @@ fn wait_for_click(bus: &Connection, path: &Path) -> zbus::Result<Option<String>>
                     activation_token = token;
                 }
             }
-            Some("ActionInvoked") if body.deserialize::<(u32, String)>()?.0 == id => {
-                return Ok(Some(activation_token));
+            Some("ActionInvoked") => {
+                let (signal_id, action): (u32, String) = body.deserialize()?;
+                if signal_id == id {
+                    return Ok(Some(Click {
+                        action,
+                        activation_token,
+                    }));
+                }
             }
             Some("NotificationClosed") if body.deserialize::<(u32, u32)>()?.0 == id => {
                 return Ok(None);

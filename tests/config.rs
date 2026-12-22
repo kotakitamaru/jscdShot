@@ -12,6 +12,7 @@ fn saves_and_loads_config_roundtrip() {
         sketchy: false,
         shadow: true,
         stroke_width: 24.0,
+        check_updates: false,
     };
     saved.save_to(&path).unwrap();
 
@@ -59,6 +60,7 @@ fn app_state_applies_loaded_config() {
         sketchy: false,
         shadow: true,
         stroke_width: 18.0,
+        check_updates: true,
     };
     let state = AppState::with_config(vec![], config);
     assert_eq!(state.style.color, COLOR_PALETTE[3]);

@@ -4,6 +4,10 @@ pub mod clipboard_wl;
 pub mod gpu;
 pub mod notify;
 pub mod shell_wl;
+pub mod update;
+
+use std::ffi::OsStr;
+use std::process::{Command, Stdio};
 
 use image::RgbaImage;
 use libwayshot::WayshotConnection;
@@ -38,6 +42,19 @@ pub fn capture_all_monitors() -> Result<Vec<MonitorCapture>, String> {
             .map_err(|e| format!("Failed to clone Wayland connection: {e}"))?;
         capture_parallel(outputs, jobs)
     }
+}
+
+/// Best effort: starts this program again for work that outlives the overlay.
+fn spawn_helper(args: impl IntoIterator<Item = impl AsRef<OsStr>>) {
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let _ = Command::new(exe)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
 }
 
 fn is_kde() -> bool {

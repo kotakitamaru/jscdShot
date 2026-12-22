@@ -14,6 +14,21 @@
 - [x] Shadows
 - [x] Faster startup
 
+## v0.4.0
+
+- [x] Updates from a notification
+
+## v0.4.1
+
+- [ ] Filled shapes
+- [ ] Arrow keys to move the selection
+- [ ] Spotlight
+
+## v0.5.0
+
+- [ ] Selecting a window with a click
+- [ ] Background styles
+
 ## To verify
 
 - [ ] Hyprland with the v0.3.0 changes
@@ -24,7 +39,8 @@
 ## Ideas
 
 - Config file for shortcuts, save folder and file name
-- Highlighter and filled shapes
+- Highlighter
+- Copying text from the screenshot (OCR)
 - Editing annotations after drawing them
 - Command line flags such as `--output` and `--delay`
 - GNOME, X11 and Windows support

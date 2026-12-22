@@ -54,6 +54,12 @@ curl -fsSL https://raw.githubusercontent.com/kotakitamaru/jscdShot/main/install.
 
 This installs the latest `x86_64` release to `~/.local/bin`, with an icon and a menu entry. Set `INSTALL_DIR` to install the binary elsewhere.
 
+### Updates
+
+Once a day, after you close the app, it asks GitHub for the newest version. If there is one, a notification lets you update, wait until tomorrow or skip that version. To turn this off, set `check_updates = false` in `~/.config/jscdShot/config.toml`.
+
+Only copies installed with `install.sh` check for updates.
+
 ### Build from source
 
 You need Rust, `git` and these packages:
