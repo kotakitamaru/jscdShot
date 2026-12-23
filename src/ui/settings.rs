@@ -1,7 +1,7 @@
 use std::sync::LazyLock;
 
 use iced::widget::{button, column, container, opaque, row, space, text, text_input, toggler};
-use iced::{Alignment, Background, Border, Color, Element, Font, Length, Padding, Size};
+use iced::{Alignment, Background, Border, Color, Element, Font, Length, Padding, Size, border};
 
 use crate::app::keymap::Action;
 use crate::app::motion::StyleParts;
@@ -26,19 +26,21 @@ const NAMES_WIDTH: f32 = 226.0;
 const KEYS_WIDTH: f32 = 240.0;
 const WIDTH: f32 = STYLE_BAR_WIDTH + NAMES_WIDTH + 1.0 + KEYS_WIDTH;
 const KEY_ROW_HEIGHT: f32 = 28.0;
-const UPDATE_ROW_HEIGHT: f32 = 34.0;
-const UPDATES_HEIGHT: f32 = 1.0 + 10.0 + UPDATE_ROW_HEIGHT * 2.0 + 12.0;
 pub(super) const FIELD_HEIGHT: f32 = 30.0;
-const BANNER_HEIGHT: f32 = 44.0;
-const BANNER_GAP: f32 = 10.0;
-const VERSION_HEIGHT: f32 = 36.0;
+const SAVE_FOLDER_HEIGHT: f32 = 1.0 + 9.0 + 16.0 + 5.0 + FIELD_HEIGHT + 12.0;
+const STATUS_BAR_HEIGHT: f32 = 44.0;
+const HEIGHT: f32 = FULL_STYLE_BAR_HEIGHT + SAVE_FOLDER_HEIGHT + STATUS_BAR_HEIGHT;
+const CONTROL_RADIUS: f32 = 7.0;
 
 pub(super) const TEXT_SIZE: f32 = 13.0;
+const SMALL_TEXT_SIZE: f32 = 12.0;
 pub(super) const MUTED: Color = Color::from_rgb(0.64, 0.686, 0.741);
 const CONTROL_BG: Color = Color::from_rgb(0.204, 0.235, 0.278);
 const CONTROL_HOVER: Color = Color::from_rgb(0.26, 0.295, 0.345);
 const FIELD_BG: Color = Color::from_rgb(0.09, 0.106, 0.129);
-const BANNER_BG: Color = Color::from_rgb(0.114, 0.251, 0.345);
+const STATUS_BAR_BG: Color = Color::from_rgb(0.102, 0.118, 0.145);
+const UPDATE_BG: Color = Color::from_rgb(0.114, 0.251, 0.345);
+const PROBLEM: Color = Color::from_rgb(1.0, 0.541, 0.502);
 
 const ACTIONS: [(IconKind, Action); 5] = [
     (IconKind::Window, Action::PickWindow),
@@ -54,16 +56,7 @@ pub fn place(state: &AppState, tools_bar: Option<(usize, Rect)>) -> Option<(usiz
         return None;
     }
     let bar = Size::new(STYLE_BAR_WIDTH, FULL_STYLE_BAR_HEIGHT);
-    placement::settings_pane(state, bar, Size::new(WIDTH, height(state)), tools_bar)
-}
-
-fn height(state: &AppState) -> f32 {
-    let banner = if banner_text(state.update_status).is_some() {
-        BANNER_HEIGHT + BANNER_GAP
-    } else {
-        0.0
-    };
-    FULL_STYLE_BAR_HEIGHT + UPDATES_HEIGHT + banner + VERSION_HEIGHT
+    placement::settings_pane(state, bar, Size::new(WIDTH, HEIGHT), tools_bar)
 }
 
 /// `area` is smaller than the content while the settings open or close, and shows only a part.
@@ -81,25 +74,13 @@ pub fn view<'a, Message: Clone + 'a>(
     } else {
         row![buttons, names, v_rule(), keys]
     };
-    let version = label(concat!("jscdShot ", env!("CARGO_PKG_VERSION"))).color(MUTED);
-    let reset = if state.confirming_reset {
-        "Reset everything?"
-    } else {
-        "Reset to defaults"
-    };
-    let reset = text_button(reset, Some(map_event(AppEvent::ResetSettings)));
-    let bottom = container(line(version, reset.into(), VERSION_HEIGHT - 8.0))
-        .height(Length::Fixed(VERSION_HEIGHT))
-        .padding(Padding::from([0, 14]));
-
     let content = column![
         top.height(Length::Fixed(FULL_STYLE_BAR_HEIGHT)),
-        updates(state, map_event),
+        save_folder(state, map_event),
+        status_bar(state, map_event),
     ]
-    .push(banner(state, map_event))
-    .push(bottom)
     .width(Length::Fixed(WIDTH))
-    .height(Length::Fixed(height(state)));
+    .height(Length::Fixed(HEIGHT));
 
     let window = window(content);
     let window = if grows_left {
@@ -210,12 +191,117 @@ fn shortcut_button<'a, Message: Clone + 'a>(
         .into()
 }
 
-fn updates<'a, Message: Clone + 'a>(
+fn save_folder<'a, Message: Clone + 'a>(
     state: &'a AppState,
     map_event: fn(AppEvent) -> Message,
 ) -> Element<'a, Message> {
-    let switch = toggler(state.check_updates)
-        .size(20)
+    let problem = state.save_folder_problem;
+    let title = small_label(problem.unwrap_or("Save folder"))
+        .color(if problem.is_some() { PROBLEM } else { MUTED })
+        .line_height(text::LineHeight::Absolute(16.0.into()));
+    let path = field(&DEFAULT_FOLDER, &state.save_folder, move |typed| {
+        map_event(AppEvent::EditSaveFolder(typed))
+    })
+    .id(SAVE_FOLDER_ID)
+    .style(move |_theme, status| {
+        let mut style = field_style(status);
+        style.border.radius = border::left(CONTROL_RADIUS);
+        if problem.is_some() {
+            style.border.color = PROBLEM;
+        }
+        style
+    });
+    let choose = control(
+        sized_icon(IconKind::Folder, PANEL_TEXT, 16.0),
+        Some(map_event(AppEvent::ChooseSaveFolder)),
+        false,
+    )
+    .height(FIELD_HEIGHT)
+    .style(|_theme, status| {
+        let mut style = control_style(status, false);
+        style.border.radius = border::right(CONTROL_RADIUS);
+        style
+    });
+    column![
+        h_rule(),
+        space().height(9),
+        title,
+        space().height(5),
+        row![path, with_tip(choose, "Choose a folder")],
+    ]
+    .height(Length::Fixed(SAVE_FOLDER_HEIGHT))
+    .padding(Padding::from([0, 16]).left(14))
+    .into()
+}
+
+/// The version and updates, or only the update when there is one.
+fn status_bar<'a, Message: Clone + 'a>(
+    state: &'a AppState,
+    map_event: fn(AppEvent) -> Message,
+) -> Element<'a, Message> {
+    let (content, background) = match update_text(state.update_status) {
+        Some(message) => (update_offer(state, message, map_event), UPDATE_BG),
+        None => (status(state, map_event), STATUS_BAR_BG),
+    };
+    let bar = container(content)
+        .center_y(Length::Fill)
+        .width(Length::Fill)
+        .padding(Padding::from([0, 15]).left(13))
+        .style(move |_theme| container::Style {
+            background: Some(Background::Color(background)),
+            border: Border {
+                radius: border::bottom(STYLE_BAR_WIDTH * 0.5 - 1.0),
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+    // Leaves the border of the pane visible.
+    container(bar)
+        .height(Length::Fixed(STATUS_BAR_HEIGHT))
+        .padding(Padding::from([0, 1]).bottom(1))
+        .into()
+}
+
+fn status<'a, Message: Clone + 'a>(
+    state: &'a AppState,
+    map_event: fn(AppEvent) -> Message,
+) -> Element<'a, Message> {
+    let can_check = state.update_status.can_check();
+    let color = if can_check { PANEL_TEXT } else { DIVIDER };
+    let check = button(sized_icon(IconKind::Refresh, color, 16.0))
+        .padding(5)
+        .style(|_theme, status| button_style(hover_background(status)))
+        .on_press_maybe(can_check.then(|| map_event(AppEvent::CheckForUpdate)));
+    let reset = if state.confirming_reset {
+        text_button(
+            "Reset everything?",
+            Some(map_event(AppEvent::ResetSettings)),
+        )
+    } else {
+        quiet_button(
+            small_label("Reset to defaults").color(MUTED),
+            map_event(AppEvent::ResetSettings),
+        )
+    };
+    row![
+        small_label(status_text(state.update_status)).color(MUTED),
+        with_tip(check, "Check for updates now"),
+        space().width(Length::Fill),
+        small_label("Check daily").color(MUTED),
+        daily_switch(state, map_event),
+        reset,
+    ]
+    .spacing(6)
+    .align_y(Alignment::Center)
+    .into()
+}
+
+fn daily_switch<'a, Message: Clone + 'a>(
+    state: &'a AppState,
+    map_event: fn(AppEvent) -> Message,
+) -> Element<'a, Message> {
+    toggler(state.check_updates)
+        .size(18)
         .on_toggle(move |_| map_event(AppEvent::ToggleUpdateChecks))
         .style(|_theme, status| {
             let (toggler::Status::Active { is_toggled }
@@ -237,115 +323,52 @@ fn updates<'a, Message: Clone + 'a>(
                 border_radius: None,
                 padding_ratio: 0.12,
             }
-        });
-
-    let can_check = state.update_status.can_check();
-    let color = if can_check { PANEL_TEXT } else { MUTED };
-    let check_now = row![
-        sized_icon(IconKind::Refresh, color, 14.0),
-        label("Check now")
-    ]
-    .spacing(6)
-    .align_y(Alignment::Center);
-    let check_now = control(
-        check_now.into(),
-        can_check.then(|| map_event(AppEvent::CheckForUpdate)),
-        false,
-    );
-
-    let status = label(status_text(state.update_status)).color(MUTED);
-    let updates = column![
-        line(label("Check for updates"), switch.into(), UPDATE_ROW_HEIGHT),
-        line(status, check_now.into(), UPDATE_ROW_HEIGHT),
-    ]
-    .width(Length::Fixed(NAMES_WIDTH));
-    column![
-        container(h_rule()).padding(Padding::from([0, 14])),
-        row![save_folder(state, map_event), updates]
-            .spacing(24)
-            .padding(Padding::from([10, 16]).bottom(12).left(14)),
-    ]
-    .into()
+        })
+        .into()
 }
 
-fn save_folder<'a, Message: Clone + 'a>(
+fn update_offer<'a, Message: Clone + 'a>(
     state: &'a AppState,
+    message: String,
     map_event: fn(AppEvent) -> Message,
 ) -> Element<'a, Message> {
-    let title = state.save_folder_problem.unwrap_or("Save folder");
-    let path = field(&DEFAULT_FOLDER, &state.save_folder, move |typed| {
-        map_event(AppEvent::EditSaveFolder(typed))
-    })
-    .id(SAVE_FOLDER_ID);
-    let choose = control(
-        sized_icon(IconKind::Folder, PANEL_TEXT, 16.0),
-        Some(map_event(AppEvent::ChooseSaveFolder)),
-        false,
-    )
-    .height(FIELD_HEIGHT);
-    column![
-        container(label(title)).center_y(Length::Fixed(UPDATE_ROW_HEIGHT)),
-        row![path, with_tip(choose, "Choose a folder")]
-            .spacing(6)
-            .height(Length::Fixed(UPDATE_ROW_HEIGHT))
-            .align_y(Alignment::Center),
-    ]
-    .into()
-}
-
-fn banner<'a, Message: Clone + 'a>(
-    state: &'a AppState,
-    map_event: fn(AppEvent) -> Message,
-) -> Option<Element<'a, Message>> {
-    let message = label(banner_text(state.update_status)?).width(Length::Fill);
-    let mut content = row![message].spacing(8).align_y(Alignment::Center);
-    if let UpdateStatus::Available(version) = state.update_status {
-        content = content.push(text_button(
-            "Skip",
-            Some(map_event(AppEvent::SkipUpdate(version))),
-        ));
-        if state.can_install_updates {
+    let (skipped, installed) = match state.update_status {
+        UpdateStatus::Available(version) => (Some(version), Some(("Update", version))),
+        UpdateStatus::InstallFailed(version) => (Some(version), Some(("Try again", version))),
+        _ => (None, None),
+    };
+    let skip = skipped.map(|version| {
+        let skip = map_event(AppEvent::SkipUpdate(version));
+        quiet_button(label("Skip").color(PANEL_TEXT), skip)
+    });
+    let install = installed
+        .filter(|_| state.can_install_updates)
+        .map(|(name, version)| {
             let install = map_event(AppEvent::InstallUpdate(version));
-            content = content.push(control(label("Update").into(), Some(install), true));
-        }
-    }
-    let banner = container(content)
-        .width(Length::Fill)
-        .height(Length::Fixed(BANNER_HEIGHT))
-        .align_y(Alignment::Center)
-        .padding(Padding::from([0, 8]).left(14))
-        .style(|_theme| container::Style {
-            background: Some(Background::Color(BANNER_BG)),
-            border: Border {
-                radius: 11.0.into(),
-                ..Default::default()
-            },
-            ..Default::default()
+            control(label(name).into(), Some(install), true)
         });
-    Some(
-        container(banner)
-            .padding(Padding::from([0.0, 12.0]).bottom(BANNER_GAP))
-            .into(),
-    )
+    row![label(message).width(Length::Fill)]
+        .push(skip)
+        .push(install)
+        .spacing(8)
+        .align_y(Alignment::Center)
+        .into()
 }
 
 fn status_text(status: UpdateStatus) -> String {
+    let current = concat!("jscdShot ", env!("CARGO_PKG_VERSION"));
     match status {
-        UpdateStatus::Checking => "Checking…".to_string(),
-        UpdateStatus::CheckFailed => "Check failed".to_string(),
-        UpdateStatus::UpToDate => "Up to date".to_string(),
-        UpdateStatus::Available(version) => format!("{version} found"),
-        UpdateStatus::Skipped(version) => format!("{version} skipped"),
-        UpdateStatus::Unknown
-        | UpdateStatus::Installing(_)
-        | UpdateStatus::Installed(_)
-        | UpdateStatus::InstallFailed(_) => String::new(),
+        UpdateStatus::Checking => format!("{current}, checking…"),
+        UpdateStatus::CheckFailed => format!("{current}, check failed"),
+        UpdateStatus::UpToDate => format!("{current}, up to date"),
+        UpdateStatus::Skipped(version) => format!("{current}, {version} skipped"),
+        _ => current.to_string(),
     }
 }
 
-fn banner_text(status: UpdateStatus) -> Option<String> {
+fn update_text(status: UpdateStatus) -> Option<String> {
     match status {
-        UpdateStatus::Available(version) => Some(format!("Version {version} is available")),
+        UpdateStatus::Available(version) => Some(format!("jscdShot {version} is available")),
         UpdateStatus::Installing(version) => Some(format!("Updating to {version}…")),
         UpdateStatus::Installed(version) => {
             Some(format!("{version} is ready for your next screenshot"))
@@ -370,6 +393,10 @@ fn label<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'a> {
     text(content).size(TEXT_SIZE)
 }
 
+fn small_label<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'a> {
+    text(content).size(SMALL_TEXT_SIZE)
+}
+
 pub(super) fn field<'a, Message: Clone + 'a>(
     placeholder: &str,
     value: &str,
@@ -379,21 +406,25 @@ pub(super) fn field<'a, Message: Clone + 'a>(
         .on_input(on_input)
         .size(TEXT_SIZE)
         .padding(Padding::from([6, 10]))
-        .style(|_theme, status| text_input::Style {
-            background: Background::Color(FIELD_BG),
-            border: Border {
-                color: if matches!(status, text_input::Status::Focused { .. }) {
-                    ACCENT
-                } else {
-                    PANEL_BORDER
-                },
-                ..control_border()
+        .style(|_theme, status| field_style(status))
+}
+
+fn field_style(status: text_input::Status) -> text_input::Style {
+    text_input::Style {
+        background: Background::Color(FIELD_BG),
+        border: Border {
+            color: if matches!(status, text_input::Status::Focused { .. }) {
+                ACCENT
+            } else {
+                PANEL_BORDER
             },
-            icon: MUTED,
-            placeholder: MUTED,
-            value: PANEL_TEXT,
-            selection: ACCENT.scale_alpha(0.4),
-        })
+            ..control_border()
+        },
+        icon: MUTED,
+        placeholder: MUTED,
+        value: PANEL_TEXT,
+        selection: ACCENT.scale_alpha(0.4),
+    }
 }
 
 fn text_button<'a, Message: Clone + 'a>(
@@ -401,6 +432,16 @@ fn text_button<'a, Message: Clone + 'a>(
     on_press: Option<Message>,
 ) -> button::Button<'a, Message> {
     control(label(name).center().into(), on_press, false)
+}
+
+fn quiet_button<'a, Message: Clone + 'a>(
+    name: text::Text<'a>,
+    on_press: Message,
+) -> button::Button<'a, Message> {
+    button(name)
+        .padding(Padding::from([5, 8]))
+        .style(|_theme, status| button_style(hover_background(status)))
+        .on_press(on_press)
 }
 
 pub(super) fn control<'a, Message: Clone + 'a>(
@@ -411,30 +452,32 @@ pub(super) fn control<'a, Message: Clone + 'a>(
     button(container(content).center_y(Length::Fill))
         .height(26)
         .padding(Padding::from([0, 9]))
-        .style(move |_theme, status| {
-            let hovered = matches!(status, button::Status::Hovered | button::Status::Pressed);
-            let (background, text_color) = match (primary, status) {
-                (true, _) if hovered => (ACCENT_HOVER, ON_ACCENT),
-                (true, _) => (ACCENT, ON_ACCENT),
-                (false, button::Status::Disabled) => (CONTROL_BG, MUTED),
-                (false, _) if hovered => (CONTROL_HOVER, PANEL_TEXT),
-                (false, _) => (CONTROL_BG, PANEL_TEXT),
-            };
-            button::Style {
-                background: Some(Background::Color(background)),
-                text_color,
-                border: control_border(),
-                ..Default::default()
-            }
-        })
+        .style(move |_theme, status| control_style(status, primary))
         .on_press_maybe(on_press)
+}
+
+fn control_style(status: button::Status, primary: bool) -> button::Style {
+    let hovered = matches!(status, button::Status::Hovered | button::Status::Pressed);
+    let (background, text_color) = match (primary, status) {
+        (true, _) if hovered => (ACCENT_HOVER, ON_ACCENT),
+        (true, _) => (ACCENT, ON_ACCENT),
+        (false, button::Status::Disabled) => (CONTROL_BG, MUTED),
+        (false, _) if hovered => (CONTROL_HOVER, PANEL_TEXT),
+        (false, _) => (CONTROL_BG, PANEL_TEXT),
+    };
+    button::Style {
+        background: Some(Background::Color(background)),
+        text_color,
+        border: control_border(),
+        ..Default::default()
+    }
 }
 
 fn control_border() -> Border {
     Border {
         color: PANEL_BORDER,
         width: 1.0,
-        radius: 7.0.into(),
+        radius: CONTROL_RADIUS.into(),
     }
 }
 
