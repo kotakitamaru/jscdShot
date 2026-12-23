@@ -115,6 +115,28 @@ impl Rect {
         )
     }
 
+    /// The first `share` of the height, measured from the bottom if `from_bottom`.
+    pub fn unrolled_down(&self, share: f32, from_bottom: bool) -> Rect {
+        let height = self.height * share;
+        let y = if from_bottom {
+            self.bottom() - height
+        } else {
+            self.y
+        };
+        Rect::new(self.x, y, self.width, height)
+    }
+
+    /// The first `share` of the width, measured from the right if `from_right`.
+    pub fn unrolled_right(&self, share: f32, from_right: bool) -> Rect {
+        let width = self.width * share;
+        let x = if from_right {
+            self.right() - width
+        } else {
+            self.x
+        };
+        Rect::new(x, self.y, width, self.height)
+    }
+
     pub fn to_local(&self, origin_rect: &Rect) -> Rect {
         Rect::new(
             self.x - origin_rect.x,

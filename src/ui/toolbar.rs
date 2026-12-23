@@ -8,6 +8,7 @@ use crate::annotations::{COLOR_PALETTE, ToolKind};
 use crate::app::keymap::Action;
 use crate::app::motion::StyleParts;
 use crate::app::{AppEvent, AppState, UpdateStatus};
+use crate::geometry::Rect;
 use crate::ui::icons::{IconKind, icon};
 use crate::ui::theme::{self, ACCENT, PANEL_BG, PANEL_BORDER, PANEL_TEXT};
 
@@ -86,8 +87,11 @@ enum ButtonTone {
     Primary,
 }
 
+/// `area` is smaller than the bar while it appears.
 pub fn view_tools_bar<'a, Message: Clone + 'a>(
     state: &'a AppState,
+    area: Rect,
+    from_bottom: bool,
     map_event: fn(AppEvent) -> Message,
 ) -> Element<'a, Message> {
     let tip = |label: &str, action| format!("{label} ({})", state.keymap.shortcut(action));
@@ -158,8 +162,19 @@ pub fn view_tools_bar<'a, Message: Clone + 'a>(
     ]
     .spacing(4);
 
-    let bar = container(bar.push(history).push(v_divider()).push(actions))
-        .padding(Padding::from([5, 8]))
+    let content = container(bar.push(history).push(v_divider()).push(actions))
+        .width(Length::Fixed(TOOLS_BAR_WIDTH))
+        .height(Length::Fixed(TOOLS_BAR_HEIGHT))
+        .padding(Padding::from([5, 8]));
+    let content = window(content);
+    let content = if from_bottom {
+        content.anchor_bottom()
+    } else {
+        content
+    };
+    let bar = container(content)
+        .width(Length::Fixed(area.width))
+        .height(Length::Fixed(area.height))
         .style(|_theme| panel_style(13.0));
     opaque(bar)
 }
@@ -167,9 +182,19 @@ pub fn view_tools_bar<'a, Message: Clone + 'a>(
 pub fn view_style_bar<'a, Message: Clone + 'a>(
     state: &'a AppState,
     parts: StyleParts,
+    area: Rect,
+    from_right: bool,
     map_event: fn(AppEvent) -> Message,
 ) -> Element<'a, Message> {
-    let bar = container(style_buttons(state, parts, map_event))
+    let content = window(style_buttons(state, parts, map_event));
+    let content = if from_right {
+        content.anchor_right()
+    } else {
+        content
+    };
+    let bar = container(content)
+        .width(Length::Fixed(area.width))
+        .height(Length::Fixed(area.height))
         .style(|_theme| panel_style(STYLE_BAR_WIDTH * 0.5));
     opaque(bar)
 }

@@ -83,13 +83,20 @@ pub fn view_monitor<'a, Message: Clone + 'a>(
     let mut layers: Vec<Element<'a, Message>> =
         vec![background.into(), images.into(), overlay.into()];
 
+    let selection = state.selection.rect().unwrap_or_default();
+    let selection = selection.to_local(&monitor.logical_rect);
+    let shown = state.motion.bars();
     if let Some(area) = on_this_monitor(tools_bar) {
-        layers.push(at(area, view_tools_bar(state, map_event)));
+        let above = area.center_y() < selection.center_y();
+        let area = area.unrolled_down(shown, above);
+        layers.push(at(area, view_tools_bar(state, area, above, map_event)));
     }
     if let Some(area) = on_this_monitor(style_bar) {
+        let on_left = area.center_x() < selection.center_x();
+        let area = area.unrolled_right(shown, on_left);
         let content = match settings {
             Some((_, _, grows_left)) => settings::view(state, area, grows_left, map_event),
-            None => view_style_bar(state, parts, map_event),
+            None => view_style_bar(state, parts, area, on_left, map_event),
         };
         layers.push(at(area, content));
     }

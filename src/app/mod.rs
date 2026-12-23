@@ -513,6 +513,7 @@ impl AppState {
             self.hover(global);
             if let Some(window) = self.hovered_window.take() {
                 self.selection.select(window);
+                self.motion.show_bars();
             }
             return;
         }
@@ -564,6 +565,7 @@ impl AppState {
 
         if self.selection.is_dragging() {
             self.selection.finish_drag(global, &self.desktop_bounds);
+            self.motion.show_bars();
         } else if self.annotations.is_drawing() {
             if let Some(end) = global {
                 self.annotations.update_draw(end, self.modifiers.shift());

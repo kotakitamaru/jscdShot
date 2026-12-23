@@ -35,6 +35,7 @@ impl StyleParts {
 }
 
 pub struct Motion {
+    bars: Animation<bool>,
     swapped_key: Animation<bool>,
     settings: Animation<bool>,
     colors: Animation<bool>,
@@ -45,12 +46,18 @@ pub struct Motion {
 impl Motion {
     pub fn new(tool: ToolKind) -> Self {
         Self {
+            bars: start(true),
             swapped_key: Animation::new(false),
             settings: start(false),
             colors: start(tool.has_color()),
             size: start(tool.is_drawing()),
             filled: start(tool.can_fill()),
         }
+    }
+
+    /// After the selection changed, which hides them.
+    pub fn show_bars(&mut self) {
+        self.bars = start(false).go(true, Instant::now());
     }
 
     pub fn flash_swapped_key(&mut self) {
@@ -74,6 +81,7 @@ impl Motion {
     pub fn is_active(&self) -> bool {
         let now = Instant::now();
         [
+            &self.bars,
             &self.swapped_key,
             &self.settings,
             &self.colors,
@@ -82,6 +90,11 @@ impl Motion {
         ]
         .iter()
         .any(|part| part.is_animating(now))
+    }
+
+    /// From 0 for hidden to 1 for shown.
+    pub fn bars(&self) -> f32 {
+        share(&self.bars, Instant::now())
     }
 
     /// From 1 right after the swap to 0.

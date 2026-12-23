@@ -35,3 +35,15 @@ fn hit_test_handle_picks_closest_corner() {
     );
     assert_eq!(r.hit_test_handle(Point::new(150.0, 150.0), 10.0), None);
 }
+
+#[test]
+fn unrolling_keeps_one_edge_in_place() {
+    let bar = Rect::new(10.0, 20.0, 100.0, 40.0);
+    assert_eq!(
+        bar.unrolled_down(0.5, false),
+        Rect::new(10.0, 20.0, 100.0, 20.0)
+    );
+    assert_eq!(bar.unrolled_down(0.5, true).bottom(), bar.bottom());
+    assert_eq!(bar.unrolled_right(0.25, true).right(), bar.right());
+    assert_eq!(bar.unrolled_right(1.0, true), bar);
+}
