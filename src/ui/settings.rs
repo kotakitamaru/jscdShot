@@ -1,7 +1,7 @@
 use std::sync::LazyLock;
 
 use iced::widget::{button, column, container, opaque, row, space, text, text_input, toggler};
-use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Size};
+use iced::{Alignment, Background, Border, Color, Element, Font, Length, Padding, Size};
 
 use crate::app::keymap::Action;
 use crate::app::motion::StyleParts;
@@ -186,12 +186,12 @@ fn shortcut_button<'a, Message: Clone + 'a>(
 ) -> Element<'a, Message> {
     let is_waiting = state.rebinding == Some(action);
     let key = if is_waiting {
-        "Press a key…".to_string()
+        text("Press a key…")
     } else {
-        state.keymap.shortcut(action).to_string()
+        text(state.keymap.shortcut(action).to_string()).font(Font::MONOSPACE)
     };
     let start = map_event(AppEvent::StartRebinding(action));
-    let button = control(text(key).size(12).into(), Some(start), is_waiting);
+    let button = control(key.size(12).into(), Some(start), is_waiting);
 
     let is_changed = state.keymap.is_changed(action) && !is_waiting;
     let reset = is_changed.then(|| {
