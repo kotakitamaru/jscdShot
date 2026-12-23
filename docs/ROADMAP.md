@@ -29,6 +29,11 @@
 - [x] Settings: updates, colors, shortcuts and save folder
 - [x] Animated settings and style bar
 
+## v0.6.0
+
+- [x] Settings in one narrow column, with tabs and a search for shortcuts
+- [x] Smooth animations on integrated GPUs, and an option to turn them off
+
 ## To verify
 
 - [ ] Hyprland with everything since v0.3.0, such as window selection and the settings
