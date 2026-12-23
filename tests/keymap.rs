@@ -4,7 +4,6 @@ use jscd_shot::annotations::ToolKind;
 use jscd_shot::app::keymap::{Action, Keymap, Shortcut};
 use jscd_shot::app::shortcuts::{map_key_release, map_key_shortcut, map_new_shortcut};
 use jscd_shot::app::{AppCommand, AppEvent, AppState};
-use jscd_shot::config::Config;
 
 const PEN: Action = Action::Tool(ToolKind::Freehand);
 
@@ -94,23 +93,6 @@ fn the_window_key_can_be_changed() {
         map_key_release(&keymap, &key, physical),
         Some(AppEvent::PickWindow(false))
     ));
-}
-
-#[test]
-fn reset_needs_confirmation_and_restores_everything() {
-    let mut state = AppState::new(vec![]);
-    state.handle_event(AppEvent::StartRebinding(PEN));
-    state.handle_event(AppEvent::Rebind(Shortcut::ctrl('K')));
-    state.handle_event(AppEvent::EditColorCode("#123456".to_string()));
-    state.handle_event(AppEvent::ToggleUpdateChecks);
-    state.handle_event(AppEvent::ToggleShadow);
-
-    state.handle_event(AppEvent::ResetSettings);
-    state.handle_event(AppEvent::AdjustStrokeWidth(3.0));
-    state.handle_event(AppEvent::ResetSettings);
-    assert_ne!(state.config(), Config::default());
-    state.handle_event(AppEvent::ResetSettings);
-    assert_eq!(state.config(), Config::default());
 }
 
 #[test]

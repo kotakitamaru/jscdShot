@@ -84,13 +84,12 @@ pub enum AppEvent {
     CopySelection,
     SaveSelection,
     ToggleSettings,
+    OpenTab(SettingsTab),
+    SearchShortcuts(String),
     /// Waits for the new shortcut of this action.
     StartRebinding(Action),
     Rebind(Shortcut),
     ResetShortcut(Action),
-    /// Asks for confirmation first.
-    ResetSettings,
-    ToggleUpdateChecks,
     CheckForUpdate,
     UpdateChecked(Result<Option<Version>, String>),
     InstallUpdate(Version),
@@ -99,7 +98,8 @@ pub enum AppEvent {
         succeeded: bool,
     },
     SkipUpdate(Version),
-    /// Stops waiting for a shortcut, closes the settings or closes the app, whichever is first.
+    /// Stops waiting for a shortcut, clears the search, closes the settings or closes the app,
+    /// whichever is first.
     Dismiss,
     Cancel,
 }
@@ -123,6 +123,25 @@ impl AppEvent {
 pub enum TextField {
     ColorCode,
     SaveFolder,
+    ShortcutSearch,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SettingsTab {
+    #[default]
+    General,
+    Shortcuts,
+}
+
+impl SettingsTab {
+    pub const ALL: [Self; 2] = [Self::General, Self::Shortcuts];
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::General => "General",
+            Self::Shortcuts => "Shortcuts",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -176,17 +195,19 @@ pub struct AppState {
     pub pick_key_held: bool,
     hovered_window: Option<Rect>,
     pub settings_open: bool,
+    pub settings_tab: SettingsTab,
+    pub shortcut_search: String,
     pub motion: Motion,
     pub keymap: Keymap,
     pub rebinding: Option<Action>,
     /// The action whose key changed because another one took it.
     pub swapped: Option<Action>,
     pub copy_failed: bool,
-    pub confirming_reset: bool,
     pub save_folder: String,
     /// Shown at the save folder.
     pub save_folder_problem: Option<&'static str>,
     is_choosing_folder: bool,
+    /// Can only be changed in the config file.
     pub check_updates: bool,
     pub update_status: UpdateStatus,
     pub can_install_updates: bool,
@@ -217,12 +238,13 @@ impl AppState {
             pick_key_held: false,
             hovered_window: None,
             settings_open: false,
+            settings_tab: SettingsTab::default(),
+            shortcut_search: String::new(),
             motion: Motion::new(ToolKind::Select),
             keymap: config.keymap,
             rebinding: None,
             swapped: None,
             copy_failed: false,
-            confirming_reset: false,
             save_folder: config.save_folder,
             save_folder_problem: None,
             is_choosing_folder: false,
@@ -242,15 +264,6 @@ impl AppState {
         }
     }
 
-    fn apply(&mut self, config: Config) {
-        self.restyle(|style| config.apply_to(style));
-        self.palette = Palette::new(config.palette, config.color);
-        self.keymap = config.keymap;
-        self.check_updates = config.check_updates;
-        self.save_folder = config.save_folder;
-        self.save_folder_problem = None;
-    }
-
     fn assign_key(&mut self, action: Action, shortcut: Shortcut) {
         self.swapped = self.keymap.assign(action, shortcut);
         if self.swapped.is_some() {
@@ -261,6 +274,17 @@ impl AppState {
     fn show_settings(&mut self, open: bool) {
         self.settings_open = open;
         self.motion.show_settings(open);
+        if open {
+            self.open_tab(SettingsTab::General);
+        } else {
+            self.shortcut_search.clear();
+        }
+    }
+
+    fn open_tab(&mut self, tab: SettingsTab) {
+        self.settings_tab = tab;
+        self.shortcut_search.clear();
+        self.motion.show_tab(tab);
     }
 
     pub fn is_pointer_active(&self) -> bool {
@@ -295,9 +319,7 @@ impl AppState {
         ) {
             self.finish_text();
         }
-        let confirmed_reset = self.confirming_reset;
         if !event.is_passive() {
-            self.confirming_reset = false;
             self.copy_failed = false;
             if !matches!(event, AppEvent::Rebind(_) | AppEvent::Dismiss) {
                 self.rebinding = None;
@@ -332,9 +354,7 @@ impl AppState {
             AppEvent::EditColor(idx) => {
                 let color = self.palette.select(idx);
                 self.set_color(color);
-                if !self.settings_open {
-                    self.show_settings(true);
-                }
+                self.show_settings(true);
             }
             AppEvent::PickColor(hsv) => {
                 let color = self.palette.pick(hsv);
@@ -377,6 +397,9 @@ impl AppState {
                 }
                 (TextField::SaveFolder, Ok(text)) => {
                     return self.handle_event(AppEvent::EditSaveFolder(text));
+                }
+                (TextField::ShortcutSearch, Ok(text)) => {
+                    return self.handle_event(AppEvent::SearchShortcuts(text));
                 }
                 (_, Err(err)) => eprintln!("jscdShot: {err}"),
             },
@@ -444,6 +467,10 @@ impl AppState {
             AppEvent::ToggleSettings => {
                 self.show_settings(!self.settings_open && self.selection.rect().is_some());
             }
+            AppEvent::OpenTab(tab) => self.open_tab(tab),
+            AppEvent::SearchShortcuts(typed) => {
+                self.shortcut_search = typed.chars().filter(|c| !c.is_control()).collect();
+            }
             AppEvent::StartRebinding(action) => self.rebinding = Some(action),
             AppEvent::Rebind(shortcut) => {
                 if let Some(action) = self.rebinding.take() {
@@ -453,9 +480,6 @@ impl AppState {
             AppEvent::ResetShortcut(action) => {
                 self.assign_key(action, action.default_shortcut());
             }
-            AppEvent::ResetSettings if confirmed_reset => self.apply(Config::default()),
-            AppEvent::ResetSettings => self.confirming_reset = true,
-            AppEvent::ToggleUpdateChecks => self.check_updates = !self.check_updates,
             AppEvent::CheckForUpdate => {
                 if self.update_status.can_check() {
                     self.update_status = UpdateStatus::Checking;
@@ -490,6 +514,7 @@ impl AppState {
                 }
             }
             AppEvent::Dismiss if self.rebinding.is_some() => self.rebinding = None,
+            AppEvent::Dismiss if !self.shortcut_search.is_empty() => self.shortcut_search.clear(),
             AppEvent::Dismiss if self.settings_open => self.show_settings(false),
             AppEvent::Dismiss | AppEvent::Cancel => return AppCommand::Exit,
         }

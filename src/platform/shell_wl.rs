@@ -14,9 +14,10 @@ use iced_exwlshell::settings::{ExWlSettings, LayerShellSettings, StartMode};
 use iced_exwlshell::to_exwlshell_message;
 
 use crate::app::shortcuts::{
-    is_paste, map_key_release, map_key_shortcut, map_new_shortcut, map_text_key, repeats_while_held,
+    is_escape, is_paste, map_key_release, map_key_shortcut, map_new_shortcut, map_text_key,
+    repeats_while_held,
 };
-use crate::app::{AppCommand, AppEvent, AppState, TextField, UpdateStatus};
+use crate::app::{AppCommand, AppEvent, AppState, SettingsTab, TextField, UpdateStatus};
 use crate::capture::MonitorCapture;
 use crate::config::Config;
 use crate::geometry::Rect;
@@ -167,7 +168,9 @@ fn boot(captures: Vec<MonitorCapture>, windows: Vec<Rect>) -> (ShellState, Task<
     let mut app = AppState::with_config(captures, config.clone());
     app.windows = windows;
     app.can_install_updates = app_update::can_install();
-    if let Some(version) = app_update::known_update() {
+    if config.check_updates
+        && let Some(version) = app_update::known_update()
+    {
         app.update_status = UpdateStatus::Available(version);
     }
     let state = ShellState {
@@ -192,7 +195,12 @@ fn subscription(state: &ShellState) -> Subscription<Message> {
             modifiers,
             ..
         }) if status == event::Status::Captured => {
-            is_paste(&key, physical_key, modifiers).then_some(Message::App(AppEvent::Paste))
+            if is_paste(&key, physical_key, modifiers) {
+                Some(Message::App(AppEvent::Paste))
+            } else {
+                let clear = AppEvent::SearchShortcuts(String::new());
+                is_escape(&key, physical_key).then_some(Message::App(clear))
+            }
         }
         Event::Keyboard(keyboard::Event::KeyPressed {
             key,
@@ -383,7 +391,7 @@ fn key_event(state: &ShellState, press: &KeyPress) -> Option<AppEvent> {
 fn handle_event(state: &mut ShellState, event: AppEvent) -> Task<Message> {
     match state.app.handle_event(event) {
         AppCommand::None => Task::none(),
-        AppCommand::Paste => paste(),
+        AppCommand::Paste => paste(state.app.settings_tab),
         AppCommand::ChooseSaveFolder => {
             let current = save::folder(&state.app.save_folder).unwrap_or_default();
             set_overlay_raised(state, false).chain(in_background(
@@ -401,12 +409,12 @@ fn handle_event(state: &mut ShellState, event: AppEvent) -> Task<Message> {
     }
 }
 
-fn paste() -> Task<Message> {
-    is_focused(ui::settings::SAVE_FOLDER_ID).then(|is_save_folder| {
-        let field = if is_save_folder {
-            TextField::SaveFolder
-        } else {
-            TextField::ColorCode
+fn paste(tab: SettingsTab) -> Task<Message> {
+    is_focused(ui::settings::SAVE_FOLDER_ID).then(move |is_save_folder| {
+        let field = match tab {
+            SettingsTab::Shortcuts => TextField::ShortcutSearch,
+            SettingsTab::General if is_save_folder => TextField::SaveFolder,
+            SettingsTab::General => TextField::ColorCode,
         };
         in_background(clipboard_wl::read_text, move |text| AppEvent::Pasted {
             field,

@@ -4,6 +4,7 @@ use iced::Animation;
 use iced::animation::Easing;
 
 use crate::annotations::ToolKind;
+use crate::app::SettingsTab;
 
 const DURATION: Duration = Duration::from_millis(200);
 const KEY_FLASH: Duration = Duration::from_millis(1200);
@@ -38,6 +39,7 @@ pub struct Motion {
     bars: Animation<bool>,
     swapped_key: Animation<bool>,
     settings: Animation<bool>,
+    tabs: [Animation<bool>; SettingsTab::ALL.len()],
     colors: Animation<bool>,
     size: Animation<bool>,
     filled: Animation<bool>,
@@ -49,6 +51,7 @@ impl Motion {
             bars: start(true),
             swapped_key: Animation::new(false),
             settings: start(false),
+            tabs: first_tab(),
             colors: start(tool.has_color()),
             size: start(tool.is_drawing()),
             filled: start(tool.can_fill()),
@@ -68,14 +71,22 @@ impl Motion {
     }
 
     pub fn show_settings(&mut self, open: bool) {
+        if open && !self.settings.value() {
+            self.tabs = first_tab();
+        }
         self.settings.go_mut(open, Instant::now());
     }
 
+    pub fn show_tab(&mut self, open: SettingsTab) {
+        for (tab, shown) in SettingsTab::ALL.into_iter().zip(&mut self.tabs) {
+            shown.go_mut(tab == open, Instant::now());
+        }
+    }
+
     pub fn show_tool(&mut self, tool: ToolKind) {
-        let now = Instant::now();
-        self.colors.go_mut(tool.has_color(), now);
-        self.size.go_mut(tool.is_drawing(), now);
-        self.filled.go_mut(tool.can_fill(), now);
+        self.colors.go_mut(tool.has_color(), Instant::now());
+        self.size.go_mut(tool.is_drawing(), Instant::now());
+        self.filled.go_mut(tool.can_fill(), Instant::now());
     }
 
     pub fn is_active(&self) -> bool {
@@ -88,7 +99,8 @@ impl Motion {
             &self.size,
             &self.filled,
         ]
-        .iter()
+        .into_iter()
+        .chain(&self.tabs)
         .any(|part| part.is_animating(now))
     }
 
@@ -111,6 +123,11 @@ impl Motion {
         share(&self.settings, Instant::now())
     }
 
+    /// From 0 for a closed tab to 1 for the open one.
+    pub fn tab(&self, tab: SettingsTab) -> f32 {
+        share(&self.tabs[tab as usize], Instant::now())
+    }
+
     pub fn style_parts(&self) -> StyleParts {
         let now = Instant::now();
         StyleParts {
@@ -125,6 +142,10 @@ fn start(shows: bool) -> Animation<bool> {
     Animation::new(shows)
         .duration(DURATION)
         .easing(Easing::EaseOutCubic)
+}
+
+fn first_tab() -> [Animation<bool>; SettingsTab::ALL.len()] {
+    SettingsTab::ALL.map(|tab| start(tab == SettingsTab::default()))
 }
 
 fn share(part: &Animation<bool>, now: Instant) -> f32 {

@@ -13,7 +13,7 @@ use crate::ui::settings::{FIELD_HEIGHT, control, field};
 use crate::ui::theme::{self, PANEL_TEXT};
 use crate::ui::toolbar::with_tip;
 
-const SHADES_HEIGHT: f32 = 130.0;
+const SHADES_HEIGHT: f32 = 190.0;
 const HUES_HEIGHT: f32 = 16.0;
 const SPACING: f32 = 9.0;
 const MARKER_RADIUS: f32 = 7.0;

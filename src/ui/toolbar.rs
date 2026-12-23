@@ -28,18 +28,18 @@ pub(super) const TOOL_GROUPS: [&[ToolKind]; 3] = [
     &[ToolKind::Text, ToolKind::Number, ToolKind::Blur],
 ];
 
-pub(super) const BUTTON_SIZE: f32 = 32.0;
+const BUTTON_SIZE: f32 = 32.0;
 const SWATCH_SIZE: f32 = 26.0;
-pub(super) const SWATCHES_HEIGHT: f32 = SWATCH_SIZE * COLOR_PALETTE.len() as f32;
-pub(super) const STROKE_BUTTON_HEIGHT: f32 = 42.0;
+const SWATCHES_HEIGHT: f32 = SWATCH_SIZE * COLOR_PALETTE.len() as f32;
+const STROKE_BUTTON_HEIGHT: f32 = 42.0;
 pub(super) const STYLE_BAR_PADDING: f32 = 9.0;
-pub(super) const STYLE_BAR_SPACING: f32 = 7.0;
-pub(super) const TOGGLE_SPACING: f32 = 2.0;
+const STYLE_BAR_SPACING: f32 = 7.0;
+const TOGGLE_SPACING: f32 = 2.0;
 
 pub(super) const DIVIDER: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.16);
 pub(super) const ACCENT_HOVER: Color = Color::from_rgb(0.32, 0.78, 0.99);
 pub(super) const ON_ACCENT: Color = Color::from_rgb(0.02, 0.125, 0.18);
-const ACTIVE_BG: Color = Color::from_rgb(0.247, 0.373, 0.49);
+pub(super) const ACTIVE_BG: Color = Color::from_rgb(0.247, 0.373, 0.49);
 const BTN_HOVER: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.09);
 const ICON_DISABLED: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.28);
 

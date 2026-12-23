@@ -32,6 +32,9 @@ pub enum IconKind {
     Window,
     Refresh,
     Folder,
+    Sliders,
+    Keyboard,
+    Search,
     Gear { badge: bool },
 }
 
@@ -446,6 +449,44 @@ impl IconCanvas {
                     b.close();
                 });
                 picture.stroke(&folder, LINE_WIDTH);
+            }
+            IconKind::Sliders => {
+                let sliders = Path::new(|b| {
+                    for (from, to) in [
+                        ((3.0, 6.0), (11.0, 6.0)),
+                        ((15.0, 6.0), (17.0, 6.0)),
+                        ((13.0, 4.0), (13.0, 8.0)),
+                        ((3.0, 14.0), (5.0, 14.0)),
+                        ((9.0, 14.0), (17.0, 14.0)),
+                        ((7.0, 12.0), (7.0, 16.0)),
+                    ] {
+                        b.move_to(from.into());
+                        b.line_to(to.into());
+                    }
+                });
+                picture.stroke(&sliders, LINE_WIDTH);
+            }
+            IconKind::Keyboard => {
+                let outline = Path::rounded_rectangle(
+                    Point::new(2.2, 5.0),
+                    Size::new(15.6, 10.0),
+                    2.0.into(),
+                );
+                picture.stroke(&outline, LINE_WIDTH);
+                for x in [5.5, 8.5, 11.5, 14.5] {
+                    picture.fill(&Path::circle(Point::new(x, 8.4), 0.9), self.color);
+                }
+                picture.stroke(
+                    &Path::line(Point::new(6.5, 11.8), Point::new(13.5, 11.8)),
+                    LINE_WIDTH,
+                );
+            }
+            IconKind::Search => {
+                picture.stroke(&Path::circle(Point::new(8.8, 8.8), 5.6), LINE_WIDTH);
+                picture.stroke(
+                    &Path::line(Point::new(13.0, 13.0), Point::new(17.0, 17.0)),
+                    LINE_WIDTH,
+                );
             }
             IconKind::Refresh => {
                 let arrows = Path::new(|b| {

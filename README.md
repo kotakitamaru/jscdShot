@@ -56,10 +56,14 @@ These are the default keys, and you can change them in the settings. Shortcuts f
 
 Click the gear next to the selection, or press `Ctrl` + `,`. Click the screenshot to close them.
 
+The **General** tab:
+
 - **Colors**: select a color, then pick a new one or paste its code. Right-clicking a color next to the selection brings you here too.
-- **Keys**: click a key and press a new one. If another action uses it, the two swap. The arrow next to a changed key brings back the default. `Esc`, the arrow keys, scrolling and the mouse shortcuts cannot be changed.
-- **Save folder**: type a path or choose a folder.
-- **Updates**: turn the daily check on or off, or check now.
+- **Save folder**: type a path or choose a folder. An empty one means the default.
+
+The **Shortcuts** tab lists every key, with a search. Click a key and press a new one. If another action uses it, the two swap. The arrow next to a changed key brings back the default. `Esc`, the arrow keys, scrolling and the mouse shortcuts cannot be changed.
+
+The version is at the bottom of both, with a button to check for updates.
 
 Everything is stored in `~/.config/jscdShot/config.toml`.
 
@@ -73,9 +77,17 @@ This installs the latest `x86_64` release to `~/.local/bin`, with an icon and a 
 
 ### Updates
 
-Once a day, after you close the app, it asks GitHub for the newest version. If there is one, a notification lets you update, wait until tomorrow or skip that version. You can also check and update in the settings, or turn the daily check off there.
+Once a day, after you close the app, it asks GitHub for the newest version. If there is one, a notification lets you update, wait until tomorrow or skip that version. You can also check and update in the settings.
 
 Only copies installed with `install.sh` check daily and can update themselves.
+
+If you got jscdShot from somewhere else, such as a package manager that updates it, turn updates off in `~/.config/jscdShot/config.toml`:
+
+```toml
+check_updates = false
+```
+
+Then the app never looks for new versions or mentions them, and the settings have no button to check.
 
 ### Build from source
 

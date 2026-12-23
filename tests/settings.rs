@@ -7,7 +7,8 @@ use iced::mouse::Button;
 use jscd_shot::annotations::ToolKind;
 use jscd_shot::app::keymap::{Action, Keymap};
 use jscd_shot::app::shortcuts::map_key_shortcut;
-use jscd_shot::app::{AppCommand, AppEvent, AppState, UpdateStatus};
+use jscd_shot::app::{AppCommand, AppEvent, AppState, SettingsTab, UpdateStatus};
+use jscd_shot::config::Config;
 use jscd_shot::geometry::{Point, Rect};
 use jscd_shot::platform::update::Version;
 use jscd_shot::ui::{placement, settings, toolbar};
@@ -62,11 +63,45 @@ fn settings_need_a_selection() {
 }
 
 #[test]
-fn update_check_setting_is_part_of_the_config() {
-    let mut state = AppState::new(vec![]);
-    assert!(state.config().check_updates);
-    state.handle_event(AppEvent::ToggleUpdateChecks);
-    assert!(!state.config().check_updates);
+fn turning_updates_off_in_the_config_file_survives_other_changes() {
+    let config = Config::parse("check_updates = false").unwrap();
+    let mut state = AppState::with_config(vec![], config);
+    state.handle_event(AppEvent::ToggleShadow);
+    let saved = Config::parse(&state.config().to_toml()).unwrap();
+    assert!(!saved.check_updates);
+    assert!(saved.shadow);
+}
+
+#[test]
+fn escape_clears_the_search_before_it_closes_the_settings() {
+    let mut state = state_with_selection(
+        Rect::new(0.0, 0.0, 400.0, 300.0),
+        Rect::new(10.0, 10.0, 50.0, 50.0),
+    );
+    state.handle_event(AppEvent::ToggleSettings);
+    state.handle_event(AppEvent::OpenTab(SettingsTab::Shortcuts));
+    state.handle_event(AppEvent::SearchShortcuts("co".to_string()));
+
+    state.handle_event(AppEvent::Dismiss);
+    assert!(state.settings_open);
+    assert_eq!(state.shortcut_search, "");
+    assert_eq!(state.settings_tab, SettingsTab::Shortcuts);
+    state.handle_event(AppEvent::Dismiss);
+    assert!(!state.settings_open);
+}
+
+#[test]
+fn settings_open_on_the_general_tab_without_a_search() {
+    let mut state = state_with_selection(
+        Rect::new(0.0, 0.0, 400.0, 300.0),
+        Rect::new(10.0, 10.0, 50.0, 50.0),
+    );
+    state.handle_event(AppEvent::ToggleSettings);
+    state.handle_event(AppEvent::OpenTab(SettingsTab::Shortcuts));
+    state.handle_event(AppEvent::SearchShortcuts("co".to_string()));
+    state.handle_event(AppEvent::EditColor(2));
+    assert_eq!(state.settings_tab, SettingsTab::General);
+    assert_eq!(state.shortcut_search, "");
 }
 
 #[test]

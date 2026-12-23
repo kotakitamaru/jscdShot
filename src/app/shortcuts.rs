@@ -108,7 +108,7 @@ pub fn repeats_while_held(event: &AppEvent) -> bool {
     )
 }
 
-fn is_escape(key: &Key, physical_key: Physical) -> bool {
+pub fn is_escape(key: &Key, physical_key: Physical) -> bool {
     matches!(key, Key::Named(Named::Escape)) || matches!(physical_key, Physical::Code(Code::Escape))
 }
 
