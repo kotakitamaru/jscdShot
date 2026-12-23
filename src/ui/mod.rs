@@ -75,6 +75,7 @@ pub fn view_monitor<'a, Message: Clone + 'a>(
         modifiers: state.modifiers,
         size_label: on_this_monitor(size_label),
         copy_failed: state.copy_failed,
+        settings_open: state.settings_open,
         map_event,
     })
     .width(Length::Fill)

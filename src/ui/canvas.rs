@@ -124,6 +124,7 @@ pub struct OverlayCanvas<'a, Message> {
     pub modifiers: Modifiers,
     pub size_label: Option<Rect>,
     pub copy_failed: bool,
+    pub settings_open: bool,
     pub map_event: fn(AppEvent) -> Message,
 }
 
@@ -273,6 +274,9 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
         _bounds: Rectangle,
         cursor: mouse::Cursor,
     ) -> mouse::Interaction {
+        if self.settings_open {
+            return mouse::Interaction::Idle;
+        }
         if self.selection.is_moving() {
             return mouse::Interaction::Grabbing;
         }

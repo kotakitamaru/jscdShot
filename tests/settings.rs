@@ -3,10 +3,12 @@ mod common;
 use common::monitor;
 use iced::keyboard::key::{Code, Named, Physical};
 use iced::keyboard::{Key, Modifiers};
-use jscd_shot::app::keymap::Keymap;
+use iced::mouse::Button;
+use jscd_shot::annotations::ToolKind;
+use jscd_shot::app::keymap::{Action, Keymap};
 use jscd_shot::app::shortcuts::map_key_shortcut;
 use jscd_shot::app::{AppCommand, AppEvent, AppState, UpdateStatus};
-use jscd_shot::geometry::Rect;
+use jscd_shot::geometry::{Point, Rect};
 use jscd_shot::platform::update::Version;
 use jscd_shot::ui::{placement, settings, toolbar};
 
@@ -173,4 +175,32 @@ fn failed_copy_is_shown_until_the_next_action() {
     assert!(state.copy_failed);
     state.handle_event(AppEvent::ToggleShadow);
     assert!(!state.copy_failed);
+}
+
+#[test]
+fn clicking_the_screenshot_only_closes_the_settings() {
+    let selection = Rect::new(10.0, 10.0, 200.0, 200.0);
+    let mut state = state_with_selection(Rect::new(0.0, 0.0, 400.0, 300.0), selection);
+    state.handle_event(AppEvent::SelectTool(ToolKind::Number));
+    state.handle_event(AppEvent::ToggleSettings);
+    state.handle_event(AppEvent::StartRebinding(Action::Copy));
+
+    let mut click = |local| {
+        let (monitor_idx, button) = (0, Button::Left);
+        state.handle_event(AppEvent::PointerDown {
+            monitor_idx,
+            local,
+            button,
+        });
+        state.handle_event(AppEvent::PointerUp {
+            monitor_idx,
+            local: Some(local),
+            button,
+        });
+        (state.settings_open, state.annotations.committed().len())
+    };
+    assert_eq!(click(Point::new(50.0, 50.0)), (false, 0));
+    assert_eq!(click(Point::new(50.0, 50.0)), (false, 1));
+    assert_eq!(state.rebinding, None);
+    assert_eq!(state.selection.rect(), Some(selection));
 }

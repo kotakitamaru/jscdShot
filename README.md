@@ -54,7 +54,7 @@ These are the default keys, and you can change them in the settings. Shortcuts f
 
 ### Settings
 
-Click the gear next to the selection, or press `Ctrl` + `,`.
+Click the gear next to the selection, or press `Ctrl` + `,`. Click the screenshot to close them.
 
 - **Colors**: select a color, then pick a new one or paste its code. Right-clicking a color next to the selection brings you here too.
 - **Keys**: click a key and press a new one. If another action uses it, the two swap. The arrow next to a changed key brings back the default. `Esc`, the arrow keys, scrolling and the mouse shortcuts cannot be changed.

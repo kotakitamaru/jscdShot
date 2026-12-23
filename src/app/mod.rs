@@ -497,6 +497,10 @@ impl AppState {
     }
 
     fn pointer_down(&mut self, monitor_idx: usize, local: Point, button: mouse::Button) {
+        if self.settings_open {
+            self.show_settings(false);
+            return;
+        }
         let Some(action) = map_pointer_shortcut(button, self.modifiers) else {
             return;
         };
