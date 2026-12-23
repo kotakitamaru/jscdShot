@@ -53,6 +53,8 @@ pub enum AppEvent {
     },
     SelectTool(ToolKind),
     SelectColor(usize),
+    /// Selects the color and opens the settings to change it.
+    EditColor(usize),
     PickColor(Hsv),
     EditColorCode(String),
     ResetColor,
@@ -316,6 +318,13 @@ impl AppState {
             AppEvent::SelectColor(idx) => {
                 let color = self.palette.select(idx);
                 self.set_color(color);
+            }
+            AppEvent::EditColor(idx) => {
+                let color = self.palette.select(idx);
+                self.set_color(color);
+                if !self.settings_open {
+                    self.show_settings(true);
+                }
             }
             AppEvent::PickColor(hsv) => {
                 let color = self.palette.pick(hsv);

@@ -186,6 +186,7 @@ pub(super) fn style_buttons<'a, Message: Clone + 'a>(
             rgba,
             state.palette.selected() == Some(idx),
             map_event(AppEvent::SelectColor(idx)),
+            map_event(AppEvent::EditColor(idx)),
         )
     }));
     let toggle = |kind, action, on| style_toggle(state, kind, action, on, map_event);
@@ -312,6 +313,7 @@ fn color_swatch<'a, Message: Clone + 'a>(
     rgba: [u8; 4],
     selected: bool,
     on_press: Message,
+    on_right_press: Message,
 ) -> Element<'a, Message> {
     let fill = theme::from_rgba(rgba);
     let dot = container(text(""))
@@ -327,7 +329,7 @@ fn color_swatch<'a, Message: Clone + 'a>(
             ..Default::default()
         });
 
-    button(dot)
+    let swatch = button(dot)
         .padding(4)
         .width(Length::Fixed(SWATCH_SIZE))
         .height(Length::Fixed(SWATCH_SIZE))
@@ -348,8 +350,8 @@ fn color_swatch<'a, Message: Clone + 'a>(
                 ..Default::default()
             }
         })
-        .on_press(on_press)
-        .into()
+        .on_press(on_press);
+    mouse_area(swatch).on_right_press(on_right_press).into()
 }
 
 fn stroke_button<'a, Message: Clone + 'a>(

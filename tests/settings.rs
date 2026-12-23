@@ -142,6 +142,21 @@ fn settings_never_leave_the_screen() {
 }
 
 #[test]
+fn editing_a_color_selects_it_and_opens_the_settings() {
+    let mut state = state_with_selection(
+        Rect::new(0.0, 0.0, 400.0, 300.0),
+        Rect::new(10.0, 10.0, 50.0, 50.0),
+    );
+    state.handle_event(AppEvent::EditColor(3));
+    assert!(state.settings_open);
+    assert_eq!(state.palette.selected(), Some(3));
+    assert_eq!(state.style.color, state.palette.colors()[3]);
+
+    state.handle_event(AppEvent::EditColor(4));
+    assert!(state.settings_open);
+}
+
+#[test]
 fn failed_copy_is_shown_until_the_next_action() {
     let mut state = state_with_selection(
         Rect::new(0.0, 0.0, 400.0, 300.0),
