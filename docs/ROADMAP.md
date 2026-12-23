@@ -45,7 +45,6 @@
 
 ## To verify
 
-- [ ] Settings on Hyprland
 - [ ] Plasma 6 versions older than 6.8
 - [ ] Rotated and HDR monitors
 - [ ] Startup on AMD, NVIDIA and two-GPU machines
