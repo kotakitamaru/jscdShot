@@ -158,10 +158,10 @@ pub fn view_tools_bar<'a, Message: Clone + 'a>(
     ]
     .spacing(4);
 
-    container(bar.push(history).push(v_divider()).push(actions))
+    let bar = container(bar.push(history).push(v_divider()).push(actions))
         .padding(Padding::from([5, 8]))
-        .style(|_theme| panel_style(13.0))
-        .into()
+        .style(|_theme| panel_style(13.0));
+    opaque(bar)
 }
 
 pub fn view_style_bar<'a, Message: Clone + 'a>(
