@@ -21,7 +21,7 @@ src/
 │   ├── mod.rs       AppState and AppEvent: everything the user can do
 │   ├── selection.rs Creating, moving and resizing the selection
 │   ├── keymap.rs    Actions and their shortcuts, which can be changed
-│   ├── motion.rs    Animations of the settings and the style bar
+│   ├── motion.rs    Animations of the bars, settings and shortcuts
 │   ├── shortcuts.rs Turns key presses and mouse buttons into events
 │   └── palette.rs   The colors to choose from, and changing them
 ├── annotations/
@@ -113,6 +113,7 @@ The overlay covers every window, including the system's folder dialog. While the
 - **Holding a key** does nothing on KWin with `iced_exwlshell` 0.21, which ignores the "repeated" key events KWin sends. `shell_wl.rs` repeats held keys itself.
 - **Pasting into text fields** does not work by itself, because the app turns iced's clipboard off. `shell_wl.rs` handles `Ctrl+V` and reads the clipboard itself.
 - **Images in an iced canvas** render above its strokes, so blurs and shadows have a separate canvas underneath.
+- **Canvas paths in iced** add a full-screen pass per layer, making animations slow on integrated GPUs. `icons.rs` renders each icon once to an image with `tiny-skia` and caches it.
 - **Transparency** is blended in linear light by iced but in sRGB by the export. `canvas.rs` adjusts shadows so both look the same.
 - **Releasing the button on another monitor** may come without a position. The last known one is used.
 - **`linux-theme-detection`** stays disabled in `iced_exwlshell`, because it delays startup by about 200 ms.

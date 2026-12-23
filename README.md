@@ -124,7 +124,7 @@ Open **System Settings → Keyboard → Shortcuts**, add jscdShot as an applicat
 
 ## Compatibility
 
-- **Hyprland** and **KDE Plasma 6** (tested on 6.8) are supported. Window selection and the settings are not tested on Hyprland yet.
+- **Hyprland** and **KDE Plasma 6** (tested on 6.8) are supported. The settings are not tested on Hyprland yet.
 - **Other wlroots-style compositors**, such as Sway, River, Niri and Wayfire, should work but are not tested. `W` + click does not select windows there.
 - **GNOME**, X11, Windows and macOS are not supported.
 

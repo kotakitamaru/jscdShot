@@ -14,6 +14,15 @@
 - [x] Shadows
 - [x] Faster startup
 
+## v0.3.3
+
+- [x] Wider stroke limit (up to 96)
+- [x] Config file remembering style choices between runs
+
+## v0.3.4
+
+- [x] Select a new area by dragging outside the selection
+
 ## v0.4.0
 
 - [x] Updates from a notification
@@ -36,7 +45,7 @@
 
 ## To verify
 
-- [ ] Hyprland with everything since v0.3.0, such as window selection and the settings
+- [ ] Settings on Hyprland
 - [ ] Plasma 6 versions older than 6.8
 - [ ] Rotated and HDR monitors
 - [ ] Startup on AMD, NVIDIA and two-GPU machines
@@ -46,6 +55,5 @@
 - Choosing the file name
 - Highlighter
 - Copying text from the screenshot (OCR)
-- Editing annotations after drawing them
 - Command line flags such as `--output` and `--delay`
 - GNOME, X11 and Windows support
