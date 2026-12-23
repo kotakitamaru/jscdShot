@@ -18,6 +18,16 @@ use crate::ui::theme::{self, ACCENT, PANEL_BG, PANEL_BORDER, PANEL_TEXT, PROBLEM
 const SCRIM: Color = Color::from_rgba(0.0, 0.0, 0.0, 0.45);
 const HANDLE_RADIUS: f32 = 5.0;
 
+/// For drawing only images. An ordinary frame makes the GPU smooth paths on the whole screen, even
+/// if it has none, and that makes animations slow on integrated GPUs. A cached one does not.
+pub fn draw_images(
+    renderer: &Renderer,
+    size: iced::Size,
+    draw: impl FnOnce(&mut canvas::Frame),
+) -> Vec<canvas::Geometry> {
+    vec![canvas::Cache::new().draw(renderer, size, draw)]
+}
+
 /// Blurs and shadows. Separate from `OverlayCanvas` because images render above strokes within
 /// one canvas.
 pub struct ImageCanvas<'a> {
@@ -65,48 +75,48 @@ impl<Message> canvas::Program<Message> for ImageCanvas<'_> {
         bounds: Rectangle,
         _cursor: mouse::Cursor,
     ) -> Vec<canvas::Geometry> {
-        let mut frame = canvas::Frame::new(renderer, bounds.size());
-        let to_local = |area: &Rect| to_iced_rect(area.to_local(&self.monitor.logical_rect));
+        draw_images(renderer, bounds.size(), |frame| {
+            let to_local = |area: &Rect| to_iced_rect(area.to_local(&self.monitor.logical_rect));
 
-        for annotation in self.annotations.iter_visible() {
-            let Annotation::Blur {
-                rect,
-                preview: Some(preview),
-                ..
-            } = annotation
-            else {
-                continue;
-            };
-            let local = to_local(rect);
-            frame.draw_image(
-                local,
-                Image::new(preview.blocks.clone()).filter_method(FilterMethod::Nearest),
-            );
-            frame.draw_image(
-                local,
-                Image::new(preview.smooth.clone())
-                    .filter_method(FilterMethod::Linear)
-                    .opacity(preview.smoothness),
-            );
-        }
-
-        let mut shadows = state.borrow_mut();
-        let mut previous = std::mem::take(&mut *shadows);
-        for annotation in self.annotations.iter_visible().filter(|a| a.style().shadow) {
-            let cached = previous.iter().position(|s| s.annotation == *annotation);
-            let shadow = match cached {
-                Some(idx) => previous.swap_remove(idx),
-                None => CachedShadow::new(annotation, self.monitor.logical_rect),
-            };
-            if let Some((area, image)) = &shadow.image {
+            for annotation in self.annotations.iter_visible() {
+                let Annotation::Blur {
+                    rect,
+                    preview: Some(preview),
+                    ..
+                } = annotation
+                else {
+                    continue;
+                };
+                let local = to_local(rect);
                 frame.draw_image(
-                    to_local(area),
-                    Image::new(image.clone()).filter_method(FilterMethod::Linear),
+                    local,
+                    Image::new(preview.blocks.clone()).filter_method(FilterMethod::Nearest),
+                );
+                frame.draw_image(
+                    local,
+                    Image::new(preview.smooth.clone())
+                        .filter_method(FilterMethod::Linear)
+                        .opacity(preview.smoothness),
                 );
             }
-            shadows.push(shadow);
-        }
-        vec![frame.into_geometry()]
+
+            let mut shadows = state.borrow_mut();
+            let mut previous = std::mem::take(&mut *shadows);
+            for annotation in self.annotations.iter_visible().filter(|a| a.style().shadow) {
+                let cached = previous.iter().position(|s| s.annotation == *annotation);
+                let shadow = match cached {
+                    Some(idx) => previous.swap_remove(idx),
+                    None => CachedShadow::new(annotation, self.monitor.logical_rect),
+                };
+                if let Some((area, image)) = &shadow.image {
+                    frame.draw_image(
+                        to_local(area),
+                        Image::new(image.clone()).filter_method(FilterMethod::Linear),
+                    );
+                }
+                shadows.push(shadow);
+            }
+        })
     }
 }
 

@@ -7,6 +7,7 @@ use iced::{Color, Element, Event, Length, Point, Rectangle, Renderer, Theme, mou
 
 use crate::app::{AppEvent, AppState};
 use crate::color::Hsv;
+use crate::ui::canvas::draw_images;
 use crate::ui::icons::{IconKind, sized_icon};
 use crate::ui::settings::{FIELD_HEIGHT, control, field};
 use crate::ui::theme::{self, PANEL_TEXT};
@@ -121,15 +122,13 @@ impl<Message> canvas::Program<Message> for Colors {
         };
         *cached = Some((self.hue, image.clone()));
 
-        let mut frame = canvas::Frame::new(renderer, bounds.size());
-        frame.draw_image(
-            Rectangle::with_size(bounds.size()),
-            Image {
-                border_radius: 8.0.into(),
-                ..Image::new(image)
-            },
-        );
-        vec![frame.into_geometry()]
+        let image = Image {
+            border_radius: 8.0.into(),
+            ..Image::new(image)
+        };
+        draw_images(renderer, bounds.size(), |frame| {
+            frame.draw_image(Rectangle::with_size(bounds.size()), image);
+        })
     }
 }
 

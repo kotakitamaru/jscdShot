@@ -1,16 +1,23 @@
+use std::cell::RefCell;
 use std::f32::consts::{PI, TAU};
 
 use iced::widget::canvas::path::Arc;
-use iced::widget::canvas::{self, LineCap, LineJoin, Path, Stroke};
+use iced::widget::canvas::path::lyon_path::Event;
+use iced::widget::canvas::{self, Path};
+use iced::widget::image::Handle;
 use iced::{Color, Element, Length, Point, Radians, Rectangle, Renderer, Size, Theme, mouse};
 
+use tiny_skia::{FillRule, LineCap, LineJoin, Paint, PathBuilder, Pixmap, Stroke, Transform};
+
 use crate::annotations::ToolKind;
+use crate::ui::canvas::draw_images;
 use crate::ui::theme::{ACCENT, PANEL_BG};
 
 /// The side of the square that icons are drawn in.
 const ICON_SIZE: f32 = 20.0;
+const LINE_WIDTH: f32 = 1.5;
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum IconKind {
     Tool(ToolKind),
     Undo,
@@ -49,35 +56,127 @@ struct IconCanvas {
 }
 
 impl<Message> canvas::Program<Message> for IconCanvas {
-    type State = ();
+    /// The last picture and what it shows.
+    type State = RefCell<Option<(IconKind, Color, Handle)>>;
 
     fn draw(
         &self,
-        _state: &Self::State,
+        state: &Self::State,
         renderer: &Renderer,
         _theme: &Theme,
         bounds: Rectangle,
         _cursor: mouse::Cursor,
     ) -> Vec<canvas::Geometry> {
-        let mut frame = canvas::Frame::new(renderer, bounds.size());
-        frame.scale(bounds.width / ICON_SIZE);
-        let stroke = Stroke {
-            style: canvas::Style::Solid(self.color),
-            width: 1.5,
-            line_cap: LineCap::Round,
-            line_join: LineJoin::Round,
-            line_dash: canvas::LineDash::default(),
+        let mut cached = state.borrow_mut();
+        let is_current = |kind, color| kind == self.kind && color == self.color;
+        let picture = match cached.take() {
+            Some((kind, color, picture)) if is_current(kind, color) => picture,
+            _ => self.picture(bounds.width),
         };
+        *cached = Some((self.kind, self.color, picture.clone()));
+
+        draw_images(renderer, bounds.size(), |frame| {
+            frame.draw_image(Rectangle::with_size(bounds.size()), &picture);
+        })
+    }
+}
+
+/// Icons are pictures, because every layer with canvas paths costs a pass over the whole screen,
+/// which makes animations slow on integrated GPUs.
+struct Picture {
+    pixels: Pixmap,
+    color: Color,
+    scale: f32,
+}
+
+impl Picture {
+    /// Twice the size, for sharp icons on scaled monitors.
+    const DETAIL: f32 = 2.0;
+
+    fn new(color: Color, size: f32) -> Self {
+        let side = (size * Self::DETAIL).ceil().max(1.0) as u32;
+        Self {
+            pixels: Pixmap::new(side, side).expect("the size is not zero"),
+            color,
+            scale: side as f32 / ICON_SIZE,
+        }
+    }
+
+    fn fill(&mut self, path: &Path, color: Color) {
+        if let Some(path) = to_skia(path) {
+            let transform = Transform::from_scale(self.scale, self.scale);
+            let paint = paint(color);
+            self.pixels
+                .fill_path(&path, &paint, FillRule::Winding, transform, None);
+        }
+    }
+
+    fn stroke(&mut self, path: &Path, width: f32) {
+        if let Some(path) = to_skia(path) {
+            let stroke = Stroke {
+                width,
+                line_cap: LineCap::Round,
+                line_join: LineJoin::Round,
+                ..Stroke::default()
+            };
+            let transform = Transform::from_scale(self.scale, self.scale);
+            self.pixels
+                .stroke_path(&path, &paint(self.color), &stroke, transform, None);
+        }
+    }
+
+    /// Empty pixels get the color too, or they would darken the edges when the picture is resized.
+    fn into_handle(self) -> Handle {
+        let [r, g, b, _] = self.color.into_rgba8();
+        let pixels = self.pixels.pixels().iter().flat_map(|pixel| {
+            let pixel = pixel.demultiply();
+            match pixel.alpha() {
+                0 => [r, g, b, 0],
+                alpha => [pixel.red(), pixel.green(), pixel.blue(), alpha],
+            }
+        });
+        let (width, height) = (self.pixels.width(), self.pixels.height());
+        Handle::from_rgba(width, height, pixels.collect::<Vec<u8>>())
+    }
+}
+
+fn paint(color: Color) -> Paint<'static> {
+    let [r, g, b, a] = color.into_rgba8();
+    let mut paint = Paint::default();
+    paint.set_color_rgba8(r, g, b, a);
+    paint
+}
+
+fn to_skia(path: &Path) -> Option<tiny_skia::Path> {
+    let mut builder = PathBuilder::new();
+    for event in path.raw() {
+        match event {
+            Event::Begin { at } => builder.move_to(at.x, at.y),
+            Event::Line { to, .. } => builder.line_to(to.x, to.y),
+            Event::Quadratic { ctrl, to, .. } => builder.quad_to(ctrl.x, ctrl.y, to.x, to.y),
+            Event::Cubic {
+                ctrl1, ctrl2, to, ..
+            } => builder.cubic_to(ctrl1.x, ctrl1.y, ctrl2.x, ctrl2.y, to.x, to.y),
+            Event::End { close: true, .. } => builder.close(),
+            Event::End { .. } => {}
+        }
+    }
+    builder.finish()
+}
+
+impl IconCanvas {
+    fn picture(&self, size: f32) -> Handle {
+        let mut picture = Picture::new(self.color, size);
 
         match self.kind {
             IconKind::Tool(ToolKind::Select) => {
-                frame.stroke(
+                picture.stroke(
                     &Path::line(Point::new(10.0, 2.0), Point::new(10.0, 18.0)),
-                    stroke,
+                    LINE_WIDTH,
                 );
-                frame.stroke(
+                picture.stroke(
                     &Path::line(Point::new(2.0, 10.0), Point::new(18.0, 10.0)),
-                    stroke,
+                    LINE_WIDTH,
                 );
                 let heads = Path::new(|b| {
                     b.move_to(Point::new(7.2, 4.8));
@@ -96,7 +195,7 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                     b.line_to(Point::new(18.0, 10.0));
                     b.line_to(Point::new(15.2, 12.8));
                 });
-                frame.stroke(&heads, stroke);
+                picture.stroke(&heads, LINE_WIDTH);
             }
             IconKind::Tool(ToolKind::Freehand) => {
                 let body = Path::new(|b| {
@@ -107,28 +206,28 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                     b.line_to(Point::new(3.2, 13.6));
                     b.close();
                 });
-                frame.stroke(&body, stroke);
-                frame.stroke(
+                picture.stroke(&body, LINE_WIDTH);
+                picture.stroke(
                     &Path::line(Point::new(11.8, 5.0), Point::new(15.0, 8.2)),
-                    stroke,
+                    LINE_WIDTH,
                 );
             }
             IconKind::Tool(ToolKind::Arrow) => {
-                frame.stroke(
+                picture.stroke(
                     &Path::line(Point::new(3.2, 16.8), Point::new(16.4, 3.6)),
-                    stroke,
+                    LINE_WIDTH,
                 );
                 let head = Path::new(|b| {
                     b.move_to(Point::new(9.2, 3.2));
                     b.line_to(Point::new(16.8, 3.2));
                     b.line_to(Point::new(16.8, 10.8));
                 });
-                frame.stroke(&head, stroke);
+                picture.stroke(&head, LINE_WIDTH);
             }
             IconKind::Tool(ToolKind::Line) => {
-                frame.stroke(
+                picture.stroke(
                     &Path::line(Point::new(3.0, 17.0), Point::new(17.0, 3.0)),
-                    stroke,
+                    LINE_WIDTH,
                 );
             }
             IconKind::Tool(ToolKind::Rect) => {
@@ -137,10 +236,10 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                     Size::new(15.0, 13.0),
                     2.0.into(),
                 );
-                frame.stroke(&rect, stroke);
+                picture.stroke(&rect, LINE_WIDTH);
             }
             IconKind::Tool(ToolKind::Ellipse) => {
-                frame.stroke(&Path::circle(Point::new(10.0, 10.0), 7.4), stroke);
+                picture.stroke(&Path::circle(Point::new(10.0, 10.0), 7.4), LINE_WIDTH);
             }
             IconKind::Tool(ToolKind::Blur) => {
                 let drop = Path::new(|b| {
@@ -174,7 +273,7 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                         Point::new(10.0, 14.5),
                     );
                 });
-                frame.stroke(&drop, stroke);
+                picture.stroke(&drop, LINE_WIDTH);
             }
             IconKind::Tool(ToolKind::Text) => {
                 let letter = Path::new(|b| {
@@ -189,16 +288,16 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                     b.move_to(Point::new(7.4, 16.4));
                     b.line_to(Point::new(12.6, 16.4));
                 });
-                frame.stroke(&letter, stroke);
+                picture.stroke(&letter, LINE_WIDTH);
             }
             IconKind::Tool(ToolKind::Number) => {
-                frame.stroke(&Path::circle(Point::new(10.0, 10.0), 7.4), stroke);
+                picture.stroke(&Path::circle(Point::new(10.0, 10.0), 7.4), LINE_WIDTH);
                 let one = Path::new(|b| {
                     b.move_to(Point::new(8.2, 7.6));
                     b.line_to(Point::new(10.4, 6.0));
                     b.line_to(Point::new(10.4, 14.0));
                 });
-                frame.stroke(&one, stroke);
+                picture.stroke(&one, LINE_WIDTH);
             }
             IconKind::Undo => {
                 let path = Path::new(|b| {
@@ -215,7 +314,7 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                     );
                     b.line_to(Point::new(7.2, 15.6));
                 });
-                frame.stroke(&path, stroke);
+                picture.stroke(&path, LINE_WIDTH);
             }
             IconKind::Redo => {
                 let path = Path::new(|b| {
@@ -232,7 +331,7 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                     );
                     b.line_to(Point::new(12.8, 15.6));
                 });
-                frame.stroke(&path, stroke);
+                picture.stroke(&path, LINE_WIDTH);
             }
             IconKind::Copy => {
                 let front = Path::rounded_rectangle(
@@ -240,7 +339,7 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                     Size::new(10.4, 10.4),
                     2.0.into(),
                 );
-                frame.stroke(&front, stroke);
+                picture.stroke(&front, LINE_WIDTH);
                 let back = Path::new(|b| {
                     b.move_to(Point::new(13.2, 6.2));
                     b.line_to(Point::new(13.2, 3.0));
@@ -248,7 +347,7 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                     b.line_to(Point::new(3.0, 13.2));
                     b.line_to(Point::new(6.2, 13.2));
                 });
-                frame.stroke(&back, stroke);
+                picture.stroke(&back, LINE_WIDTH);
             }
             IconKind::Save => {
                 let path = Path::new(|b| {
@@ -264,16 +363,16 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                     b.line_to(Point::new(17.0, 17.0));
                     b.line_to(Point::new(17.0, 12.8));
                 });
-                frame.stroke(&path, stroke);
+                picture.stroke(&path, LINE_WIDTH);
             }
             IconKind::Close => {
-                frame.stroke(
+                picture.stroke(
                     &Path::line(Point::new(4.2, 4.2), Point::new(15.8, 15.8)),
-                    stroke,
+                    LINE_WIDTH,
                 );
-                frame.stroke(
+                picture.stroke(
                     &Path::line(Point::new(15.8, 4.2), Point::new(4.2, 15.8)),
-                    stroke,
+                    LINE_WIDTH,
                 );
             }
             IconKind::Sketch => {
@@ -290,7 +389,7 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                         Point::new(17.5, 8.5),
                     );
                 });
-                frame.stroke(&wave, stroke);
+                picture.stroke(&wave, LINE_WIDTH);
             }
             IconKind::Shadow => {
                 let front = Path::rounded_rectangle(
@@ -298,19 +397,13 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                     Size::new(11.0, 11.0),
                     2.0.into(),
                 );
-                frame.stroke(&front, stroke);
+                picture.stroke(&front, LINE_WIDTH);
                 let shadow = Path::new(|b| {
                     b.move_to(Point::new(16.6, 7.2));
                     b.line_to(Point::new(16.6, 16.6));
                     b.line_to(Point::new(7.2, 16.6));
                 });
-                frame.stroke(
-                    &shadow,
-                    Stroke {
-                        width: 3.0,
-                        ..stroke
-                    },
-                );
+                picture.stroke(&shadow, 3.0);
             }
             IconKind::Filled => {
                 let outline = Path::rounded_rectangle(
@@ -318,13 +411,13 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                     Size::new(14.4, 14.4),
                     2.5.into(),
                 );
-                frame.stroke(&outline, stroke);
+                picture.stroke(&outline, LINE_WIDTH);
                 let inside =
                     Path::rounded_rectangle(Point::new(5.6, 5.6), Size::new(8.8, 8.8), 1.0.into());
-                frame.fill(&inside, self.color);
+                picture.fill(&inside, self.color);
             }
             IconKind::Dot(radius) => {
-                frame.fill(&Path::circle(Point::new(10.0, 10.0), radius), self.color);
+                picture.fill(&Path::circle(Point::new(10.0, 10.0), radius), self.color);
             }
             IconKind::Window => {
                 let outline = Path::rounded_rectangle(
@@ -332,10 +425,10 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                     Size::new(15.0, 13.0),
                     2.0.into(),
                 );
-                frame.stroke(&outline, stroke);
-                frame.stroke(
+                picture.stroke(&outline, LINE_WIDTH);
+                picture.stroke(
                     &Path::line(Point::new(2.5, 7.4), Point::new(17.5, 7.4)),
-                    stroke,
+                    LINE_WIDTH,
                 );
             }
             IconKind::Folder => {
@@ -352,7 +445,7 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                     b.line_to(Point::new(2.5, 15.5));
                     b.close();
                 });
-                frame.stroke(&folder, stroke);
+                picture.stroke(&folder, LINE_WIDTH);
             }
             IconKind::Refresh => {
                 let arrows = Path::new(|b| {
@@ -373,7 +466,7 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                         b.line_to(at(-0.72, 3.6));
                     }
                 });
-                frame.stroke(&arrows, stroke);
+                picture.stroke(&arrows, LINE_WIDTH);
             }
             IconKind::Gear { badge } => {
                 const TEETH: u8 = 8;
@@ -394,16 +487,16 @@ impl<Message> canvas::Program<Message> for IconCanvas {
                     }
                     b.close();
                 });
-                frame.stroke(&outline, stroke);
-                frame.stroke(&Path::circle(Point::new(10.0, 10.0), 2.6), stroke);
+                picture.stroke(&outline, LINE_WIDTH);
+                picture.stroke(&Path::circle(Point::new(10.0, 10.0), 2.6), LINE_WIDTH);
                 if badge {
                     let corner = Point::new(15.6, 4.4);
-                    frame.fill(&Path::circle(corner, 4.4), PANEL_BG);
-                    frame.fill(&Path::circle(corner, 3.0), ACCENT);
+                    picture.fill(&Path::circle(corner, 4.4), PANEL_BG);
+                    picture.fill(&Path::circle(corner, 3.0), ACCENT);
                 }
             }
         }
 
-        vec![frame.into_geometry()]
+        picture.into_handle()
     }
 }
