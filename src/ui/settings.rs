@@ -9,7 +9,7 @@ use crate::app::{AppEvent, AppState, UpdateStatus};
 use crate::geometry::Rect;
 use crate::save;
 use crate::ui::icons::{IconKind, icon, sized_icon};
-use crate::ui::theme::{ACCENT, PANEL_BORDER, PANEL_TEXT};
+use crate::ui::theme::{ACCENT, PANEL_BORDER, PANEL_TEXT, PROBLEM};
 use crate::ui::toolbar::{
     ACCENT_HOVER, BUTTON_SIZE, DIVIDER, FULL_STYLE_BAR_HEIGHT, ON_ACCENT, STROKE_BUTTON_HEIGHT,
     STYLE_BAR_PADDING, STYLE_BAR_SPACING, STYLE_BAR_WIDTH, SWATCHES_HEIGHT, TOGGLE_SPACING,
@@ -40,7 +40,6 @@ const CONTROL_HOVER: Color = Color::from_rgb(0.26, 0.295, 0.345);
 const FIELD_BG: Color = Color::from_rgb(0.09, 0.106, 0.129);
 const STATUS_BAR_BG: Color = Color::from_rgb(0.102, 0.118, 0.145);
 const UPDATE_BG: Color = Color::from_rgb(0.114, 0.251, 0.345);
-const PROBLEM: Color = Color::from_rgb(1.0, 0.541, 0.502);
 
 const ACTIONS: [(IconKind, Action); 5] = [
     (IconKind::Window, Action::PickWindow),

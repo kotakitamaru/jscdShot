@@ -177,6 +177,7 @@ pub struct AppState {
     pub motion: Motion,
     pub keymap: Keymap,
     pub rebinding: Option<Action>,
+    pub copy_failed: bool,
     pub confirming_reset: bool,
     pub save_folder: String,
     /// Shown at the save folder.
@@ -215,6 +216,7 @@ impl AppState {
             motion: Motion::new(ToolKind::Select),
             keymap: config.keymap,
             rebinding: None,
+            copy_failed: false,
             confirming_reset: false,
             save_folder: config.save_folder,
             save_folder_problem: None,
@@ -284,6 +286,7 @@ impl AppState {
         let confirmed_reset = self.confirming_reset;
         if !event.is_passive() {
             self.confirming_reset = false;
+            self.copy_failed = false;
             if !matches!(event, AppEvent::Rebind(_) | AppEvent::Dismiss) {
                 self.rebinding = None;
             }
@@ -402,7 +405,9 @@ impl AppState {
             AppEvent::Redo => self.annotations.redo(),
             AppEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers,
             AppEvent::CopySelection => {
-                return self.export_with(|png| platform::clipboard_wl::copy_png(&png));
+                let command = self.export_with(|png| platform::clipboard_wl::copy_png(&png));
+                self.copy_failed = command == AppCommand::None && self.selection.rect().is_some();
+                return command;
             }
             AppEvent::SaveSelection => {
                 let command = self.export_with(|png| {

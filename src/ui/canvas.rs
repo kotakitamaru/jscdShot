@@ -13,7 +13,7 @@ use crate::app::selection::{Selection, SelectionHit};
 use crate::capture::MonitorCapture;
 use crate::geometry::{Point, Rect, ResizeHandle};
 use crate::render::shadow::Shadow;
-use crate::ui::theme::{self, ACCENT, PANEL_BG, PANEL_BORDER, PANEL_TEXT};
+use crate::ui::theme::{self, ACCENT, PANEL_BG, PANEL_BORDER, PANEL_TEXT, PROBLEM};
 
 const SCRIM: Color = Color::from_rgba(0.0, 0.0, 0.0, 0.45);
 const HANDLE_RADIUS: f32 = 5.0;
@@ -123,6 +123,7 @@ pub struct OverlayCanvas<'a, Message> {
     pub pointer_active: bool,
     pub modifiers: Modifiers,
     pub size_label: Option<Rect>,
+    pub copy_failed: bool,
     pub map_event: fn(AppEvent) -> Message,
 }
 
@@ -354,9 +355,13 @@ impl<Message> OverlayCanvas<'_, Message> {
             Stroke::default().with_color(PANEL_BORDER).with_width(1.0),
         );
         frame.fill_text(canvas::Text {
-            content: size_text(selection),
+            content: label_text(selection, self.copy_failed),
             position: iced::Point::new(area.center_x(), area.center_y()),
-            color: PANEL_TEXT,
+            color: if self.copy_failed {
+                PROBLEM
+            } else {
+                PANEL_TEXT
+            },
             size: iced::Pixels(12.0),
             align_x: iced::advanced::text::Alignment::Center,
             align_y: iced::alignment::Vertical::Center,
@@ -365,12 +370,15 @@ impl<Message> OverlayCanvas<'_, Message> {
     }
 }
 
-fn size_text(selection: Rect) -> String {
+fn label_text(selection: Rect, copy_failed: bool) -> String {
+    if copy_failed {
+        return "Could not copy".to_string();
+    }
     format!("{:.0} × {:.0}", selection.width, selection.height)
 }
 
-pub fn size_label_width(selection: Rect) -> f32 {
-    (size_text(selection).len() as f32 * 7.2 + 16.0).max(74.0)
+pub fn size_label_width(selection: Rect, copy_failed: bool) -> f32 {
+    (label_text(selection, copy_failed).len() as f32 * 7.2 + 16.0).max(74.0)
 }
 
 fn to_iced_rect(r: Rect) -> Rectangle {

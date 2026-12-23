@@ -42,7 +42,8 @@ pub fn view_monitor<'a, Message: Clone + 'a>(
     };
     let bars: Vec<(usize, Rect)> = tools_bar.into_iter().chain(style_bar).collect();
     let size_label = state.selection.rect().and_then(|selection| {
-        placement::size_label(state, size_label_width(selection), SIZE_LABEL_HEIGHT, &bars)
+        let width = size_label_width(selection, state.copy_failed);
+        placement::size_label(state, width, SIZE_LABEL_HEIGHT, &bars)
     });
     let on_this_monitor = |placed: Option<(usize, Rect)>| {
         placed
@@ -73,6 +74,7 @@ pub fn view_monitor<'a, Message: Clone + 'a>(
         pointer_active: state.is_pointer_active(),
         modifiers: state.modifiers,
         size_label: on_this_monitor(size_label),
+        copy_failed: state.copy_failed,
         map_event,
     })
     .width(Length::Fill)

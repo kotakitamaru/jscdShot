@@ -140,3 +140,22 @@ fn settings_never_leave_the_screen() {
         }
     }
 }
+
+#[test]
+fn failed_copy_is_shown_until_the_next_action() {
+    let mut state = state_with_selection(
+        Rect::new(0.0, 0.0, 400.0, 300.0),
+        Rect::new(10.0, 10.0, 50.0, 50.0),
+    );
+    // The clipboard helper is this test program, which does not know how to copy.
+    assert_eq!(
+        state.handle_event(AppEvent::CopySelection),
+        AppCommand::None
+    );
+    assert!(state.copy_failed);
+
+    state.handle_event(AppEvent::ModifiersChanged(Modifiers::empty()));
+    assert!(state.copy_failed);
+    state.handle_event(AppEvent::ToggleShadow);
+    assert!(!state.copy_failed);
+}
