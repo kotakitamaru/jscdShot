@@ -230,16 +230,19 @@ impl Keymap {
             .filter(|(action, shortcut)| *shortcut != action.default_shortcut())
     }
 
-    /// An action that already has this shortcut gets the old one of `action`.
-    pub fn assign(&mut self, action: Action, shortcut: Shortcut) {
+    /// An action that already has this shortcut gets the old one of `action`, and is returned.
+    pub fn assign(&mut self, action: Action, shortcut: Shortcut) -> Option<Action> {
         let old = self.shortcut(action);
+        let mut swapped = None;
         for (known, current) in Action::ALL.into_iter().zip(&mut self.0) {
             if known == action {
                 *current = shortcut;
             } else if *current == shortcut {
                 *current = old;
+                swapped = Some(known);
             }
         }
+        swapped
     }
 
     fn iter(&self) -> impl Iterator<Item = (Action, Shortcut)> {

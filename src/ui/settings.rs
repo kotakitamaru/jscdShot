@@ -9,7 +9,7 @@ use crate::app::{AppEvent, AppState, UpdateStatus};
 use crate::geometry::Rect;
 use crate::save;
 use crate::ui::icons::{IconKind, icon, sized_icon};
-use crate::ui::theme::{ACCENT, PANEL_BORDER, PANEL_TEXT, PROBLEM};
+use crate::ui::theme::{ACCENT, PANEL_BORDER, PANEL_TEXT, PROBLEM, mix};
 use crate::ui::toolbar::{
     ACCENT_HOVER, BUTTON_SIZE, DIVIDER, FULL_STYLE_BAR_HEIGHT, ON_ACCENT, STROKE_BUTTON_HEIGHT,
     STYLE_BAR_PADDING, STYLE_BAR_SPACING, STYLE_BAR_WIDTH, SWATCHES_HEIGHT, TOGGLE_SPACING,
@@ -171,7 +171,21 @@ fn shortcut_button<'a, Message: Clone + 'a>(
         text(state.keymap.shortcut(action).to_string()).font(Font::MONOSPACE)
     };
     let start = map_event(AppEvent::StartRebinding(action));
-    let button = control(key.size(12).into(), Some(start), is_waiting);
+    let flash = if state.swapped == Some(action) {
+        state.motion.swapped_key()
+    } else {
+        0.0
+    };
+    let button =
+        control(key.size(12).into(), Some(start), is_waiting).style(move |_theme, status| {
+            let mut style = control_style(status, is_waiting);
+            style.background = style.background.map(|background| match background {
+                Background::Color(color) => mix(color, ACCENT, flash).into(),
+                gradient => gradient,
+            });
+            style.text_color = mix(style.text_color, ON_ACCENT, flash);
+            style
+        });
 
     let is_changed = state.keymap.is_changed(action) && !is_waiting;
     let reset = is_changed.then(|| {

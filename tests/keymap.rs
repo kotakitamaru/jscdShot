@@ -112,3 +112,14 @@ fn reset_needs_confirmation_and_restores_everything() {
     state.handle_event(AppEvent::ResetSettings);
     assert_eq!(state.config(), Config::default());
 }
+
+#[test]
+fn taking_a_key_tells_which_action_lost_it() {
+    let mut keymap = Keymap::default();
+    assert_eq!(
+        keymap.assign(PEN, Shortcut::plain('S')),
+        Some(Action::HandDrawn)
+    );
+    assert_eq!(keymap.assign(PEN, Shortcut::plain('S')), None);
+    assert_eq!(keymap.assign(PEN, Shortcut::plain('1')), None);
+}

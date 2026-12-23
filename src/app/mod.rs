@@ -179,6 +179,8 @@ pub struct AppState {
     pub motion: Motion,
     pub keymap: Keymap,
     pub rebinding: Option<Action>,
+    /// The action whose key changed because another one took it.
+    pub swapped: Option<Action>,
     pub copy_failed: bool,
     pub confirming_reset: bool,
     pub save_folder: String,
@@ -218,6 +220,7 @@ impl AppState {
             motion: Motion::new(ToolKind::Select),
             keymap: config.keymap,
             rebinding: None,
+            swapped: None,
             copy_failed: false,
             confirming_reset: false,
             save_folder: config.save_folder,
@@ -246,6 +249,13 @@ impl AppState {
         self.check_updates = config.check_updates;
         self.save_folder = config.save_folder;
         self.save_folder_problem = None;
+    }
+
+    fn assign_key(&mut self, action: Action, shortcut: Shortcut) {
+        self.swapped = self.keymap.assign(action, shortcut);
+        if self.swapped.is_some() {
+            self.motion.flash_swapped_key();
+        }
     }
 
     fn show_settings(&mut self, open: bool) {
@@ -437,11 +447,11 @@ impl AppState {
             AppEvent::StartRebinding(action) => self.rebinding = Some(action),
             AppEvent::Rebind(shortcut) => {
                 if let Some(action) = self.rebinding.take() {
-                    self.keymap.assign(action, shortcut);
+                    self.assign_key(action, shortcut);
                 }
             }
             AppEvent::ResetShortcut(action) => {
-                self.keymap.assign(action, action.default_shortcut());
+                self.assign_key(action, action.default_shortcut());
             }
             AppEvent::ResetSettings if confirmed_reset => self.apply(Config::default()),
             AppEvent::ResetSettings => self.confirming_reset = true,

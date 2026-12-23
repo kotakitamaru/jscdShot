@@ -6,6 +6,7 @@ use iced::animation::Easing;
 use crate::annotations::ToolKind;
 
 const DURATION: Duration = Duration::from_millis(200);
+const KEY_FLASH: Duration = Duration::from_millis(1200);
 
 /// How much of each part of the style bar shows, from 0 to 1.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -33,8 +34,8 @@ impl StyleParts {
     }
 }
 
-/// Animations of the settings and of the style bar, which changes with the tool.
 pub struct Motion {
+    swapped_key: Animation<bool>,
     settings: Animation<bool>,
     colors: Animation<bool>,
     size: Animation<bool>,
@@ -43,17 +44,20 @@ pub struct Motion {
 
 impl Motion {
     pub fn new(tool: ToolKind) -> Self {
-        let start = |shows| {
-            Animation::new(shows)
-                .duration(DURATION)
-                .easing(Easing::EaseOutCubic)
-        };
         Self {
+            swapped_key: Animation::new(false),
             settings: start(false),
             colors: start(tool.has_color()),
             size: start(tool.is_drawing()),
             filled: start(tool.can_fill()),
         }
+    }
+
+    pub fn flash_swapped_key(&mut self) {
+        self.swapped_key = Animation::new(true)
+            .duration(KEY_FLASH)
+            .easing(Easing::EaseInCubic)
+            .go(false, Instant::now());
     }
 
     pub fn show_settings(&mut self, open: bool) {
@@ -69,9 +73,20 @@ impl Motion {
 
     pub fn is_active(&self) -> bool {
         let now = Instant::now();
-        [&self.settings, &self.colors, &self.size, &self.filled]
-            .iter()
-            .any(|part| part.is_animating(now))
+        [
+            &self.swapped_key,
+            &self.settings,
+            &self.colors,
+            &self.size,
+            &self.filled,
+        ]
+        .iter()
+        .any(|part| part.is_animating(now))
+    }
+
+    /// From 1 right after the swap to 0.
+    pub fn swapped_key(&self) -> f32 {
+        share(&self.swapped_key, Instant::now())
     }
 
     pub fn are_settings_moving(&self) -> bool {
@@ -91,6 +106,12 @@ impl Motion {
             filled: share(&self.filled, now),
         }
     }
+}
+
+fn start(shows: bool) -> Animation<bool> {
+    Animation::new(shows)
+        .duration(DURATION)
+        .easing(Easing::EaseOutCubic)
 }
 
 fn share(part: &Animation<bool>, now: Instant) -> f32 {
