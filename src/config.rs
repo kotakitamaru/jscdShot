@@ -16,6 +16,7 @@ pub struct Config {
     pub filled: bool,
     pub stroke_width: f32,
     pub check_updates: bool,
+    pub animations: bool,
     /// As entered. Empty for the default folder.
     pub save_folder: String,
     pub keymap: Keymap,
@@ -37,6 +38,7 @@ impl Config {
             filled: style.filled,
             stroke_width: style.stroke_width,
             check_updates: true,
+            animations: true,
             save_folder: String::new(),
             keymap: Keymap::default(),
         }
@@ -71,6 +73,7 @@ impl Config {
             filled: flag("filled", default.filled),
             stroke_width: stroke_width.clamp(MIN_STROKE_WIDTH, MAX_STROKE_WIDTH),
             check_updates: flag("check_updates", default.check_updates),
+            animations: flag("animations", default.animations),
             save_folder: table
                 .get("save_folder")
                 .and_then(Value::as_str)
@@ -95,6 +98,7 @@ impl Config {
             ("filled".to_string(), self.filled.into()),
             ("stroke_width".to_string(), self.stroke_width.into()),
             ("check_updates".to_string(), self.check_updates.into()),
+            ("animations".to_string(), self.animations.into()),
             ("save_folder".to_string(), self.save_folder.as_str().into()),
             ("shortcuts".to_string(), shortcuts.into()),
         ]);

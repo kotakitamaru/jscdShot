@@ -36,6 +36,8 @@ impl StyleParts {
 }
 
 pub struct Motion {
+    /// Can only be changed in the config file. Without it, everything changes at once.
+    pub is_enabled: bool,
     bars: Animation<bool>,
     swapped_key: Animation<bool>,
     settings: Animation<bool>,
@@ -46,8 +48,9 @@ pub struct Motion {
 }
 
 impl Motion {
-    pub fn new(tool: ToolKind) -> Self {
+    pub fn new(tool: ToolKind, is_enabled: bool) -> Self {
         Self {
+            is_enabled,
             bars: start(true),
             swapped_key: Animation::new(false),
             settings: start(false),
@@ -60,7 +63,8 @@ impl Motion {
 
     /// After the selection changed, which hides them.
     pub fn show_bars(&mut self) {
-        self.bars = start(false).go(true, Instant::now());
+        self.bars = start(false);
+        go(&mut self.bars, true, self.is_enabled);
     }
 
     pub fn flash_swapped_key(&mut self) {
@@ -74,19 +78,19 @@ impl Motion {
         if open && !self.settings.value() {
             self.tabs = first_tab();
         }
-        self.settings.go_mut(open, Instant::now());
+        go(&mut self.settings, open, self.is_enabled);
     }
 
     pub fn show_tab(&mut self, open: SettingsTab) {
         for (tab, shown) in SettingsTab::ALL.into_iter().zip(&mut self.tabs) {
-            shown.go_mut(tab == open, Instant::now());
+            go(shown, tab == open, self.is_enabled);
         }
     }
 
     pub fn show_tool(&mut self, tool: ToolKind) {
-        self.colors.go_mut(tool.has_color(), Instant::now());
-        self.size.go_mut(tool.is_drawing(), Instant::now());
-        self.filled.go_mut(tool.can_fill(), Instant::now());
+        go(&mut self.colors, tool.has_color(), self.is_enabled);
+        go(&mut self.size, tool.is_drawing(), self.is_enabled);
+        go(&mut self.filled, tool.can_fill(), self.is_enabled);
     }
 
     pub fn is_active(&self) -> bool {
@@ -142,6 +146,14 @@ fn start(shows: bool) -> Animation<bool> {
     Animation::new(shows)
         .duration(DURATION)
         .easing(Easing::EaseOutCubic)
+}
+
+fn go(part: &mut Animation<bool>, shows: bool, is_animated: bool) {
+    if is_animated {
+        part.go_mut(shows, Instant::now());
+    } else {
+        *part = start(shows);
+    }
 }
 
 fn first_tab() -> [Animation<bool>; SettingsTab::ALL.len()] {

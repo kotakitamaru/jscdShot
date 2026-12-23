@@ -63,12 +63,13 @@ fn settings_need_a_selection() {
 }
 
 #[test]
-fn turning_updates_off_in_the_config_file_survives_other_changes() {
-    let config = Config::parse("check_updates = false").unwrap();
+fn options_only_in_the_config_file_survive_other_changes() {
+    let config = Config::parse("check_updates = false\nanimations = false").unwrap();
     let mut state = AppState::with_config(vec![], config);
     state.handle_event(AppEvent::ToggleShadow);
     let saved = Config::parse(&state.config().to_toml()).unwrap();
     assert!(!saved.check_updates);
+    assert!(!saved.animations);
     assert!(saved.shadow);
 }
 

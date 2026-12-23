@@ -65,7 +65,10 @@ The **Shortcuts** tab lists every key, with a search. Click a key and press a ne
 
 The version is at the bottom of both, with a button to check for updates.
 
-Everything is stored in `~/.config/jscdShot/config.toml`.
+Everything is stored in `~/.config/jscdShot/config.toml`. Two options are only there:
+
+- `animations = false` turns the animations off.
+- `check_updates = false` turns [updates](#updates) off.
 
 ## Installation
 

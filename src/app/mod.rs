@@ -240,7 +240,7 @@ impl AppState {
             settings_open: false,
             settings_tab: SettingsTab::default(),
             shortcut_search: String::new(),
-            motion: Motion::new(ToolKind::Select),
+            motion: Motion::new(ToolKind::Select, config.animations),
             keymap: config.keymap,
             rebinding: None,
             swapped: None,
@@ -260,6 +260,7 @@ impl AppState {
             keymap: self.keymap,
             save_folder: self.save_folder.clone(),
             check_updates: self.check_updates,
+            animations: self.motion.is_enabled,
             ..Config::from_style(&self.style)
         }
     }
