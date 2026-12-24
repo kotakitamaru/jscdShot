@@ -5,7 +5,9 @@ use iced::widget::canvas::path::Arc;
 use iced::widget::canvas::path::lyon_path::Event;
 use iced::widget::canvas::{self, Path};
 use iced::widget::image::Handle;
-use iced::{Color, Element, Length, Point, Radians, Rectangle, Renderer, Size, Theme, mouse};
+use iced::{
+    Color, Element, Length, Point, Radians, Rectangle, Renderer, Size, Theme, Vector, mouse,
+};
 
 use tiny_skia::{FillRule, LineCap, LineJoin, Paint, PathBuilder, Pixmap, Stroke, Transform};
 
@@ -35,6 +37,8 @@ pub enum IconKind {
     Sliders,
     Keyboard,
     Search,
+    Globe,
+    Trash,
     Gear { badge: bool },
 }
 
@@ -487,6 +491,37 @@ impl IconCanvas {
                     &Path::line(Point::new(13.0, 13.0), Point::new(17.0, 17.0)),
                     LINE_WIDTH,
                 );
+            }
+            IconKind::Globe => {
+                let globe = Path::new(|b| {
+                    b.circle(Point::new(10.0, 10.0), 7.4);
+                    b.ellipse(canvas::path::arc::Elliptical {
+                        center: Point::new(10.0, 10.0),
+                        radii: Vector::new(3.2, 7.4),
+                        rotation: Radians(0.0),
+                        start_angle: Radians(0.0),
+                        end_angle: Radians(TAU),
+                    });
+                    b.move_to(Point::new(2.6, 10.0));
+                    b.line_to(Point::new(17.4, 10.0));
+                });
+                picture.stroke(&globe, LINE_WIDTH);
+            }
+            IconKind::Trash => {
+                let lines: [&[(f32, f32)]; 3] = [
+                    &[(3.5, 5.5), (16.5, 5.5)],
+                    &[(8.0, 5.5), (8.0, 3.5), (12.0, 3.5), (12.0, 5.5)],
+                    &[(5.0, 5.5), (5.8, 16.5), (14.2, 16.5), (15.0, 5.5)],
+                ];
+                for line in lines {
+                    let line = Path::new(|b| {
+                        b.move_to(line[0].into());
+                        for &point in &line[1..] {
+                            b.line_to(point.into());
+                        }
+                    });
+                    picture.stroke(&line, LINE_WIDTH);
+                }
             }
             IconKind::Refresh => {
                 let arrows = Path::new(|b| {

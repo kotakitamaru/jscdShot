@@ -2,7 +2,8 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::time::Duration;
 
-use jscd_shot::platform::{capture, clipboard_wl, gpu, notify, shell_wl, update, windows};
+use jscd_shot::ocr::pack::Pack;
+use jscd_shot::platform::{capture, clipboard_wl, gpu, notify, packs, shell_wl, update, windows};
 
 /// Extra time after the screenshots are ready. The list normally arrives before them.
 const WINDOWS_TIMEOUT: Duration = Duration::from_millis(50);
@@ -32,6 +33,11 @@ fn run() -> Result<(), String> {
             let version = args.next().ok_or("Missing version")?;
             let version = version.to_str().and_then(update::Version::parse);
             update::install_and_notify(version.ok_or("Invalid version")?)
+        }
+        Some(flag) if flag == packs::INSTALL_PACK_FLAG => {
+            let name = args.next().ok_or("Missing language")?;
+            let pack = name.to_str().and_then(Pack::from_name);
+            packs::install(pack.ok_or("Unknown language")?)
         }
         _ => {
             // SAFETY: no thread has been started yet.

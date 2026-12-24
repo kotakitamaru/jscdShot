@@ -437,7 +437,7 @@ fn h_divider<'a, Message: 'a>() -> Element<'a, Message> {
         .into()
 }
 
-fn tip_box<'a, Message: 'a>(label: String) -> Element<'a, Message> {
+pub(super) fn tip_box<'a, Message: 'a>(label: String) -> Element<'a, Message> {
     container(text(label).size(11).color(Color::WHITE))
         .padding(Padding::from([4, 8]))
         .style(|_theme| container::Style {

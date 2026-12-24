@@ -7,7 +7,7 @@ use std::thread;
 use std::time::Duration;
 
 use crate::config::Config;
-use crate::platform::{notify, own_path, spawn_helper};
+use crate::platform::{notify, own_path, spawn_helper, succeeded};
 
 pub const CHECK_UPDATE_FLAG: &str = "--check-update";
 pub const INSTALL_UPDATE_FLAG: &str = "--install-update";
@@ -217,12 +217,4 @@ fn curl(args: &[&str]) -> Result<String, String> {
         .output()
         .map_err(|e| format!("Failed to run curl: {e}"))?;
     succeeded(output)
-}
-
-fn succeeded(output: std::process::Output) -> Result<String, String> {
-    if output.status.success() {
-        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-    } else {
-        Err(String::from_utf8_lossy(&output.stderr).trim().to_string())
-    }
 }

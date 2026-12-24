@@ -17,11 +17,14 @@ use crate::app::shortcuts::{
     is_escape, is_paste, map_key_release, map_key_shortcut, map_new_shortcut, map_text_key,
     repeats_while_held,
 };
-use crate::app::{AppCommand, AppEvent, AppState, SettingsTab, TextField, UpdateStatus};
+use crate::app::{
+    AppCommand, AppEvent, AppState, PackStatus, SettingsTab, TextField, UpdateStatus,
+};
 use crate::capture::MonitorCapture;
 use crate::config::Config;
 use crate::geometry::Rect;
-use crate::platform::{self, clipboard_wl, folder_dialog, update as app_update};
+use crate::ocr::pack::Pack;
+use crate::platform::{self, clipboard_wl, folder_dialog, packs, update as app_update};
 use crate::save;
 use crate::ui;
 
@@ -30,6 +33,7 @@ const NAMESPACE: &str = "jscdShot";
 const KWIN_NAMESPACE: &str = "utility";
 
 const KEY_REPEAT_DELAY: Duration = Duration::from_millis(400);
+const DOWNLOAD_POLL_INTERVAL: Duration = Duration::from_millis(100);
 const KEY_REPEAT_INTERVAL: Duration = Duration::from_millis(33);
 /// Focus moves between monitors with the pointer, so held keys survive a short time without it.
 const FOCUS_TIMEOUT: Duration = Duration::from_millis(150);
@@ -73,6 +77,7 @@ enum Message {
         result: Result<iced_image::Allocation, iced_image::Error>,
     },
     PollImages,
+    PollDownloads,
     /// Draws the next frame of an animation.
     Animate,
     App(AppEvent),
@@ -173,6 +178,14 @@ fn boot(captures: Vec<MonitorCapture>, windows: Vec<Rect>) -> (ShellState, Task<
     {
         app.update_status = UpdateStatus::Available(version);
     }
+    for pack in Pack::ALL {
+        let status = packs::status(pack);
+        app.handle_event(AppEvent::PackChanged(pack, status));
+        if is_downloading(&app, pack) {
+            let changed = move |status| AppEvent::PackChanged(pack, status);
+            open_tasks.push(in_background(move || packs::wait(pack), changed));
+        }
+    }
     let state = ShellState {
         app,
         saved_config: config,
@@ -198,7 +211,7 @@ fn subscription(state: &ShellState) -> Subscription<Message> {
             if is_paste(&key, physical_key, modifiers) {
                 Some(Message::App(AppEvent::Paste))
             } else {
-                let clear = AppEvent::SearchShortcuts(String::new());
+                let clear = AppEvent::Search(String::new());
                 is_escape(&key, physical_key).then_some(Message::App(clear))
             }
         }
@@ -252,7 +265,22 @@ fn subscription(state: &ShellState) -> Subscription<Message> {
     } else {
         Subscription::none()
     };
-    Subscription::batch([events, key_repeat, key_release, image_poll, motion])
+    let downloads = if Pack::ALL
+        .iter()
+        .any(|&pack| is_downloading(&state.app, pack))
+    {
+        iced::time::every(DOWNLOAD_POLL_INTERVAL).map(|_| Message::PollDownloads)
+    } else {
+        Subscription::none()
+    };
+    Subscription::batch([
+        events,
+        key_repeat,
+        key_release,
+        image_poll,
+        motion,
+        downloads,
+    ])
 }
 
 fn update(state: &mut ShellState, message: Message) -> Task<Message> {
@@ -298,6 +326,16 @@ fn update(state: &mut ShellState, message: Message) -> Task<Message> {
                 .map(|s| Task::done(Message::RedrawWindow(s.window_id)))
                 .collect();
             Task::batch(tasks)
+        }
+        Message::PollDownloads => {
+            for pack in Pack::ALL {
+                let status = packs::status(pack);
+                if is_downloading(&state.app, pack) && matches!(status, PackStatus::Downloading(_))
+                {
+                    state.app.handle_event(AppEvent::PackChanged(pack, status));
+                }
+            }
+            Task::none()
         }
         Message::App(ev) => handle_event(state, ev),
         Message::KeyPressed(press) => {
@@ -367,6 +405,10 @@ fn update(state: &mut ShellState, message: Message) -> Task<Message> {
     }
 }
 
+fn is_downloading(app: &AppState, pack: Pack) -> bool {
+    matches!(app.pack(pack), PackStatus::Downloading(_))
+}
+
 fn held_physical_key(state: &ShellState) -> Option<Physical> {
     state.held_key.as_ref().map(|held| held.press.physical_key)
 }
@@ -400,6 +442,17 @@ fn handle_event(state: &mut ShellState, event: AppEvent) -> Task<Message> {
             ))
         }
         AppCommand::RaiseOverlay => set_overlay_raised(state, true),
+        AppCommand::AddPack(pack) => in_background(
+            move || packs::install_in_background(pack),
+            move |status| AppEvent::PackChanged(pack, status),
+        ),
+        AppCommand::CancelPack(pack) => {
+            packs::cancel(pack);
+            Task::none()
+        }
+        AppCommand::RemovePack(pack) => {
+            handle_event(state, AppEvent::PackChanged(pack, packs::remove(pack)))
+        }
         AppCommand::CheckForUpdate => in_background(app_update::check_now, AppEvent::UpdateChecked),
         AppCommand::InstallUpdate(version) => in_background(
             move || app_update::install_in_background(version),
@@ -412,7 +465,7 @@ fn handle_event(state: &mut ShellState, event: AppEvent) -> Task<Message> {
 fn paste(tab: SettingsTab) -> Task<Message> {
     is_focused(ui::settings::SAVE_FOLDER_ID).then(move |is_save_folder| {
         let field = match tab {
-            SettingsTab::Shortcuts => TextField::ShortcutSearch,
+            SettingsTab::Shortcuts | SettingsTab::Languages => TextField::Search,
             SettingsTab::General if is_save_folder => TextField::SaveFolder,
             SettingsTab::General => TextField::ColorCode,
         };

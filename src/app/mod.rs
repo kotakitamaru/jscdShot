@@ -23,6 +23,7 @@ use crate::capture::MonitorCapture;
 use crate::color::{Hsv, Rgba};
 use crate::config::Config;
 use crate::geometry::{Point, Rect};
+use crate::ocr::pack::Pack;
 use crate::platform;
 use crate::platform::update::{self, Version};
 use crate::render::blur::{BlurPreview, Mosaic};
@@ -85,11 +86,15 @@ pub enum AppEvent {
     SaveSelection,
     ToggleSettings,
     OpenTab(SettingsTab),
-    SearchShortcuts(String),
+    Search(String),
     /// Waits for the new shortcut of this action.
     StartRebinding(Action),
     Rebind(Shortcut),
     ResetShortcut(Action),
+    AddPack(Pack),
+    CancelPack(Pack),
+    RemovePack(Pack),
+    PackChanged(Pack, PackStatus),
     CheckForUpdate,
     UpdateChecked(Result<Option<Version>, String>),
     InstallUpdate(Version),
@@ -112,6 +117,7 @@ impl AppEvent {
             AppEvent::PointerMoved { .. }
                 | AppEvent::ModifiersChanged(_)
                 | AppEvent::PickWindow(false)
+                | AppEvent::PackChanged(..)
                 | AppEvent::UpdateChecked(_)
                 | AppEvent::UpdateInstalled { .. }
                 | AppEvent::SaveFolderChosen(_)
@@ -123,7 +129,7 @@ impl AppEvent {
 pub enum TextField {
     ColorCode,
     SaveFolder,
-    ShortcutSearch,
+    Search,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -131,15 +137,17 @@ pub enum SettingsTab {
     #[default]
     General,
     Shortcuts,
+    Languages,
 }
 
 impl SettingsTab {
-    pub const ALL: [Self; 2] = [Self::General, Self::Shortcuts];
+    pub const ALL: [Self; 3] = [Self::General, Self::Shortcuts, Self::Languages];
 
     pub const fn label(self) -> &'static str {
         match self {
             Self::General => "General",
             Self::Shortcuts => "Shortcuts",
+            Self::Languages => "Languages",
         }
     }
 }
@@ -151,9 +159,23 @@ pub enum AppCommand {
     /// The overlay has to make room for the dialog, and come back with `RaiseOverlay`.
     ChooseSaveFolder,
     RaiseOverlay,
+    AddPack(Pack),
+    CancelPack(Pack),
+    RemovePack(Pack),
     CheckForUpdate,
     InstallUpdate(Version),
     Exit,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum PackStatus {
+    #[default]
+    Missing,
+    /// From 0 to 1.
+    Downloading(f32),
+    Canceling,
+    Failed,
+    Installed,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -196,7 +218,8 @@ pub struct AppState {
     hovered_window: Option<Rect>,
     pub settings_open: bool,
     pub settings_tab: SettingsTab,
-    pub shortcut_search: String,
+    pub search: String,
+    packs: [PackStatus; Pack::ALL.len()],
     pub motion: Motion,
     pub keymap: Keymap,
     pub rebinding: Option<Action>,
@@ -239,7 +262,8 @@ impl AppState {
             hovered_window: None,
             settings_open: false,
             settings_tab: SettingsTab::default(),
-            shortcut_search: String::new(),
+            search: String::new(),
+            packs: Default::default(),
             motion: Motion::new(ToolKind::Select, config.animations),
             keymap: config.keymap,
             rebinding: None,
@@ -278,14 +302,27 @@ impl AppState {
         if open {
             self.open_tab(SettingsTab::General);
         } else {
-            self.shortcut_search.clear();
+            self.search.clear();
         }
     }
 
     fn open_tab(&mut self, tab: SettingsTab) {
         self.settings_tab = tab;
-        self.shortcut_search.clear();
+        self.search.clear();
         self.motion.show_tab(tab);
+    }
+
+    pub fn pack(&self, pack: Pack) -> PackStatus {
+        self.packs[pack as usize]
+    }
+
+    fn change_pack(&mut self, pack: Pack, new: PackStatus) {
+        let status = &mut self.packs[pack as usize];
+        *status = match (*status, new) {
+            (PackStatus::Canceling, PackStatus::Downloading(_)) => return,
+            (PackStatus::Canceling, PackStatus::Failed) => PackStatus::Missing,
+            _ => new,
+        };
     }
 
     pub fn is_pointer_active(&self) -> bool {
@@ -399,8 +436,8 @@ impl AppState {
                 (TextField::SaveFolder, Ok(text)) => {
                     return self.handle_event(AppEvent::EditSaveFolder(text));
                 }
-                (TextField::ShortcutSearch, Ok(text)) => {
-                    return self.handle_event(AppEvent::SearchShortcuts(text));
+                (TextField::Search, Ok(text)) => {
+                    return self.handle_event(AppEvent::Search(text));
                 }
                 (_, Err(err)) => eprintln!("jscdShot: {err}"),
             },
@@ -469,8 +506,8 @@ impl AppState {
                 self.show_settings(!self.settings_open && self.selection.rect().is_some());
             }
             AppEvent::OpenTab(tab) => self.open_tab(tab),
-            AppEvent::SearchShortcuts(typed) => {
-                self.shortcut_search = typed.chars().filter(|c| !c.is_control()).collect();
+            AppEvent::Search(typed) => {
+                self.search = typed.chars().filter(|c| !c.is_control()).collect();
             }
             AppEvent::StartRebinding(action) => self.rebinding = Some(action),
             AppEvent::Rebind(shortcut) => {
@@ -481,6 +518,16 @@ impl AppState {
             AppEvent::ResetShortcut(action) => {
                 self.assign_key(action, action.default_shortcut());
             }
+            AppEvent::AddPack(pack) => {
+                self.change_pack(pack, PackStatus::Downloading(0.0));
+                return AppCommand::AddPack(pack);
+            }
+            AppEvent::CancelPack(pack) => {
+                self.change_pack(pack, PackStatus::Canceling);
+                return AppCommand::CancelPack(pack);
+            }
+            AppEvent::RemovePack(pack) => return AppCommand::RemovePack(pack),
+            AppEvent::PackChanged(pack, status) => self.change_pack(pack, status),
             AppEvent::CheckForUpdate => {
                 if self.update_status.can_check() {
                     self.update_status = UpdateStatus::Checking;
@@ -515,7 +562,7 @@ impl AppState {
                 }
             }
             AppEvent::Dismiss if self.rebinding.is_some() => self.rebinding = None,
-            AppEvent::Dismiss if !self.shortcut_search.is_empty() => self.shortcut_search.clear(),
+            AppEvent::Dismiss if !self.search.is_empty() => self.search.clear(),
             AppEvent::Dismiss if self.settings_open => self.show_settings(false),
             AppEvent::Dismiss | AppEvent::Cancel => return AppCommand::Exit,
         }

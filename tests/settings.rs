@@ -7,9 +7,10 @@ use iced::mouse::Button;
 use jscd_shot::annotations::ToolKind;
 use jscd_shot::app::keymap::{Action, Keymap};
 use jscd_shot::app::shortcuts::map_key_shortcut;
-use jscd_shot::app::{AppCommand, AppEvent, AppState, SettingsTab, UpdateStatus};
+use jscd_shot::app::{AppCommand, AppEvent, AppState, PackStatus, SettingsTab, UpdateStatus};
 use jscd_shot::config::Config;
 use jscd_shot::geometry::{Point, Rect};
+use jscd_shot::ocr::pack::Pack;
 use jscd_shot::platform::update::Version;
 use jscd_shot::ui::{placement, settings, toolbar};
 
@@ -81,11 +82,11 @@ fn escape_clears_the_search_before_it_closes_the_settings() {
     );
     state.handle_event(AppEvent::ToggleSettings);
     state.handle_event(AppEvent::OpenTab(SettingsTab::Shortcuts));
-    state.handle_event(AppEvent::SearchShortcuts("co".to_string()));
+    state.handle_event(AppEvent::Search("co".to_string()));
 
     state.handle_event(AppEvent::Dismiss);
     assert!(state.settings_open);
-    assert_eq!(state.shortcut_search, "");
+    assert_eq!(state.search, "");
     assert_eq!(state.settings_tab, SettingsTab::Shortcuts);
     state.handle_event(AppEvent::Dismiss);
     assert!(!state.settings_open);
@@ -99,10 +100,10 @@ fn settings_open_on_the_general_tab_without_a_search() {
     );
     state.handle_event(AppEvent::ToggleSettings);
     state.handle_event(AppEvent::OpenTab(SettingsTab::Shortcuts));
-    state.handle_event(AppEvent::SearchShortcuts("co".to_string()));
+    state.handle_event(AppEvent::Search("co".to_string()));
     state.handle_event(AppEvent::EditColor(2));
     assert_eq!(state.settings_tab, SettingsTab::General);
-    assert_eq!(state.shortcut_search, "");
+    assert_eq!(state.search, "");
 }
 
 #[test]
@@ -239,4 +240,30 @@ fn clicking_the_screenshot_only_closes_the_settings() {
     assert_eq!(click(Point::new(50.0, 50.0)), (false, 1));
     assert_eq!(state.rebinding, None);
     assert_eq!(state.selection.rect(), Some(selection));
+}
+
+#[test]
+fn a_language_downloads_until_it_is_installed() {
+    let mut state = AppState::new(vec![]);
+    let latin = Pack::Latin;
+    let add = state.handle_event(AppEvent::AddPack(latin));
+    assert_eq!(add, AppCommand::AddPack(latin));
+    state.handle_event(AppEvent::PackChanged(latin, PackStatus::Downloading(0.6)));
+    assert_eq!(state.pack(latin), PackStatus::Downloading(0.6));
+    assert_eq!(state.pack(Pack::Cyrillic), PackStatus::Missing);
+    state.handle_event(AppEvent::PackChanged(latin, PackStatus::Installed));
+    assert_eq!(state.pack(latin), PackStatus::Installed);
+}
+
+#[test]
+fn a_canceled_download_is_not_a_failed_one() {
+    let mut state = AppState::new(vec![]);
+    let latin = Pack::Latin;
+    state.handle_event(AppEvent::AddPack(latin));
+    let cancel = state.handle_event(AppEvent::CancelPack(latin));
+    assert_eq!(cancel, AppCommand::CancelPack(latin));
+    state.handle_event(AppEvent::PackChanged(latin, PackStatus::Downloading(0.7)));
+    assert_eq!(state.pack(latin), PackStatus::Canceling);
+    state.handle_event(AppEvent::PackChanged(latin, PackStatus::Failed));
+    assert_eq!(state.pack(latin), PackStatus::Missing);
 }

@@ -4,13 +4,14 @@ pub mod file_uri;
 pub mod folder_dialog;
 pub mod gpu;
 pub mod notify;
+pub mod packs;
 pub mod shell_wl;
 pub mod update;
 pub mod windows;
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, Output, Stdio};
 use std::sync::LazyLock;
 
 use zbus::blocking::Connection;
@@ -30,6 +31,15 @@ fn spawn_helper(args: impl IntoIterator<Item = impl AsRef<OsStr>>) -> Option<Chi
 fn own_path() -> Option<&'static Path> {
     static PATH: LazyLock<Option<PathBuf>> = LazyLock::new(|| std::env::current_exe().ok());
     PATH.as_deref()
+}
+
+/// What the command printed, or its error.
+fn succeeded(output: Output) -> Result<String, String> {
+    if output.status.success() {
+        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    } else {
+        Err(String::from_utf8_lossy(&output.stderr).trim().to_string())
+    }
 }
 
 fn session_bus() -> Result<Connection, String> {

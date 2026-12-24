@@ -2,24 +2,26 @@ use std::sync::LazyLock;
 
 use iced::widget::scrollable::{Direction, Scrollbar};
 use iced::widget::{
-    button, column, container, opaque, row, scrollable, space, stack, text, text_input,
+    button, column, container, opaque, row, scrollable, space, stack, text, text_input, tooltip,
 };
 use iced::{
     Alignment, Background, Border, Color, Element, Font, Length, Padding, Size, border, font,
+    gradient,
 };
 
 use crate::annotations::ToolKind;
 use crate::app::keymap::Action;
 use crate::app::motion::StyleParts;
-use crate::app::{AppEvent, AppState, SettingsTab, UpdateStatus};
+use crate::app::{AppEvent, AppState, PackStatus, SettingsTab, UpdateStatus};
 use crate::geometry::Rect;
+use crate::ocr::pack::Pack;
 use crate::save;
 use crate::ui::icons::{IconKind, sized_icon};
 use crate::ui::theme::{ACCENT, PANEL_BORDER, PANEL_TEXT, PROBLEM, mix};
 use crate::ui::toolbar::{
     ACCENT_HOVER, ACTIVE_BG, DIVIDER, FULL_STYLE_BAR_HEIGHT, ON_ACCENT, STYLE_BAR_PADDING,
     STYLE_BAR_WIDTH, TOOL_GROUPS, button_style, hover_background, panel_style, style_buttons,
-    window, with_tip,
+    tip_box, window, with_tip,
 };
 use crate::ui::{picker, placement};
 
@@ -50,6 +52,8 @@ const GROUP_SPACING: f32 = 6.0;
 /// Ends on a whole row until it is scrolled: two groups and the line between them.
 const KEYS_HEIGHT: f32 = KEY_ROW_HEIGHT * 11.0 + GROUP_SPACING * 2.0 + 1.0;
 const CONTROL_RADIUS: f32 = 7.0;
+const CARD_HEIGHT: f32 = 50.0;
+const TILE_SIZE: f32 = 34.0;
 
 pub(super) const TEXT_SIZE: f32 = 13.0;
 const SMALL_TEXT_SIZE: f32 = 12.0;
@@ -57,7 +61,13 @@ pub(super) const MUTED: Color = Color::from_rgb(0.64, 0.686, 0.741);
 const CONTROL_BG: Color = Color::from_rgb(0.204, 0.235, 0.278);
 const CONTROL_HOVER: Color = Color::from_rgb(0.26, 0.295, 0.345);
 const FIELD_BG: Color = Color::from_rgb(0.09, 0.106, 0.129);
+const CARD_BG: Color = Color::from_rgb(0.165, 0.192, 0.231);
 const UPDATE_BG: Color = Color::from_rgb(0.114, 0.251, 0.345);
+
+const SEMIBOLD: Font = Font {
+    weight: font::Weight::Semibold,
+    ..Font::DEFAULT
+};
 
 const ACTIONS: [(IconKind, Action); 9] = [
     (IconKind::Window, Action::PickWindow),
@@ -145,6 +155,7 @@ fn tabs<'a, Message: Clone + 'a>(
         let kind = match tab {
             SettingsTab::General => IconKind::Sliders,
             SettingsTab::Shortcuts => IconKind::Keyboard,
+            SettingsTab::Languages => IconKind::Globe,
         };
         let share = state.motion.tab(tab);
         let name = container(label(tab.label()).wrapping(text::Wrapping::None))
@@ -189,7 +200,7 @@ fn tabs<'a, Message: Clone + 'a>(
         .into()
 }
 
-/// While switching, the content of both tabs slides sideways like one strip.
+/// While switching, the content of the tabs slides sideways like one strip.
 fn tab_content<'a, Message: Clone + 'a>(
     state: &'a AppState,
     sides: Padding,
@@ -204,6 +215,7 @@ fn tab_content<'a, Message: Clone + 'a>(
         let content = match tab {
             SettingsTab::General => container(general(state, map_event)).padding(sides).into(),
             SettingsTab::Shortcuts => shortcuts(state, sides, map_event),
+            SettingsTab::Languages => languages(state, sides, map_event),
         };
         let part = window(container(content).width(Length::Fixed(PANE_WIDTH)))
             .width(Length::Fixed(
@@ -236,16 +248,11 @@ fn shortcuts<'a, Message: Clone + 'a>(
     sides: Padding,
     map_event: fn(AppEvent) -> Message,
 ) -> Element<'a, Message> {
-    let search = search_field("Search shortcuts", &state.shortcut_search, move |typed| {
-        map_event(AppEvent::SearchShortcuts(typed))
-    });
-
-    let query = state.shortcut_search.trim().to_ascii_lowercase();
+    let query = state.search.trim().to_ascii_lowercase();
     let tool = |&tool: &ToolKind| (IconKind::Tool(tool), Action::Tool(tool));
     let tools: Vec<_> = TOOL_GROUPS.into_iter().flatten().map(tool).collect();
     let (actions, style) = ACTIONS.split_at(5);
-    let mut list = column![].spacing(GROUP_SPACING);
-    let mut is_empty = true;
+    let mut groups = Vec::new();
     for group in [tools.as_slice(), actions, style] {
         let rows: Vec<_> = group
             .iter()
@@ -257,14 +264,146 @@ fn shortcuts<'a, Message: Clone + 'a>(
                 Some(line(name, shortcut_button(state, action, map_event)))
             })
             .collect();
-        if rows.is_empty() {
-            continue;
+        if !rows.is_empty() {
+            groups.push(column(rows).into());
         }
-        if !is_empty {
-            list = list.push(h_rule());
+    }
+    found_list("Search shortcuts", state, groups, sides, map_event)
+}
+
+fn languages<'a, Message: Clone + 'a>(
+    state: &'a AppState,
+    sides: Padding,
+    map_event: fn(AppEvent) -> Message,
+) -> Element<'a, Message> {
+    let query = state.search.trim().to_ascii_lowercase();
+    let cards: Vec<_> = Pack::ALL
+        .into_iter()
+        .filter_map(|pack| pack_card(state.pack(pack), pack, &query, map_event))
+        .collect();
+    let cards = (!cards.is_empty()).then(|| column(cards).spacing(GROUP_SPACING).into());
+    let cards = cards.into_iter().collect();
+    found_list("Search languages", state, cards, sides, map_event)
+}
+
+/// `None` if neither the name nor a language matches `query`.
+fn pack_card<'a, Message: Clone + 'a>(
+    status: PackStatus,
+    pack: Pack,
+    query: &str,
+    map_event: fn(AppEvent) -> Message,
+) -> Option<Element<'a, Message>> {
+    let is_found = |name: &&str| name.to_ascii_lowercase().contains(query);
+    let found: Vec<&str> = pack.languages().iter().copied().filter(is_found).collect();
+    let name = match found_name(pack.name(), query) {
+        Some(name) => name,
+        None if found.is_empty() => return None,
+        None => label(pack.name()).into(),
+    };
+
+    let count = pack.languages().len();
+    let megabytes = pack.size() as f32 / 1e6;
+    let (details, color) = match status {
+        PackStatus::Downloading(share) => (format!("Downloading, {:.0}%", share * 100.0), MUTED),
+        PackStatus::Canceling => ("Canceling…".to_string(), MUTED),
+        PackStatus::Failed => ("Download failed".to_string(), PROBLEM),
+        _ if !query.is_empty() && !found.is_empty() => (first_names(&found, 1), ACCENT),
+        PackStatus::Installed => (format!("{count} languages"), MUTED),
+        PackStatus::Missing => (format!("{count} languages, {megabytes:.0} MB"), MUTED),
+    };
+    let details = small_label(details)
+        .color(color)
+        .wrapping(text::Wrapping::None);
+    let about = row![
+        letter_tile(status, pack.letters()),
+        container(column![name, details].spacing(1))
+            .width(Length::Fill)
+            .clip(true),
+    ]
+    .spacing(10)
+    .align_y(Alignment::Center);
+    let names =
+        container(tip_box(first_names(pack.languages(), 10))).max_width(CONTENT_WIDTH - 44.0);
+    let about = tooltip(about, names, tooltip::Position::Bottom).gap(10.0);
+
+    let add = AppEvent::AddPack(pack);
+    let action = match status {
+        PackStatus::Missing => Some((IconKind::Save, PANEL_TEXT, "Add", add)),
+        PackStatus::Failed => Some((IconKind::Refresh, PANEL_TEXT, "Try again", add)),
+        PackStatus::Downloading(_) => {
+            let cancel = AppEvent::CancelPack(pack);
+            Some((IconKind::Close, PANEL_TEXT, "Cancel", cancel))
         }
-        is_empty = false;
-        list = list.push(column(rows));
+        PackStatus::Installed => {
+            let remove = AppEvent::RemovePack(pack);
+            Some((IconKind::Trash, MUTED, "Remove", remove))
+        }
+        PackStatus::Canceling => None,
+    };
+    let action = action.map(|(icon, color, tip, event)| {
+        let button = button(sized_icon(icon, color, 16.0))
+            .padding(6)
+            .style(|_theme, status| button_style(hover_background(status)))
+            .on_press(map_event(event));
+        with_tip(button, tip)
+    });
+    let card = container(row![about].push(action).align_y(Alignment::Center))
+        .center_y(Length::Fixed(CARD_HEIGHT))
+        .padding(Padding::ZERO.left(8).right(6))
+        .style(|_theme| container::Style {
+            background: Some(Background::Color(CARD_BG)),
+            border: border::rounded(11),
+            ..Default::default()
+        });
+    Some(card.into())
+}
+
+/// Fills up while the pack downloads, and stays full once it is installed.
+fn letter_tile<'a, Message: 'a>(status: PackStatus, letters: &'static str) -> Element<'a, Message> {
+    let (background, color): (Background, Color) = match status {
+        PackStatus::Installed => (ACTIVE_BG.into(), PANEL_TEXT),
+        PackStatus::Downloading(share) => {
+            let share = share.clamp(0.0, 0.99);
+            let fill = gradient::Linear::new(0.0)
+                .add_stop(share, ACTIVE_BG)
+                .add_stop(share + 0.01, CONTROL_BG);
+            (fill.into(), PANEL_TEXT)
+        }
+        _ => (CONTROL_BG.into(), MUTED),
+    };
+    container(text(letters).size(14).font(SEMIBOLD).color(color))
+        .center(Length::Fixed(TILE_SIZE))
+        .style(move |_theme| container::Style {
+            background: Some(background),
+            border: border::rounded(8),
+            ..Default::default()
+        })
+        .into()
+}
+
+fn first_names(names: &[&str], shown: usize) -> String {
+    let first = names[..shown.min(names.len())].join(", ");
+    match names.len().saturating_sub(shown) {
+        0 => first,
+        hidden => format!("{first} and {hidden} more"),
+    }
+}
+
+/// A search field and what it found, with a line between the groups.
+fn found_list<'a, Message: Clone + 'a>(
+    placeholder: &str,
+    state: &'a AppState,
+    groups: Vec<Element<'a, Message>>,
+    sides: Padding,
+    map_event: fn(AppEvent) -> Message,
+) -> Element<'a, Message> {
+    let search = search_field(placeholder, &state.search, move |typed| {
+        map_event(AppEvent::Search(typed))
+    });
+    let is_empty = groups.is_empty();
+    let mut list = column![].spacing(GROUP_SPACING);
+    for (idx, group) in groups.into_iter().enumerate() {
+        list = list.push((idx > 0).then(h_rule)).push(group);
     }
     let list = if is_empty {
         container(label("Nothing found").color(MUTED))
@@ -462,11 +601,7 @@ fn update_offer<'a, Message: Clone + 'a>(
             let install = map_event(AppEvent::InstallUpdate(version));
             control(label(name).into(), Some(install), true)
         });
-    let bold = Font {
-        weight: font::Weight::Semibold,
-        ..Font::DEFAULT
-    };
-    row![small_label(message).font(bold).width(Length::Fill)]
+    row![small_label(message).font(SEMIBOLD).width(Length::Fill)]
         .push(skip)
         .push(install)
         .spacing(4)
