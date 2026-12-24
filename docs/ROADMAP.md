@@ -43,6 +43,11 @@
 - [x] Settings in one narrow column, with tabs and a search for shortcuts
 - [x] Smooth animations on integrated GPUs, and an option to turn them off
 
+## v0.7.0
+
+- [x] Copying text from the screenshot, with a panel to check and change it
+- [x] Languages to download in the settings
+
 ## To verify
 
 - [ ] Plasma 6 versions older than 6.8
@@ -53,6 +58,6 @@
 
 - Choosing the file name
 - Highlighter
-- Copying text from the screenshot (OCR)
+- More languages for copying text
 - Command line flags such as `--output` and `--delay`
 - GNOME, X11 and Windows support
