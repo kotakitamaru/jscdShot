@@ -8,8 +8,8 @@ use iced::{Color, Event, Rectangle, Renderer, Theme, mouse};
 use crate::annotations::paint::{Paint, Shape, shapes_of};
 use crate::annotations::shapes::PathSegment;
 use crate::annotations::{Annotation, AnnotationStore, ToolKind, text};
-use crate::app::AppEvent;
 use crate::app::selection::{Selection, SelectionHit};
+use crate::app::{AppEvent, Notice};
 use crate::capture::MonitorCapture;
 use crate::geometry::{Point, Rect, ResizeHandle};
 use crate::render::shadow::Shadow;
@@ -133,8 +133,8 @@ pub struct OverlayCanvas<'a, Message> {
     pub pointer_active: bool,
     pub modifiers: Modifiers,
     pub size_label: Option<Rect>,
-    pub copy_failed: bool,
-    pub settings_open: bool,
+    pub notice: Option<Notice>,
+    pub panel_open: bool,
     pub map_event: fn(AppEvent) -> Message,
 }
 
@@ -284,7 +284,7 @@ impl<Message> canvas::Program<Message> for OverlayCanvas<'_, Message> {
         _bounds: Rectangle,
         cursor: mouse::Cursor,
     ) -> mouse::Interaction {
-        if self.settings_open {
+        if self.panel_open {
             return mouse::Interaction::Idle;
         }
         if self.selection.is_moving() {
@@ -369,9 +369,9 @@ impl<Message> OverlayCanvas<'_, Message> {
             Stroke::default().with_color(PANEL_BORDER).with_width(1.0),
         );
         frame.fill_text(canvas::Text {
-            content: label_text(selection, self.copy_failed),
+            content: label_text(selection, self.notice),
             position: iced::Point::new(area.center_x(), area.center_y()),
-            color: if self.copy_failed {
+            color: if self.notice.is_some_and(Notice::is_problem) {
                 PROBLEM
             } else {
                 PANEL_TEXT
@@ -384,15 +384,18 @@ impl<Message> OverlayCanvas<'_, Message> {
     }
 }
 
-fn label_text(selection: Rect, copy_failed: bool) -> String {
-    if copy_failed {
-        return "Could not copy".to_string();
+fn label_text(selection: Rect, notice: Option<Notice>) -> String {
+    match notice {
+        Some(notice) => notice.text().to_string(),
+        None => format!("{:.0} × {:.0}", selection.width, selection.height),
     }
-    format!("{:.0} × {:.0}", selection.width, selection.height)
 }
 
-pub fn size_label_width(selection: Rect, copy_failed: bool) -> f32 {
-    (label_text(selection, copy_failed).len() as f32 * 7.2 + 16.0).max(74.0)
+pub fn size_label_width(selection: Rect, notice: Option<Notice>) -> f32 {
+    let letters = label_text(selection, notice).chars().count();
+    // Digits are wider than most letters.
+    let letter_width = if notice.is_some() { 6.0 } else { 7.2 };
+    (letters as f32 * letter_width + 16.0).max(74.0)
 }
 
 fn to_iced_rect(r: Rect) -> Rectangle {

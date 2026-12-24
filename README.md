@@ -37,7 +37,8 @@ The bar next to the selection sets the color, size, hand-drawn style, shadow and
 | :--- | :--- |
 | `Ctrl+C` | Copy and exit |
 | `Ctrl+S` | Save and exit |
-| `Esc` | Close the settings, or cancel |
+| `Ctrl+T` | [Read the text](#copying-text) in the selection |
+| `Esc` | Close the text or the settings, or cancel |
 | `Ctrl+Z` | Undo |
 | `Ctrl+Y` or `Ctrl+Shift+Z` | Redo |
 | `S` | Switch between hand-drawn and clean style |
@@ -52,6 +53,19 @@ The bar next to the selection sets the color, size, hand-drawn style, shadow and
 
 These are the default keys, and you can change them in the settings. Shortcuts follow key positions, so they also work on non-Latin layouts such as Ukrainian.
 
+### Copying text
+
+`Ctrl+T` reads the text in the selection and shows it line by line, where you can check and change it once it is all read. **Copy text** or `Ctrl+C` copies it and exits. With a part selected, `Ctrl+C` copies only that part. **Back** or `Esc` returns to the tools.
+
+Add a language first, in the **Languages** tab of the settings:
+
+- **Cyrillic**: Ukrainian, Bulgarian, Serbian, Kazakh and more
+- **Latin**: English, German, Polish, French, Spanish and more
+
+With both, they can be mixed, even in one line. Each is an 8 MB download from [Hugging Face](https://huggingface.co/PaddlePaddle), kept in `~/.local/share/jscdShot/languages`. Text is read on your computer, and the screenshot is not sent anywhere.
+
+It reads the screenshot itself, without your drawings and blurs. Expect a wrong letter now and then, and check code, whose indentation is lost.
+
 ### Settings
 
 Click the gear next to the selection, or press `Ctrl` + `,`. Click the screenshot to close them.
@@ -63,7 +77,9 @@ The **General** tab:
 
 The **Shortcuts** tab lists every key, with a search. Click a key and press a new one. If another action uses it, the two swap. The arrow next to a changed key brings back the default. `Esc`, the arrow keys, scrolling and the mouse shortcuts cannot be changed.
 
-The version is at the bottom of both, with a button to check for updates.
+The **Languages** tab adds and removes languages for [copying text](#copying-text).
+
+The version is at the bottom of every tab, with a button to check for updates.
 
 Everything is stored in `~/.config/jscdShot/config.toml`. Two options are only there:
 
@@ -134,4 +150,4 @@ A working Vulkan or OpenGL driver is required. `grim`, `slurp` and `wl-copy` are
 
 See [Architecture](docs/ARCHITECTURE.md) and [Roadmap](docs/ROADMAP.md).
 
-Licensed under the [MIT License](LICENSE). The bundled Pangolin and Fira Sans fonts use the [SIL Open Font License](assets/fonts/).
+Licensed under the [MIT License](LICENSE). The bundled Pangolin and Fira Sans fonts use the [SIL Open Font License](assets/fonts/). Text is read with models from [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR), under the [Apache License 2.0](assets/ocr/PaddleOCR-LICENSE.txt).

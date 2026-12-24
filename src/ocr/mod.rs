@@ -3,10 +3,11 @@ mod finder;
 pub mod layout;
 pub mod pack;
 mod recognizer;
+pub mod reveal;
 
-use std::path::Path;
-use std::sync::Arc;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::ScopedJoinHandle;
 
 use image::RgbImage;
@@ -15,7 +16,12 @@ use rten::ThreadPool;
 
 use crate::ocr::alphabet::Alphabet;
 use crate::ocr::finder::Finder;
+use crate::ocr::layout::Layout;
+use crate::ocr::pack::Pack;
 use crate::ocr::recognizer::{Recognizer, Word};
+
+/// Width of the part that tells the alphabet of a line, in line heights.
+const ALPHABET_SAMPLE: u32 = 8;
 
 /// Reads text with the installed language packs.
 pub struct Reader {
@@ -33,9 +39,31 @@ pub struct Area {
     pub height: u32,
 }
 
+/// How much of a text is read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Progress {
+    /// Only up to the first line that is not read yet.
+    pub text: String,
+    /// Also the ones after that line.
+    pub lines_read: usize,
+    pub lines: usize,
+    /// All lines, with the empty ones between paragraphs.
+    pub height: usize,
+}
+
 impl Area {
     fn bottom(&self) -> u32 {
         self.y + self.height
+    }
+
+    /// Enough of a line to tell its alphabet.
+    fn middle(&self) -> Self {
+        let width = self.width.min(self.height * ALPHABET_SAMPLE);
+        Self {
+            x: self.x + (self.width - width) / 2,
+            width,
+            ..*self
+        }
     }
 
     fn crop(&self, image: &RgbImage) -> RgbImage {
@@ -44,50 +72,61 @@ impl Area {
 }
 
 impl Reader {
-    /// `None` for packs that are not installed.
-    pub fn load(
-        finder: &Path,
-        cyrillic: Option<&Path>,
-        latin: Option<&Path>,
-    ) -> Result<Self, String> {
+    /// `path` tells where a pack is, if it is installed.
+    pub fn load(path: impl Fn(Pack) -> Option<PathBuf>) -> Result<Self, String> {
+        let load = |pack| path(pack).map(|path| Recognizer::load(&path, pack.alphabet()));
         Ok(Self {
-            finder: Finder::load(finder)?,
-            cyrillic: cyrillic.map(Recognizer::load).transpose()?,
-            latin: latin.map(Recognizer::load).transpose()?,
+            finder: Finder::load()?,
+            cyrillic: load(Pack::Cyrillic).transpose()?,
+            latin: load(Pack::Latin).transpose()?,
         })
     }
 
-    pub fn read(&self, image: &RgbImage) -> Result<String, String> {
+    /// Calls `on_progress` after every line, and stops early if it returns `false`.
+    pub fn read(
+        &self,
+        image: &RgbImage,
+        on_progress: impl Fn(Progress) -> bool + Sync,
+    ) -> Result<String, String> {
         let areas = self.finder.find(image)?;
-        let Some(widest) = areas.iter().max_by_key(|area| area.width) else {
+        let widest = (0..areas.len()).max_by_key(|&idx| areas[idx].width);
+        let Some(widest) = widest else {
             return Ok(String::new());
         };
+        let layout = Layout::new(&areas);
+        let texts = Mutex::new(vec![None; areas.len()]);
+        on_progress(layout.progress(&lock(&texts)));
+
+        let workers = std::thread::available_parallelism().map_or(1, usize::from);
         let is_latin = match (&self.cyrillic, &self.latin) {
-            (Some(_), Some(latin)) => latin
-                .read(&widest.crop(image), &one_thread())?
-                .is_complete(),
+            (Some(_), Some(latin)) => {
+                let part = areas[widest].middle().crop(image);
+                latin.read(&part, &threads(workers))?.is_likely()
+            }
             (_, latin) => latin.is_some(),
         };
 
+        let order = layout.order();
         let next = AtomicUsize::new(0);
         // Several lines at once are much faster than several threads for one line.
         let read_lines = || {
-            let threads = one_thread();
-            let next = || areas.get(next.fetch_add(1, Ordering::Relaxed));
-            let read = |area: &Area| {
-                let text = self.read_line(&area.crop(image), is_latin, &threads)?;
-                Ok((*area, text))
-            };
-            std::iter::from_fn(next).map(read).collect::<Vec<_>>()
+            let threads = threads(1);
+            while let Some(&idx) = order.get(next.fetch_add(1, Ordering::Relaxed)) {
+                let text = self.read_line(&areas[idx].crop(image), is_latin, &threads)?;
+                let mut texts = lock(&texts);
+                texts[idx] = Some(text);
+                if !on_progress(layout.progress(&texts)) {
+                    break;
+                }
+            }
+            Ok(())
         };
-        let workers = std::thread::available_parallelism().map_or(1, usize::from);
-        let pieces: Result<Vec<(Area, String)>, String> = std::thread::scope(|scope| {
+        let result: Result<(), String> = std::thread::scope(|scope| {
             let workers: Vec<_> = (0..workers).map(|_| scope.spawn(read_lines)).collect();
             let join = |worker: ScopedJoinHandle<_>| worker.join().expect("reading does not panic");
-            workers.into_iter().flat_map(join).collect()
+            workers.into_iter().try_for_each(join)
         });
-        let pieces = pieces?.into_iter().filter(|(_, text)| !text.is_empty());
-        Ok(layout::arrange(pieces.collect()))
+        result.map(|()| layout.progress(&lock(&texts)).text)
     }
 
     fn read_line(
@@ -97,20 +136,20 @@ impl Reader {
         threads: &Arc<ThreadPool>,
     ) -> Result<String, String> {
         let latin = |line: &RgbImage| self.latin.as_ref().map(|pack| pack.read(line, threads));
-        if is_latin
-            && let Some(read) = latin(line).transpose()?
-            && (self.cyrillic.is_none() || read.is_complete())
+        let first = is_latin.then(|| latin(line)).flatten().transpose()?;
+        let Some(cyrillic) = &self.cyrillic else {
+            return Ok(first.map_or_else(String::new, |read| read.text()));
+        };
+        if let Some(read) = &first
+            && read.is_complete()
         {
             return Ok(read.text());
         }
-        let Some(cyrillic) = &self.cyrillic else {
-            return Ok(String::new());
-        };
 
         let words = cyrillic.read(line, threads)?.words;
         let alphabets = alphabet::of_words(&words);
         if !alphabets.contains(&Alphabet::Cyrillic)
-            && let Some(read) = latin(line)
+            && let Some(read) = first.map(Ok).or_else(|| latin(line))
         {
             return Ok(read?.text());
         }
@@ -134,8 +173,12 @@ impl Reader {
     }
 }
 
-fn one_thread() -> Arc<ThreadPool> {
-    Arc::new(ThreadPool::with_num_threads(1))
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn threads(count: usize) -> Arc<ThreadPool> {
+    Arc::new(ThreadPool::with_num_threads(count))
 }
 
 fn cut(line: &RgbImage, words: &[Word]) -> RgbImage {
@@ -151,10 +194,6 @@ fn cut(line: &RgbImage, words: &[Word]) -> RgbImage {
         height: line.height(),
     };
     area.crop(line)
-}
-
-fn load_model(path: &Path) -> Result<rten::Model, String> {
-    rten::Model::load_file(path).map_err(|e| format!("Failed to load {}: {e}", path.display()))
 }
 
 /// Blue, green and red planes, which is what the models expect.

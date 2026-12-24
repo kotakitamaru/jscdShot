@@ -64,15 +64,16 @@ const FIELD_BG: Color = Color::from_rgb(0.09, 0.106, 0.129);
 const CARD_BG: Color = Color::from_rgb(0.165, 0.192, 0.231);
 const UPDATE_BG: Color = Color::from_rgb(0.114, 0.251, 0.345);
 
-const SEMIBOLD: Font = Font {
+pub(super) const SEMIBOLD: Font = Font {
     weight: font::Weight::Semibold,
     ..Font::DEFAULT
 };
 
-const ACTIONS: [(IconKind, Action); 9] = [
+const ACTIONS: [(IconKind, Action); 10] = [
     (IconKind::Window, Action::PickWindow),
     (IconKind::Copy, Action::Copy),
     (IconKind::Save, Action::Save),
+    (IconKind::CopyText, Action::CopyText),
     (IconKind::Undo, Action::Undo),
     (IconKind::Redo, Action::Redo),
     (IconKind::Sketch, Action::HandDrawn),
@@ -251,7 +252,7 @@ fn shortcuts<'a, Message: Clone + 'a>(
     let query = state.search.trim().to_ascii_lowercase();
     let tool = |&tool: &ToolKind| (IconKind::Tool(tool), Action::Tool(tool));
     let tools: Vec<_> = TOOL_GROUPS.into_iter().flatten().map(tool).collect();
-    let (actions, style) = ACTIONS.split_at(5);
+    let (actions, style) = ACTIONS.split_at(6);
     let mut groups = Vec::new();
     for group in [tools.as_slice(), actions, style] {
         let rows: Vec<_> = group
@@ -640,11 +641,11 @@ fn line<'a, Message: 'a>(
         .into()
 }
 
-fn label<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'a> {
+pub(super) fn label<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'a> {
     text(content).size(TEXT_SIZE)
 }
 
-fn small_label<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'a> {
+pub(super) fn small_label<'a>(content: impl text::IntoFragment<'a>) -> text::Text<'a> {
     text(content).size(SMALL_TEXT_SIZE)
 }
 
@@ -660,7 +661,7 @@ pub(super) fn field<'a, Message: Clone + 'a>(
         .style(|_theme, status| field_style(status))
 }
 
-fn field_style(status: text_input::Status) -> text_input::Style {
+pub(super) fn field_style(status: text_input::Status) -> text_input::Style {
     text_input::Style {
         background: Background::Color(FIELD_BG),
         border: Border {
@@ -678,7 +679,7 @@ fn field_style(status: text_input::Status) -> text_input::Style {
     }
 }
 
-fn quiet_button<'a, Message: Clone + 'a>(
+pub(super) fn quiet_button<'a, Message: Clone + 'a>(
     name: text::Text<'a>,
     on_press: Message,
 ) -> button::Button<'a, Message> {
@@ -703,9 +704,9 @@ pub(super) fn control<'a, Message: Clone + 'a>(
 fn control_style(status: button::Status, primary: bool) -> button::Style {
     let hovered = matches!(status, button::Status::Hovered | button::Status::Pressed);
     let (background, text_color) = match (primary, status) {
+        (_, button::Status::Disabled) => (CONTROL_BG, MUTED),
         (true, _) if hovered => (ACCENT_HOVER, ON_ACCENT),
         (true, _) => (ACCENT, ON_ACCENT),
-        (false, button::Status::Disabled) => (CONTROL_BG, MUTED),
         (false, _) if hovered => (CONTROL_HOVER, PANEL_TEXT),
         (false, _) => (CONTROL_BG, PANEL_TEXT),
     };

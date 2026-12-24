@@ -1,11 +1,10 @@
-use std::path::Path;
-
 use image::RgbImage;
 use image::imageops::{self, FilterType};
+use rten::Model;
 use rten_tensor::NdTensor;
 use rten_tensor::prelude::*;
 
-use crate::ocr::{Area, load_model, to_tensor};
+use crate::ocr::{Area, to_tensor};
 
 const MEAN: [f32; 3] = [0.485, 0.456, 0.406];
 const DEVIATION: [f32; 3] = [0.229, 0.224, 0.225];
@@ -20,11 +19,13 @@ const MIN_PIXELS: usize = 10;
 const GROWTH: f32 = 1.5;
 
 /// Finds the lines of text in an image.
-pub struct Finder(rten::Model);
+pub struct Finder(Model);
 
 impl Finder {
-    pub fn load(path: &Path) -> Result<Self, String> {
-        load_model(path).map(Self)
+    pub fn load() -> Result<Self, String> {
+        Model::load_static_slice(include_bytes!("../../assets/ocr/finder.onnx"))
+            .map(Self)
+            .map_err(|e| format!("Failed to load the text finder: {e}"))
     }
 
     pub fn find(&self, image: &RgbImage) -> Result<Vec<Area>, String> {

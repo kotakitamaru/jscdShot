@@ -1,11 +1,16 @@
 use std::fs::{self, File};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use std::sync::mpsc::channel;
 use std::thread;
 use std::time::Duration;
 
+use image::{DynamicImage, RgbaImage};
+
 use crate::app::PackStatus;
 use crate::ocr::pack::Pack;
+use crate::ocr::reveal::line_by_line;
+use crate::ocr::{Progress, Reader};
 use crate::platform::{spawn_helper, succeeded};
 
 pub const INSTALL_PACK_FLAG: &str = "--install-language";
@@ -114,6 +119,30 @@ impl PackStore {
             Err("The download is damaged".to_string())
         }
     }
+}
+
+/// Reads the text in a screenshot with every installed language.
+pub fn read_text(
+    image: RgbaImage,
+    is_animated: bool,
+    on_progress: impl Fn(Progress) -> bool + Sync,
+) -> Result<String, String> {
+    let store = PackStore::open_default()?;
+    let path = |pack| Some(store.path(pack)).filter(|path| path.exists());
+    let reader = Reader::load(path)?;
+    let image = DynamicImage::from(image).to_rgb8();
+    if !is_animated {
+        return reader.read(&image, on_progress);
+    }
+    std::thread::scope(|scope| {
+        let (sender, updates) = channel();
+        let reading =
+            scope.spawn(move || reader.read(&image, |progress| sender.send(progress).is_ok()));
+        line_by_line(&updates, on_progress);
+        // Stops the reading if the panel was closed.
+        drop(updates);
+        reading.join().expect("reading does not panic")
+    })
 }
 
 pub fn install(pack: Pack) -> Result<(), String> {

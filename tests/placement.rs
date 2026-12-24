@@ -161,3 +161,22 @@ fn size_label_does_not_cover_a_tiny_selection() {
     let (_, label) = placement::size_label(&state, 90.0, SIZE_LABEL_HEIGHT, &[tools]).unwrap();
     assert!(label.intersect(&selection).is_none());
 }
+
+#[test]
+fn text_panel_grows_only_into_free_space() {
+    let screen = Rect::new(0.0, 0.0, 1280.0, 800.0);
+    for (y, height, expected) in [
+        (100.0, 200.0, 320.0),
+        (300.0, 300.0, 178.0),
+        (500.0, 280.0, 320.0),
+        (10.0, 780.0, 160.0),
+    ] {
+        let selection = Rect::new(300.0, y, 400.0, height);
+        let mut state = AppState::new(vec![monitor(screen, 1.0, [0; 4])]);
+        state.selection.select(selection);
+        let (_, panel) = placement::text_panel(&state, 590.0, 160.0, 320.0).unwrap();
+        assert_eq!(panel.height, expected, "selection at {y}");
+        assert!(panel.y >= 10.0 && panel.bottom() <= 790.0);
+        assert!(expected == 160.0 || panel.intersect(&selection).is_none());
+    }
+}

@@ -86,6 +86,25 @@ pub fn map_new_shortcut(
     Shortcut::from_press(key, physical_key, modifiers).map(AppEvent::Rebind)
 }
 
+/// The keys that text editors do not handle themselves, or handle differently.
+pub fn map_text_panel_key(
+    key: &Key,
+    physical_key: Physical,
+    modifiers: Modifiers,
+) -> Option<AppEvent> {
+    if is_escape(key, physical_key) {
+        return Some(AppEvent::Dismiss);
+    }
+    let shortcut = Shortcut::from_press(key, physical_key, modifiers)?;
+    if shortcut == Shortcut::ctrl('C') {
+        Some(AppEvent::CopyReadText { selected: true })
+    } else if shortcut == Shortcut::ctrl('X') {
+        Some(AppEvent::CutReadText)
+    } else {
+        None
+    }
+}
+
 pub fn map_key_release(keymap: &Keymap, key: &Key, physical_key: Physical) -> Option<AppEvent> {
     let released = Shortcut::from_press(key, physical_key, Modifiers::empty())?;
     let is_pick_key = released.key == keymap.shortcut(Action::PickWindow).key;

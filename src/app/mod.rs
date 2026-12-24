@@ -5,10 +5,12 @@ pub mod selection;
 pub mod shortcuts;
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use iced::keyboard::Modifiers;
 use iced::mouse;
+use iced::widget::text_editor;
 
 use crate::annotations::{
     Annotation, AnnotationStore, MAX_STROKE_WIDTH, MIN_STROKE_WIDTH, STROKE_PRESETS, Style,
@@ -23,6 +25,7 @@ use crate::capture::MonitorCapture;
 use crate::color::{Hsv, Rgba};
 use crate::config::Config;
 use crate::geometry::{Point, Rect};
+use crate::ocr::Progress;
 use crate::ocr::pack::Pack;
 use crate::platform;
 use crate::platform::update::{self, Version};
@@ -84,6 +87,24 @@ pub enum AppEvent {
     ModifiersChanged(Modifiers),
     CopySelection,
     SaveSelection,
+    CopyText,
+    /// A part of the text inside `area` of the desktop.
+    TextProgress {
+        area: Rect,
+        progress: Progress,
+    },
+    /// The whole text inside `area`.
+    TextRead {
+        area: Rect,
+        text: Result<String, String>,
+    },
+    EditReadText(text_editor::Action),
+    CopyReadText {
+        /// Only the selected part, if there is one.
+        selected: bool,
+    },
+    CutReadText,
+    CloseText,
     ToggleSettings,
     OpenTab(SettingsTab),
     Search(String),
@@ -103,8 +124,8 @@ pub enum AppEvent {
         succeeded: bool,
     },
     SkipUpdate(Version),
-    /// Stops waiting for a shortcut, clears the search, closes the settings or closes the app,
-    /// whichever is first.
+    /// Stops waiting for a shortcut, clears the search, closes the text, closes the settings or
+    /// closes the app, whichever is first.
     Dismiss,
     Cancel,
 }
@@ -118,6 +139,8 @@ impl AppEvent {
                 | AppEvent::ModifiersChanged(_)
                 | AppEvent::PickWindow(false)
                 | AppEvent::PackChanged(..)
+                | AppEvent::TextProgress { .. }
+                | AppEvent::TextRead { .. }
                 | AppEvent::UpdateChecked(_)
                 | AppEvent::UpdateInstalled { .. }
                 | AppEvent::SaveFolderChosen(_)
@@ -130,6 +153,7 @@ pub enum TextField {
     ColorCode,
     SaveFolder,
     Search,
+    ReadText,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -152,19 +176,75 @@ impl SettingsTab {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum AppCommand {
     None,
     Paste,
     /// The overlay has to make room for the dialog, and come back with `RaiseOverlay`.
     ChooseSaveFolder,
     RaiseOverlay,
+    /// The text inside this area of the desktop.
+    ReadText(Rect),
+    /// Gives the keyboard to the text that was read.
+    FocusReadText,
     AddPack(Pack),
     CancelPack(Pack),
     RemovePack(Pack),
     CheckForUpdate,
     InstallUpdate(Version),
     Exit,
+}
+
+/// Shown in place of the size of the selection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Notice {
+    CopyFailed,
+    NoLanguages,
+}
+
+impl Notice {
+    pub const fn text(self) -> &'static str {
+        match self {
+            Self::CopyFailed => "Could not copy",
+            Self::NoLanguages => "Add a language in the settings to read text",
+        }
+    }
+
+    pub const fn is_problem(self) -> bool {
+        matches!(self, Self::CopyFailed)
+    }
+}
+
+/// The text in the selection, which can be changed before it is copied.
+pub struct TextPanel {
+    pub status: TextStatus,
+    pub content: text_editor::Content,
+    /// `None` until the lines are found.
+    pub progress: Option<Progress>,
+    is_edited: bool,
+}
+
+impl TextPanel {
+    /// Adds only what is new, at the cursor, because the text field scrolls to it.
+    fn show(&mut self, text: &str) {
+        let shown = self.content.text();
+        let new = text.strip_prefix(&shown).unwrap_or_else(|| {
+            self.content = text_editor::Content::new();
+            text
+        });
+        if !new.is_empty() {
+            let paste = text_editor::Edit::Paste(Arc::new(new.to_string()));
+            self.content.perform(text_editor::Action::Edit(paste));
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TextStatus {
+    Reading,
+    Ready,
+    Nothing,
+    Failed,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -225,7 +305,8 @@ pub struct AppState {
     pub rebinding: Option<Action>,
     /// The action whose key changed because another one took it.
     pub swapped: Option<Action>,
-    pub copy_failed: bool,
+    pub notice: Option<Notice>,
+    pub text_panel: Option<TextPanel>,
     pub save_folder: String,
     /// Shown at the save folder.
     pub save_folder_problem: Option<&'static str>,
@@ -268,7 +349,8 @@ impl AppState {
             keymap: config.keymap,
             rebinding: None,
             swapped: None,
-            copy_failed: false,
+            notice: None,
+            text_panel: None,
             save_folder: config.save_folder,
             save_folder_problem: None,
             is_choosing_folder: false,
@@ -316,6 +398,34 @@ impl AppState {
         self.packs[pack as usize]
     }
 
+    pub fn has_language(&self) -> bool {
+        self.packs.contains(&PackStatus::Installed)
+    }
+
+    fn show_text_panel(&mut self) {
+        self.show_settings(false);
+        self.text_panel = Some(TextPanel {
+            status: TextStatus::Reading,
+            content: text_editor::Content::new(),
+            progress: None,
+            is_edited: false,
+        });
+        self.motion.show_bars();
+    }
+
+    /// The panel that still waits for the text of `area`.
+    fn reading_panel(&mut self, area: Rect) -> Option<&mut TextPanel> {
+        let is_current = self.selection.rect() == Some(area);
+        self.text_panel
+            .as_mut()
+            .filter(|panel| is_current && panel.status == TextStatus::Reading)
+    }
+
+    fn close_text_panel(&mut self) {
+        self.text_panel = None;
+        self.motion.show_bars();
+    }
+
     fn change_pack(&mut self, pack: Pack, new: PackStatus) {
         let status = &mut self.packs[pack as usize];
         *status = match (*status, new) {
@@ -354,11 +464,12 @@ impl AppState {
                 | AppEvent::Redo
                 | AppEvent::CopySelection
                 | AppEvent::SaveSelection
+                | AppEvent::CopyText
         ) {
             self.finish_text();
         }
         if !event.is_passive() {
-            self.copy_failed = false;
+            self.notice = None;
             if !matches!(event, AppEvent::Rebind(_) | AppEvent::Dismiss) {
                 self.rebinding = None;
             }
@@ -439,6 +550,11 @@ impl AppState {
                 (TextField::Search, Ok(text)) => {
                     return self.handle_event(AppEvent::Search(text));
                 }
+                (TextField::ReadText, Ok(text)) => {
+                    let paste = text_editor::Edit::Paste(Arc::new(text));
+                    let paste = text_editor::Action::Edit(paste);
+                    return self.handle_event(AppEvent::EditReadText(paste));
+                }
                 (_, Err(err)) => eprintln!("jscdShot: {err}"),
             },
             AppEvent::ResetColor => {
@@ -486,9 +602,73 @@ impl AppState {
             AppEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers,
             AppEvent::CopySelection => {
                 let command = self.export_with(|png| platform::clipboard_wl::copy_png(&png));
-                self.copy_failed = command == AppCommand::None && self.selection.rect().is_some();
+                if command == AppCommand::None && self.selection.rect().is_some() {
+                    self.notice = Some(Notice::CopyFailed);
+                }
                 return command;
             }
+            AppEvent::CopyText => {
+                let Some(area) = self.selection.rect() else {
+                    return AppCommand::None;
+                };
+                if !self.has_language() {
+                    self.notice = Some(Notice::NoLanguages);
+                } else if self.text_panel.is_none() {
+                    self.show_text_panel();
+                    return AppCommand::ReadText(area);
+                }
+            }
+            AppEvent::TextProgress { area, progress } => {
+                if let Some(panel) = self.reading_panel(area) {
+                    panel.show(&progress.text);
+                    panel.progress = Some(progress);
+                }
+            }
+            AppEvent::TextRead { area, text } => {
+                if let Some(panel) = self.reading_panel(area) {
+                    panel.status = match text {
+                        Ok(text) if text.is_empty() => TextStatus::Nothing,
+                        Ok(text) => {
+                            panel.show(&text);
+                            TextStatus::Ready
+                        }
+                        Err(err) => {
+                            eprintln!("jscdShot: {err}");
+                            TextStatus::Failed
+                        }
+                    };
+                    return AppCommand::FocusReadText;
+                }
+            }
+            AppEvent::EditReadText(action) => {
+                if let Some(panel) = &mut self.text_panel
+                    && panel.status == TextStatus::Ready
+                {
+                    panel.is_edited |= action.is_edit();
+                    panel.content.perform(action);
+                }
+            }
+            AppEvent::CopyReadText { selected } => {
+                if let Some(panel) = &self.text_panel
+                    && panel.status == TextStatus::Ready
+                    && !panel.content.is_empty()
+                {
+                    let part = panel.content.selection().filter(|_| selected);
+                    if self.copy_text(&part.unwrap_or_else(|| panel.content.text())) {
+                        return AppCommand::Exit;
+                    }
+                }
+            }
+            AppEvent::CutReadText => {
+                if let Some(part) = self.text_panel.as_ref().and_then(|p| p.content.selection())
+                    && self.copy_text(&part)
+                {
+                    let delete = text_editor::Edit::Delete;
+                    return self
+                        .handle_event(AppEvent::EditReadText(text_editor::Action::Edit(delete)));
+                }
+            }
+            AppEvent::CloseText => self.close_text_panel(),
             AppEvent::SaveSelection => {
                 let command = self.export_with(|png| {
                     let path = save::save_png(&save::folder(&self.save_folder)?, &png)?;
@@ -563,6 +743,7 @@ impl AppState {
             }
             AppEvent::Dismiss if self.rebinding.is_some() => self.rebinding = None,
             AppEvent::Dismiss if !self.search.is_empty() => self.search.clear(),
+            AppEvent::Dismiss if self.text_panel.is_some() => self.close_text_panel(),
             AppEvent::Dismiss if self.settings_open => self.show_settings(false),
             AppEvent::Dismiss | AppEvent::Cancel => return AppCommand::Exit,
         }
@@ -570,6 +751,13 @@ impl AppState {
     }
 
     fn pointer_down(&mut self, monitor_idx: usize, local: Point, button: mouse::Button) {
+        if let Some(panel) = &self.text_panel {
+            // A stray click should not lose what was typed.
+            if !panel.is_edited {
+                self.close_text_panel();
+            }
+            return;
+        }
         if self.settings_open {
             self.show_settings(false);
             return;
@@ -709,6 +897,15 @@ impl AppState {
                 Mosaic::new(&self.monitors, *rect, style.stroke_width).map(BlurPreview::from);
             self.blur_preview_at = Some(Instant::now());
         }
+    }
+
+    fn copy_text(&mut self, text: &str) -> bool {
+        let result = platform::clipboard_wl::copy_text(text);
+        if let Err(err) = &result {
+            eprintln!("jscdShot: {err}");
+            self.notice = Some(Notice::CopyFailed);
+        }
+        result.is_ok()
     }
 
     fn export_with(&self, output: impl FnOnce(Vec<u8>) -> Result<(), String>) -> AppCommand {

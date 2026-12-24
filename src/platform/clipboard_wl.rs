@@ -9,12 +9,23 @@ use crate::platform::own_path;
 pub const SERVE_CLIPBOARD_FLAG: &str = "--serve-clipboard";
 const COPIED: &[u8] = b"copied";
 
-/// Returns once the helper has put the image on the clipboard.
-pub fn copy_png(png_bytes: &[u8]) -> Result<(), String> {
+const TEXT: &str = "text";
+pub const PNG: &str = "image/png";
+
+pub fn copy_png(png: &[u8]) -> Result<(), String> {
+    copy(PNG, png)
+}
+
+pub fn copy_text(text: &str) -> Result<(), String> {
+    copy(TEXT, text.as_bytes())
+}
+
+/// Returns once the helper has put the content on the clipboard.
+fn copy(kind: &str, content: &[u8]) -> Result<(), String> {
     let exe = own_path().ok_or("Failed to find the path of this program")?;
 
     let mut child = Command::new(exe)
-        .arg(SERVE_CLIPBOARD_FLAG)
+        .args([SERVE_CLIPBOARD_FLAG, kind])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -23,8 +34,8 @@ pub fn copy_png(png_bytes: &[u8]) -> Result<(), String> {
 
     if let Some(mut stdin) = child.stdin.take() {
         stdin
-            .write_all(png_bytes)
-            .map_err(|e| format!("Failed to write PNG bytes to clipboard helper: {e}"))?;
+            .write_all(content)
+            .map_err(|e| format!("Failed to write to the clipboard helper: {e}"))?;
     }
 
     let mut answer = [0; COPIED.len()];
@@ -34,7 +45,7 @@ pub fn copy_png(png_bytes: &[u8]) -> Result<(), String> {
         .ok_or("No answer from clipboard helper")?;
     stdout
         .read_exact(&mut answer)
-        .map_err(|_| "The clipboard helper could not copy the image".to_string())
+        .map_err(|_| "The clipboard helper could not copy".to_string())
 }
 
 pub fn read_text() -> Result<String, String> {
@@ -46,20 +57,21 @@ pub fn read_text() -> Result<String, String> {
     Ok(text)
 }
 
-pub fn serve_clipboard_from_stdin() -> Result<(), String> {
-    let mut png_bytes = Vec::new();
+pub fn serve_clipboard_from_stdin(kind: &str) -> Result<(), String> {
+    let mut content = Vec::new();
     std::io::stdin()
-        .read_to_end(&mut png_bytes)
-        .map_err(|e| format!("Failed to read PNG bytes from stdin: {e}"))?;
+        .read_to_end(&mut content)
+        .map_err(|e| format!("Failed to read the content from stdin: {e}"))?;
 
-    let fail = |e| format!("Failed to serve image/png on Wayland clipboard: {e}");
+    let fail = |e| format!("Failed to serve the Wayland clipboard: {e}");
+    let kind = match kind {
+        TEXT => MimeType::Text,
+        kind => MimeType::Specific(kind.to_string()),
+    };
     let mut opts = Options::new();
     opts.foreground(true);
     let copy = opts
-        .prepare_copy(
-            Source::Bytes(png_bytes.into_boxed_slice()),
-            MimeType::Specific("image/png".to_string()),
-        )
+        .prepare_copy(Source::Bytes(content.into_boxed_slice()), kind)
         .map_err(fail)?;
     let mut stdout = std::io::stdout();
     let _ = stdout.write_all(COPIED).and_then(|()| stdout.flush());

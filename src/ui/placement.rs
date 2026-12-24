@@ -27,6 +27,27 @@ pub fn tools_bar(state: &AppState, width: f32, height: f32) -> Option<(usize, Re
     Some((monitor_idx, Rect::new(x, y, width, height)))
 }
 
+/// Like `tools_bar`, but only as tall as fits beside the selection.
+pub fn text_panel(
+    state: &AppState,
+    width: f32,
+    least_height: f32,
+    height: f32,
+) -> Option<(usize, Rect)> {
+    let (_, place) = tools_bar(state, width, least_height)?;
+    let selection = settled_selection(state)?;
+    let bottom_center = Point::new(selection.center_x(), selection.bottom() - 1.0);
+    let (_, monitor, visible) = anchor(state, selection, bottom_center)?;
+    let room = if place.y > visible.bottom() {
+        monitor.height - place.y - MARGIN
+    } else if place.bottom() < visible.y {
+        place.bottom() - MARGIN
+    } else {
+        least_height
+    };
+    tools_bar(state, width, height.min(room).max(least_height))
+}
+
 /// Like `tools_bar`, but right of the selection, else left, else inside its right edge. Moves away
 /// from the tools bar.
 pub fn style_bar(

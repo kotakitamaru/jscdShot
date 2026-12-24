@@ -1,14 +1,13 @@
-use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 
 use image::RgbImage;
 use image::imageops::{self, FilterType};
-use rten::{RunOptions, ThreadPool};
+use rten::{Model, RunOptions, ThreadPool};
 use rten_tensor::NdTensor;
 use rten_tensor::prelude::*;
 
-use crate::ocr::{load_model, to_tensor};
+use crate::ocr::to_tensor;
 
 const LINE_HEIGHT: u32 = 48;
 const NOTHING: usize = 0;
@@ -17,8 +16,8 @@ const SURE: f32 = 0.6;
 
 /// A language pack: reads one line of text.
 pub struct Recognizer {
-    model: rten::Model,
-    letters: Vec<String>,
+    model: Model,
+    letters: Vec<&'static str>,
 }
 
 /// `left` and `right` are places in the line, from 0 to 1, in the spaces around the word.
@@ -48,6 +47,16 @@ impl Line {
     pub fn is_complete(&self) -> bool {
         self.widest_gap < WIDEST_SPACE && self.words.iter().all(|word| word.score > SURE)
     }
+
+    /// Whether a part of a line is in the alphabet of the pack. Its first and last words can be cut.
+    pub fn is_likely(&self) -> bool {
+        let words = match self.words.as_slice() {
+            [_, inner @ .., _] if !inner.is_empty() => inner,
+            words => words,
+        };
+        let sure = words.iter().filter(|word| word.score > SURE).count();
+        self.widest_gap < WIDEST_SPACE && sure * 2 > words.len()
+    }
 }
 
 impl Word {
@@ -62,14 +71,12 @@ impl Word {
 }
 
 impl Recognizer {
-    /// `path` is the model, and its letters are next to it in a `.txt` file, one on each line.
-    pub fn load(path: &Path) -> Result<Self, String> {
-        let letters = path.with_extension("txt");
-        let letters = fs::read_to_string(&letters)
-            .map_err(|e| format!("Failed to read {}: {e}", letters.display()))?;
+    /// `letters` has everything that the model knows, one on each line.
+    pub fn load(model: &Path, letters: &'static str) -> Result<Self, String> {
         Ok(Self {
-            model: load_model(path)?,
-            letters: letters.lines().map(str::to_string).collect(),
+            model: Model::load_file(model)
+                .map_err(|e| format!("Failed to load {}: {e}", model.display()))?,
+            letters: letters.lines().collect(),
         })
     }
 
@@ -104,7 +111,7 @@ impl Recognizer {
             }
             // The class after the last letter is a space.
             match self.letters.get(class - 1) {
-                Some(letter) if letter != " " => {
+                Some(&letter) if letter != " " => {
                     widest_gap = widest_gap.max(step - last_letter);
                     last_letter = step;
                     word.text.push_str(letter);

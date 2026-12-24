@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use iced::keyboard::key::Physical;
 use iced::keyboard::{self, Key, Modifiers};
 use iced::widget::image as iced_image;
-use iced::widget::operation::is_focused;
+use iced::widget::operation::{focus, is_focused};
 use iced::{Color, Element, Event, Subscription, Task, event, window};
 use iced_exwlshell::reexport::{
     Anchor, KeyboardInteractivity, Layer, LayerSize, NewLayerShellSettings, OutputOption,
@@ -15,12 +15,12 @@ use iced_exwlshell::to_exwlshell_message;
 
 use crate::app::shortcuts::{
     is_escape, is_paste, map_key_release, map_key_shortcut, map_new_shortcut, map_text_key,
-    repeats_while_held,
+    map_text_panel_key, repeats_while_held,
 };
 use crate::app::{
     AppCommand, AppEvent, AppState, PackStatus, SettingsTab, TextField, UpdateStatus,
 };
-use crate::capture::MonitorCapture;
+use crate::capture::{MonitorCapture, composite};
 use crate::config::Config;
 use crate::geometry::Rect;
 use crate::ocr::pack::Pack;
@@ -52,6 +52,8 @@ struct ShellState {
     window_to_monitor: HashMap<window::Id, usize>,
     held_key: Option<HeldKey>,
     focused_window: Option<window::Id>,
+    /// Stops reading text when it is dropped.
+    reading: Option<iced::task::Handle>,
 }
 
 #[derive(Debug, Clone)]
@@ -193,6 +195,7 @@ fn boot(captures: Vec<MonitorCapture>, windows: Vec<Rect>) -> (ShellState, Task<
         window_to_monitor,
         held_key: None,
         focused_window: None,
+        reading: None,
     };
 
     (state, Task::batch(open_tasks))
@@ -423,6 +426,8 @@ fn key_event(state: &ShellState, press: &KeyPress) -> Option<AppEvent> {
     let keymap = &state.app.keymap;
     if state.app.rebinding.is_some() {
         map_new_shortcut(key, *physical_key, *modifiers)
+    } else if state.app.text_panel.is_some() {
+        map_text_panel_key(key, *physical_key, *modifiers)
     } else if state.app.annotations.is_editing_text() {
         map_text_key(keymap, key, *physical_key, *modifiers, text.as_deref())
     } else {
@@ -431,9 +436,13 @@ fn key_event(state: &ShellState, press: &KeyPress) -> Option<AppEvent> {
 }
 
 fn handle_event(state: &mut ShellState, event: AppEvent) -> Task<Message> {
-    match state.app.handle_event(event) {
+    let command = state.app.handle_event(event);
+    if state.app.text_panel.is_none() {
+        state.reading = None;
+    }
+    match command {
         AppCommand::None => Task::none(),
-        AppCommand::Paste => paste(state.app.settings_tab),
+        AppCommand::Paste => paste(&state.app),
         AppCommand::ChooseSaveFolder => {
             let current = save::folder(&state.app.save_folder).unwrap_or_default();
             set_overlay_raised(state, false).chain(in_background(
@@ -442,6 +451,30 @@ fn handle_event(state: &mut ShellState, event: AppEvent) -> Task<Message> {
             ))
         }
         AppCommand::RaiseOverlay => set_overlay_raised(state, true),
+        AppCommand::ReadText(area) => {
+            let image = composite(&state.app.monitors, area);
+            let is_animated = state.app.motion.is_enabled;
+            let (sender, events) = iced::futures::channel::mpsc::unbounded();
+            std::thread::spawn(move || {
+                // Fails once the task below is aborted.
+                let send = |event| sender.unbounded_send(event).is_ok();
+                let on_progress = |progress| send(AppEvent::TextProgress { area, progress });
+                let text =
+                    image.and_then(|(image, _)| packs::read_text(image, is_animated, on_progress));
+                send(AppEvent::TextRead { area, text });
+            });
+            let (task, handle) = Task::run(events, Message::App).abortable();
+            state.reading = Some(handle.abort_on_drop());
+            task
+        }
+        AppCommand::FocusReadText => {
+            // Focusing alone does not draw the cursor.
+            let windows = state.surfaces.iter().map(|surface| surface.window_id);
+            let redraws: Vec<_> = windows
+                .map(|id| Task::done(Message::RedrawWindow(id)))
+                .collect();
+            focus(ui::text_panel::TEXT_ID).chain(Task::batch(redraws))
+        }
         AppCommand::AddPack(pack) => in_background(
             move || packs::install_in_background(pack),
             move |status| AppEvent::PackChanged(pack, status),
@@ -462,17 +495,25 @@ fn handle_event(state: &mut ShellState, event: AppEvent) -> Task<Message> {
     }
 }
 
-fn paste(tab: SettingsTab) -> Task<Message> {
+fn paste(app: &AppState) -> Task<Message> {
+    if app.text_panel.is_some() {
+        return paste_into(TextField::ReadText);
+    }
+    let tab = app.settings_tab;
     is_focused(ui::settings::SAVE_FOLDER_ID).then(move |is_save_folder| {
         let field = match tab {
             SettingsTab::Shortcuts | SettingsTab::Languages => TextField::Search,
             SettingsTab::General if is_save_folder => TextField::SaveFolder,
             SettingsTab::General => TextField::ColorCode,
         };
-        in_background(clipboard_wl::read_text, move |text| AppEvent::Pasted {
-            field,
-            text,
-        })
+        paste_into(field)
+    })
+}
+
+fn paste_into(field: TextField) -> Task<Message> {
+    in_background(clipboard_wl::read_text, move |text| AppEvent::Pasted {
+        field,
+        text,
     })
 }
 

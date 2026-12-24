@@ -22,7 +22,9 @@ fn run() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1);
     match args.next() {
         Some(flag) if flag == clipboard_wl::SERVE_CLIPBOARD_FLAG => {
-            clipboard_wl::serve_clipboard_from_stdin()
+            // Versions before 0.7.0 only copy images, and can still be open after an update.
+            let kind = args.next().unwrap_or(clipboard_wl::PNG.into());
+            clipboard_wl::serve_clipboard_from_stdin(&kind.to_string_lossy())
         }
         Some(flag) if flag == notify::NOTIFY_SAVED_FLAG => {
             let path = args.next().ok_or("Missing screenshot path")?;

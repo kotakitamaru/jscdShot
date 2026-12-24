@@ -67,12 +67,13 @@ pub enum Action {
     PickWindow,
     Copy,
     Save,
+    CopyText,
     Undo,
     Redo,
 }
 
 impl Action {
-    pub const ALL: [Action; 18] = [
+    pub const ALL: [Action; 19] = [
         Action::Tool(ToolKind::Select),
         Action::Tool(ToolKind::Freehand),
         Action::Tool(ToolKind::Arrow),
@@ -89,6 +90,7 @@ impl Action {
         Action::PickWindow,
         Action::Copy,
         Action::Save,
+        Action::CopyText,
         Action::Undo,
         Action::Redo,
     ];
@@ -103,6 +105,7 @@ impl Action {
             Action::PickWindow => "Window (hold)",
             Action::Copy => "Copy",
             Action::Save => "Save",
+            Action::CopyText => "Copy text",
             Action::Undo => "Undo",
             Action::Redo => "Redo",
         }
@@ -113,6 +116,7 @@ impl Action {
         match self {
             Action::HandDrawn => "hand_drawn".to_string(),
             Action::PickWindow => "window".to_string(),
+            Action::CopyText => "copy_text".to_string(),
             _ => self.label().to_ascii_lowercase(),
         }
     }
@@ -127,6 +131,7 @@ impl Action {
             Action::Settings => Shortcut::ctrl(','),
             Action::Copy => Shortcut::ctrl('C'),
             Action::Save => Shortcut::ctrl('S'),
+            Action::CopyText => Shortcut::ctrl('T'),
             Action::Undo => Shortcut::ctrl('Z'),
             Action::Redo => Shortcut::ctrl('Y'),
         }
@@ -142,6 +147,7 @@ impl Action {
             Action::PickWindow => AppEvent::PickWindow(true),
             Action::Copy => AppEvent::CopySelection,
             Action::Save => AppEvent::SaveSelection,
+            Action::CopyText => AppEvent::CopyText,
             Action::Undo => AppEvent::Undo,
             Action::Redo => AppEvent::Redo,
         }

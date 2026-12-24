@@ -7,7 +7,9 @@ use iced::mouse::Button;
 use jscd_shot::annotations::ToolKind;
 use jscd_shot::app::keymap::{Action, Keymap};
 use jscd_shot::app::shortcuts::map_key_shortcut;
-use jscd_shot::app::{AppCommand, AppEvent, AppState, PackStatus, SettingsTab, UpdateStatus};
+use jscd_shot::app::{
+    AppCommand, AppEvent, AppState, Notice, PackStatus, SettingsTab, UpdateStatus,
+};
 use jscd_shot::config::Config;
 use jscd_shot::geometry::{Point, Rect};
 use jscd_shot::ocr::pack::Pack;
@@ -206,12 +208,12 @@ fn failed_copy_is_shown_until_the_next_action() {
         state.handle_event(AppEvent::CopySelection),
         AppCommand::None
     );
-    assert!(state.copy_failed);
+    assert_eq!(state.notice, Some(Notice::CopyFailed));
 
     state.handle_event(AppEvent::ModifiersChanged(Modifiers::empty()));
-    assert!(state.copy_failed);
+    assert_eq!(state.notice, Some(Notice::CopyFailed));
     state.handle_event(AppEvent::ToggleShadow);
-    assert!(!state.copy_failed);
+    assert_eq!(state.notice, None);
 }
 
 #[test]

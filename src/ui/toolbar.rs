@@ -7,12 +7,12 @@ use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Shado
 use crate::annotations::{COLOR_PALETTE, ToolKind};
 use crate::app::keymap::Action;
 use crate::app::motion::StyleParts;
-use crate::app::{AppEvent, AppState, UpdateStatus};
+use crate::app::{AppEvent, AppState, Notice, UpdateStatus};
 use crate::geometry::Rect;
 use crate::ui::icons::{IconKind, icon};
 use crate::ui::theme::{self, ACCENT, PANEL_BG, PANEL_BORDER, PANEL_TEXT};
 
-pub const TOOLS_BAR_WIDTH: f32 = 554.0;
+pub const TOOLS_BAR_WIDTH: f32 = 590.0;
 pub const TOOLS_BAR_HEIGHT: f32 = 42.0;
 pub const STYLE_BAR_WIDTH: f32 = 42.0;
 
@@ -146,6 +146,16 @@ pub fn view_tools_bar<'a, Message: Clone + 'a>(
             "Cancel (Esc)".to_string(),
             ButtonTone::Normal,
             Some(AppEvent::Cancel),
+        ),
+        action(
+            IconKind::CopyText,
+            if state.has_language() {
+                tip("Copy text", Action::CopyText)
+            } else {
+                Notice::NoLanguages.text().to_string()
+            },
+            ButtonTone::Normal,
+            state.has_language().then_some(AppEvent::CopyText),
         ),
         action(
             IconKind::Save,

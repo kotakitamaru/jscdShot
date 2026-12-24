@@ -26,6 +26,7 @@ pub enum IconKind {
     Redo,
     Copy,
     Save,
+    CopyText,
     Close,
     Sketch,
     Shadow,
@@ -371,6 +372,27 @@ impl IconCanvas {
                     b.line_to(Point::new(17.0, 12.8));
                 });
                 picture.stroke(&path, LINE_WIDTH);
+            }
+            IconKind::CopyText => {
+                let corners = Path::new(|b| {
+                    for turn in 0..4 {
+                        let at = |x: f32, y: f32| match turn {
+                            0 => Point::new(x, y),
+                            1 => Point::new(20.0 - y, x),
+                            2 => Point::new(20.0 - x, 20.0 - y),
+                            _ => Point::new(y, 20.0 - x),
+                        };
+                        b.move_to(at(3.0, 6.5));
+                        b.line_to(at(3.0, 5.0));
+                        b.quadratic_curve_to(at(3.0, 3.0), at(5.0, 3.0));
+                        b.line_to(at(6.5, 3.0));
+                    }
+                });
+                picture.stroke(&corners, LINE_WIDTH);
+                for (y, right) in [(7.5, 13.5), (10.0, 13.5), (12.5, 10.5)] {
+                    let line = Path::line(Point::new(6.5, y), Point::new(right, y));
+                    picture.stroke(&line, LINE_WIDTH);
+                }
             }
             IconKind::Close => {
                 picture.stroke(

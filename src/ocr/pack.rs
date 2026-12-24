@@ -23,6 +23,14 @@ impl Pack {
         }
     }
 
+    /// Everything that the model can read, one on each line.
+    pub const fn alphabet(self) -> &'static str {
+        match self {
+            Self::Cyrillic => include_str!("../../assets/ocr/cyrillic.txt"),
+            Self::Latin => include_str!("../../assets/ocr/latin.txt"),
+        }
+    }
+
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|pack| pack.name() == name)
     }
