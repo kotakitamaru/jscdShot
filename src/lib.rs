@@ -4,6 +4,7 @@ pub mod capture;
 pub mod color;
 pub mod config;
 pub mod geometry;
+pub mod ocr;
 pub mod platform;
 pub mod render;
 pub mod save;
